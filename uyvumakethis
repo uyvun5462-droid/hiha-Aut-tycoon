@@ -941,450 +941,158 @@ function Core.InstantATMSequence(target, cb, onDel)
     end)
 end
 
-print("Loaded Part 1U!")local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-local TweenService = game:GetService("TweenService")
-local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
-local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+print("Loaded Part 1U!")-- ===== [PATCH 2A] THÊM NÚT "-" + ICON TRÒN + DROPDOWN 3 TOGGLE =====
+-- Chèn đoạn này NGAY TRƯỚC dòng print("Loaded Part 2A!")
 
-local FirebaseURL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
+-- 1. NÚT "-" Ở BÊN PHẢI TIÊU ĐỀ
+local minimizeBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(1, -36, 0, 9), "-", Color3.fromRGB(200, 50, 50), 16, 6)
 
-local t = 0
-while not _G.UtilityCore and t < 50 do t += task.wait(0.1) end
-local Core = _G.UtilityCore
-if not Core then warn("Chưa chạy Phần 1!") return end
+-- 2. NÚT ICON TRÒN (ẩn ban đầu)
+local iconGui = Instance.new("ScreenGui", guiParent)
+iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
 
--- Hàm hỗ trợ UI (Giữ nguyên)
-local function getGuiParent()
-    local ok, cg = pcall(function() return CoreGui.Name end)
-    if ok and cg then return CoreGui end
-    return player:WaitForChild("PlayerGui")
-end
+local iconBtn = Instance.new("ImageButton", iconGui)
+iconBtn.Size, iconBtn.Position = UDim2.new(0, 56, 0, 56), UDim2.new(0, 20, 0, 20)
+iconBtn.BackgroundColor3 = Color3.fromRGB(12, 12, 15)
+iconBtn.Image = "rbxassetid://6031090990"
+iconBtn.ImageColor3 = Color3.fromRGB(255, 215, 0)
+iconBtn.Visible = false
+style(iconBtn, 28, Color3.fromRGB(255, 215, 0), 2)
+makeDraggable(iconBtn, iconBtn)
 
-local function style(obj, r, col, thick)
-    Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r)
-    if col then local s = Instance.new("UIStroke", obj); s.Color, s.Thickness = col, thick or 1.5 end
-end
-
-local function makeLbl(parent, size, pos, txt, col, font, ts, align)
-    local l = Instance.new("TextLabel", parent)
-    l.Size, l.Position, l.BackgroundTransparency = size, pos, 1
-    l.Text, l.TextColor3, l.Font, l.TextSize = txt, col, font, ts
-    if align then l.TextXAlignment = align end
-    return l
-end
-
-local function makeBtn(parent, size, pos, txt, col, ts, r)
-    local b = Instance.new("TextButton", parent)
-    b.Size, b.Position, b.BackgroundColor3, b.TextColor3 = size, pos, col, Color3.new(1, 1, 1)
-    b.Font, b.TextSize, b.Text = Enum.Font.GothamBold, ts or 13, txt
-    style(b, r or 8)
-    return b
-end
-
-local function makeDraggable(frame, dragFrame)
-    local dragging, dragStart, startPos
-    dragFrame.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging, dragStart, startPos = true, input.Position, frame.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
-        end
+iconBtn.MouseEnter:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play()
+end)
+iconBtn.MouseLeave:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play()
+end)
+iconBtn.MouseButton1Click:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
+    task.delay(0.12, function()
+        TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play()
     end)
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
-end
-
-local guiParent = getGuiParent()
-
--- 1. Màn hình Loading (Giữ nguyên)
-if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
-local loadGui = Instance.new("ScreenGui", guiParent)
-loadGui.Name = "HihaLoadingUI"
-loadGui.ResetOnSpawn = false
-loadGui.DisplayOrder = 999
-loadGui.IgnoreGuiInset = true
-
-local bg = Instance.new("Frame", loadGui)
-bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel = UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 1, 0
-
-local box = Instance.new("Frame", bg)
-box.Size, box.Position, box.AnchorPoint, box.BackgroundTransparency = UDim2.new(0, 300, 0, 200), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5), 1
-
-local avatar = Instance.new("ImageLabel", box)
-avatar.Size, avatar.Position, avatar.AnchorPoint, avatar.BackgroundTransparency = UDim2.new(0, 100, 0, 100), UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0), 1
-avatar.Image = "https://www.roblox.com/headshot-thumbnail/image?userId=" .. player.UserId .. "&width=420&height=420&format=png"
-
-local welcomeLbl = Instance.new("TextLabel", box)
-welcomeLbl.Size, welcomeLbl.Position, welcomeLbl.BackgroundTransparency = UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 110), 1
-welcomeLbl.Text = "Welcome, " .. player.Name
-welcomeLbl.TextColor3, welcomeLbl.Font, welcomeLbl.TextSize, welcomeLbl.TextTransparency = Color3.fromRGB(255, 255, 255), Enum.Font.GothamBlack, 22, 1
-
-local spinner = Instance.new("ImageLabel", box)
-spinner.Size, spinner.Position, spinner.AnchorPoint, spinner.BackgroundTransparency = UDim2.new(0, 40, 0, 40), UDim2.new(0.5, 0, 0, 160), Vector2.new(0.5, 0), 1
-spinner.Image = "rbxassetid://4965945816"
-spinner.ImageColor3 = Color3.fromRGB(0, 255, 0)
-
-TweenService:Create(bg, TweenInfo.new(0.5), {BackgroundTransparency = 0}):Play()
-task.wait(0.5)
-TweenService:Create(welcomeLbl, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
-
-local spinConnection = RunService.RenderStepped:Connect(function()
-    if spinner and spinner.Parent then spinner.Rotation = spinner.Rotation + 5 end
+    iconBtn.Visible, blackPanel.Visible, topPanel.Visible = false, true, true
 end)
 
-local waitTime = (_G.IsHihaAdmin and _G.IsHihaAdmin()) and 2 or math.random(6, 8)
-task.wait(waitTime)
+minimizeBtn.MouseButton1Click:Connect(function()
+    blackPanel.Visible, topPanel.Visible, statFrame.Visible, iconBtn.Visible = false, false, false, true
+end)
 
-spinConnection:Disconnect()
-local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency = 1})
-fadeOut:Play()
-fadeOut.Completed:Wait()
-loadGui:Destroy()
+-- 3. NÚT "Events ▼" TRONG BẢNG ALL PLAYER USED
+local eventToggleBtn = makeBtn(statFrame, UDim2.new(0, 90, 0, 22), UDim2.new(0, 5, 0, 30), "Events ▼", Color3.fromRGB(180, 120, 30), 11, 4)
 
--- 2. Firebase Tracking
-task.spawn(function()
-    pcall(function()
-        local UserURL = FirebaseURL .. "Players/" .. player.Name .. ".json"
-        local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
-        if not req then return end
-        local getRes = req({ Url = UserURL, Method = "GET" })
-        local count = 0
-        if getRes and getRes.Body and getRes.Body ~= "null" then
-            local data = HttpService:JSONDecode(getRes.Body)
-            if type(data) == "table" and data.Loads then count = tonumber(data.Loads) or 0 end
+-- 4. DROPDOWN CHỨA 3 TOGGLE
+local eventPanel = Instance.new("Frame", statFrame)
+eventPanel.Size, eventPanel.Position = UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 0, 56)
+eventPanel.BackgroundColor3, eventPanel.BorderSizePixel, eventPanel.Visible = Color3.fromRGB(25, 25, 32), 0, false
+eventPanel.ClipsDescendants = true
+style(eventPanel, 6, Color3.fromRGB(180, 120, 30), 1.5)
+
+local evLayout = Instance.new("UIListLayout", eventPanel)
+evLayout.Padding, evLayout.SortOrder = UDim.new(0, 4), Enum.SortOrder.LayoutOrder
+local evPad = Instance.new("UIPadding", eventPanel)
+evPad.PaddingTop, evPad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+evPad.PaddingLeft, evPad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+
+local cardEventBtn = makeBtn(eventPanel, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 0), "Card Event: OFF", Color3.fromRGB(60, 60, 70), 11, 4)
+cardEventBtn.LayoutOrder = 1
+local pvpBtn = makeBtn(eventPanel, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 0), "PvP: OFF", Color3.fromRGB(60, 60, 70), 11, 4)
+pvpBtn.LayoutOrder = 2
+local moneyRainBtn = makeBtn(eventPanel, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 0), "Money Rain: OFF", Color3.fromRGB(60, 60, 70), 11, 4)
+moneyRainBtn.LayoutOrder = 3
+
+-- 5. DỜI HEADER + SCROLL XUỐNG ĐỂ CHỪA CHỖ
+headerFrame.Position = UDim2.new(0, 5, 0, 58)
+scrollStat.Size = UDim2.new(1, -10, 1, -95)
+scrollStat.Position = UDim2.new(0, 5, 0, 85)
+
+-- 6. LƯU THAM CHIẾU VÀO _G.UtilityUI
+_G.UtilityUI.eventToggleBtn = eventToggleBtn
+_G.UtilityUI.eventPanel = eventPanel
+_G.UtilityUI.cardEventBtn = cardEventBtn
+_G.UtilityUI.pvpBtn = pvpBtn
+_G.UtilityUI.moneyRainBtn = moneyRainBtn
+_G.UtilityUI.iconBtn = iconBtn
+_G.UtilityUI.minimizeBtn = minimizeBtn
+_G.UtilityUI.blackPanel = blackPanel
+_G.UtilityUI.statFrame = statFrame
+
+print("[PATCH 2A] Đã thêm nút '-', icon tròn, dropdown 3 toggle")-- ===== [PATCH 2B] LOGIC KHÓA CHÉO 3 TOGGLE =====
+-- Chèn đoạn này NGAY TRƯỚC dòng print("Loaded Part 2B!")
+
+local UI2 = _G.UtilityUI
+Core.EventStates = { CardEvent = false, PvP = false, MoneyRain = false }
+Core.ActiveEvent = nil
+
+local function anyEventOn() return Core.ActiveEvent ~= nil end
+
+local function refreshAllButtonsLock()
+    local busy = Core.IsBusy or anyEventOn()
+    local autoBuild = Core.AutoBuild
+
+    godBtn.Active = not busy
+    godBtn.BackgroundColor3 = busy and Color3.fromRGB(60, 60, 65)
+        or (topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180))
+    buildBtn.Active = (not busy) or autoBuild
+    showNameBtn.Active = not busy
+    loadDoorBtn.Active = not busy
+    loadDoorBtn.BackgroundColor3 = busy and Color3.fromRGB(60, 60, 65) or Color3.fromRGB(40, 130, 210)
+
+    for _, b in ipairs(scroll:GetChildren()) do
+        if b:IsA("TextButton") then
+            b.Active = not busy
+            b.BackgroundColor3 = busy and Color3.fromRGB(35, 35, 40) or Color3.fromRGB(50, 50, 65)
+            b.TextTransparency = busy and 0.5 or 0
         end
-        req({
-            Url = UserURL, Method = "PUT", Headers = {["Content-Type"] = "application/json"},
-            Body = HttpService:JSONEncode({ Loads = count + 1, UserId = player.UserId, LastLoaded = os.date("%d/%m/%Y %H:%M:%S") })
-        })
-    end)
-end)
-
--- 3. Giao diện chính (Có Tab)
-if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
-if guiParent:FindFirstChild("HihaStatsUI") then guiParent.HihaStatsUI:Destroy() end
-
-local sg = Instance.new("ScreenGui", guiParent)
-sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
-
-local rightW, openH, closedH = 220, 350, 46
-local blackPanel = Instance.new("Frame", sg)
-blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0, rightW, 0, openH), Vector2.new(1, 0.5), UDim2.new(1, -6, 0.5, 0)
-blackPanel.BackgroundColor3, blackPanel.BackgroundTransparency, blackPanel.ClipsDescendants = Color3.fromRGB(12, 12, 15), 0.05, true
-style(blackPanel, 10, Color3.fromRGB(80, 80, 100), 1.5)
-
-local dragHeader = Instance.new("Frame", blackPanel)
-dragHeader.Size, dragHeader.Position, dragHeader.BackgroundTransparency = UDim2.new(1, 0, 0, 46), UDim2.new(0, 0, 0, 0), 1
-makeDraggable(blackPanel, dragHeader)
-
-local toggleSideBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(0, 8, 0, 9), "v", Color3.fromRGB(28, 28, 36), 13, 6)
-local headerLbl = makeLbl(dragHeader, UDim2.new(1, -46, 0, 34), UDim2.new(0, 40, 0, 6), "Hiha Aut Tycoon\n(Beta Test)", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 12, Enum.TextXAlignment.Left)
-headerLbl.TextWrapped = true
-
--- TAB
-local tabFrame = Instance.new("Frame", blackPanel)
-tabFrame.Size, tabFrame.Position, tabFrame.BackgroundTransparency = UDim2.new(1, -16, 0, 25), UDim2.new(0, 8, 0, 46), 1
-local tabLayout = Instance.new("UIListLayout", tabFrame)
-tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 5)
-
-local mainTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Main Tycoon", Color3.fromRGB(30, 110, 180), 11, 4)
-local bossTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Boss Attack", Color3.fromRGB(45, 45, 58), 11, 4)
-
-local line = Instance.new("Frame", blackPanel)
-line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1, -16, 0, 1), UDim2.new(0, 8, 0, 76), Color3.fromRGB(60, 60, 75), 0
-
--- CONTAINER MAIN
-local mainContainer = Instance.new("Frame", blackPanel)
-mainContainer.Size, mainContainer.Position, mainContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
-
-local godBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Instant ATM: TẮT", Color3.fromRGB(110, 50, 180), 13, 8)
-local buildBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 46), "Auto Build: TẮT", Color3.fromRGB(30, 110, 180), 13, 8)
-local showNameBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 92), "Show name Tycoon: TẮT", Color3.fromRGB(45, 45, 58), 12, 8)
-local statBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 138), "All Player Used", Color3.fromRGB(150, 50, 200), 13, 8)
-
-local speedStatusLbl = makeLbl(mainContainer, UDim2.new(1, -16, 0, 18), UDim2.new(0, 10, 0, 184), "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
-
-local speedBox = Instance.new("TextBox", mainContainer)
-speedBox.Size, speedBox.Position = UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 0, 206)
-speedBox.BackgroundColor3, speedBox.TextColor3, speedBox.PlaceholderColor3 = Color3.fromRGB(28, 28, 36), Color3.new(1, 1, 1), Color3.fromRGB(160, 160, 180)
-speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speedBox.ClearTextOnFocus = Enum.Font.GothamSemibold, 12, "Speed:... (max 100)", "", true
-style(speedBox, 6, Color3.fromRGB(70, 70, 90), 1)
-
--- CONTAINER BOSS (Đang phát triển)
-local bossContainer = Instance.new("Frame", blackPanel)
-bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
-bossContainer.Visible = false
-local bossLbl = makeLbl(bossContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Chức năng Boss Attack\n(Đang phát triển...)", Color3.fromRGB(255, 80, 80), Enum.Font.GothamBold, 12)
-bossLbl.TextWrapped = true
-
--- CHUYỂN TAB
-local function switchTab(isMain)
-    local targetVisible = isMain and mainContainer or bossContainer
-    local hideTarget = isMain and bossContainer or mainContainer
-    
-    TweenService:Create(mainTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(30, 110, 180) or Color3.fromRGB(45, 45, 58)}):Play()
-    TweenService:Create(bossTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(45, 45, 58) or Color3.fromRGB(30, 110, 180)}):Play()
-    
-    targetVisible.Visible = true
-    targetVisible.Position = UDim2.new(0, 0, 0, 80)
-    targetVisible.BackgroundTransparency = 1
-    hideTarget.Visible = false
-end
-
-mainTabBtn.MouseButton1Click:Connect(function() switchTab(true) end)
-bossTabBtn.MouseButton1Click:Connect(function() switchTab(false) end)
-
-local isSideOpen = true
-toggleSideBtn.MouseButton1Click:Connect(function()
-    isSideOpen = not isSideOpen
-    toggleSideBtn.Text = isSideOpen and "v" or "^"
-    TweenService:Create(blackPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(0, rightW, 0, isSideOpen and openH or closedH) }):Play()
-end)
-
--- 4. Bảng Instant ATM (Trên cùng)
-local cam = workspace.CurrentCamera
-local vp = cam and cam.ViewportSize or Vector2.new(1000, 700)
-local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
-local hubW = isMobile and math.clamp(vp.X - 70, 260, 320) or 430
-local hubH = isMobile and 134 or 146
-
-local topPanel = Instance.new("Frame", sg)
-topPanel.Size, topPanel.AnchorPoint, topPanel.Position, topPanel.Visible = UDim2.new(0, hubW, 0, hubH), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.03, 0), false
-topPanel.BackgroundColor3, topPanel.BackgroundTransparency = Color3.fromRGB(22, 22, 28), 0.08
-style(topPanel, 10, Color3.fromRGB(110, 50, 180), 2)
-
-local topDrag = Instance.new("Frame", topPanel)
-topDrag.Size, topDrag.Position, topDrag.BackgroundTransparency = UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 0), 1
-makeDraggable(topPanel, topDrag)
-
-local title = makeLbl(topPanel, UDim2.new(1, -20, 0, 24), UDim2.new(0, 10, 0, 5), "Instant ATM", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, isMobile and 14 or 16, Enum.TextXAlignment.Center)
-
-local scroll = Instance.new("ScrollingFrame", topPanel)
-scroll.Size, scroll.Position, scroll.BackgroundColor3 = UDim2.new(1, -20, 0, 48), UDim2.new(0, 10, 0, 36), Color3.fromRGB(32, 32, 40)
-scroll.BorderSizePixel, scroll.ScrollBarThickness, scroll.ScrollingDirection, scroll.CanvasSize, scroll.AutomaticCanvasSize = 0, 4, Enum.ScrollingDirection.X, UDim2.new(0, 0, 0, 0), Enum.AutomaticSize.X
-style(scroll, 6)
-
-local layout = Instance.new("UIListLayout", scroll)
-layout.FillDirection, layout.VerticalAlignment, layout.Padding = Enum.FillDirection.Horizontal, Enum.VerticalAlignment.Center, UDim.new(0, 8)
-local pad = Instance.new("UIPadding", scroll)
-pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
-
-local emptyFrame = Instance.new("Frame", topPanel)
-emptyFrame.Size, emptyFrame.Position, emptyFrame.BackgroundColor3, emptyFrame.Visible = UDim2.new(1, -20, 0, 48), UDim2.new(0, 10, 0, 36), Color3.fromRGB(32, 32, 40), false
-style(emptyFrame, 6)
-makeLbl(emptyFrame, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), "Not Found Player Tycoon", Color3.fromRGB(220, 120, 120), Enum.Font.GothamBold, isMobile and 12 or 13)
-
-local loadDoorBtn = makeBtn(topPanel, UDim2.new(1, -20, 0, isMobile and 34 or 38), UDim2.new(0, 10, 0, isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40, 130, 210), isMobile and 12 or 13, 6)
-
-_G.UtilityUI = {
-    style = style, godBtn = godBtn, buildBtn = buildBtn, showNameBtn = showNameBtn,
-    topPanel = topPanel, speedStatusLbl = speedStatusLbl, title = title,
-    scroll = scroll, emptyFrame = emptyFrame, speedBox = speedBox, loadDoorBtn = loadDoorBtn,
-    statBtn = statBtn, mainContainer = mainContainer, bossContainer = bossContainer
-}
-
--- 5. Bảng thống kê "All Player Used" (Giữ nguyên)
-local statGui = Instance.new("ScreenGui", guiParent)
-statGui.Name = "HihaStatsUI"
-statGui.ResetOnSpawn = false
-
-local statFrame = Instance.new("Frame", statGui)
-statFrame.Size = UDim2.new(0, 300, 0, 250)
-statFrame.Position = UDim2.new(0.5, -150, 0.5, -125)
-statFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
-statFrame.BorderSizePixel = 0
-statFrame.Visible = false
-style(statFrame, 6, Color3.fromRGB(150, 50, 200), 1.5)
-makeDraggable(statFrame, statFrame)
-
-local statTitle = makeLbl(statFrame, UDim2.new(1, 0, 0, 25), UDim2.new(0, 0, 0, 5), "ALL PLAYER USED", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 14)
-local closeStatBtn = makeBtn(statFrame, UDim2.new(0, 20, 0, 20), UDim2.new(1, -25, 0, 5), "X", Color3.fromRGB(200, 50, 50), 12, 4)
-closeStatBtn.MouseButton1Click:Connect(function() statFrame.Visible = false end)
-
-local headerFrame = Instance.new("Frame", statFrame)
-headerFrame.Size, headerFrame.Position, headerFrame.BackgroundTransparency = UDim2.new(1, -10, 0, 25), UDim2.new(0, 5, 0, 35), 1
-makeLbl(headerFrame, UDim2.new(0.6, 0, 1, 0), UDim2.new(0, 0, 0, 0), "Player Name", Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold, 12, Enum.TextXAlignment.Left)
-local col2 = makeLbl(headerFrame, UDim2.new(0.4, 0, 1, 0), UDim2.new(0.6, 0, 0, 0), "Many time", Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold, 12)
-col2.TextXAlignment = Enum.TextXAlignment.Center
-
-local scrollStat = Instance.new("ScrollingFrame", statFrame)
-scrollStat.Size, scrollStat.Position, scrollStat.BackgroundTransparency = UDim2.new(1, -10, 1, -70), UDim2.new(0, 5, 0, 60), 1
-scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
-scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0, 0, 0, 0), Enum.AutomaticSize.Y
-Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0, 4)
-
-statBtn.MouseButton1Click:Connect(function()
-    statFrame.Visible = not statFrame.Visible
-    if not statFrame.Visible then return end
-
-    for _, child in ipairs(scrollStat:GetChildren()) do
-        if child:IsA("Frame") then child:Destroy() end
     end
 
-    local loadingLbl = makeLbl(scrollStat, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 0, 0), "Đang tải dữ liệu...", Color3.fromRGB(150, 150, 150), Enum.Font.Gotham, 12)
-    loadingLbl.BackgroundTransparency = 1
+    local evBtns = {
+        { btn = UI2.cardEventBtn, key = "CardEvent", label = "Card Event" },
+        { btn = UI2.pvpBtn,       key = "PvP",       label = "PvP" },
+        { btn = UI2.moneyRainBtn, key = "MoneyRain", label = "Money Rain" },
+    }
+    for _, e in ipairs(evBtns) do
+        local on = Core.EventStates[e.key]
+        local lockedByOther = anyEventOn() and not on
+        e.btn.Active = (not busy or on) and not lockedByOther
+        e.btn.Text = e.label .. (on and ": ON" or ": OFF")
+        e.btn.BackgroundColor3 = on and Color3.fromRGB(46, 160, 67)
+            or (lockedByOther and Color3.fromRGB(35, 35, 40) or Color3.fromRGB(60, 60, 70))
+        e.btn.TextTransparency = lockedByOther and 0.5 or 0
+    end
+end
 
-    task.spawn(function()
-        local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
-        if not req then loadingLbl.Text = "Lỗi Executor!" return end
+Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
-        local success = pcall(function()
-            local response = req({ Url = FirebaseURL .. "Players.json", Method = "GET" })
-            if not response or not response.Body or response.Body == "null" then
-                loadingLbl.Text = "Chưa có ai sử dụng"
-                return
-            end
-
-            local data = HttpService:JSONDecode(response.Body)
-            loadingLbl:Destroy()
-
-            for name, info in pairs(data) do
-                local row = Instance.new("Frame", scrollStat)
-                row.Size, row.BackgroundColor3, row.BorderSizePixel = UDim2.new(1, 0, 0, 22), Color3.fromRGB(25, 25, 30), 0
-                style(row, 4)
-
-                local nameLbl = makeLbl(row, UDim2.new(0.6, 0, 1, 0), UDim2.new(0, 5, 0, 0), name, Color3.fromRGB(255, 255, 255), Enum.Font.Gotham, 11, Enum.TextXAlignment.Left)
-                local countLbl = makeLbl(row, UDim2.new(0.4, 0, 1, 0), UDim2.new(0.6, 0, 0, 0), tostring(info.Loads or 0), Color3.fromRGB(100, 255, 100), Enum.Font.GothamBold, 12)
-                countLbl.TextXAlignment = Enum.TextXAlignment.Center
-
-                if info.UserId == 11452385792 then
-                    nameLbl.Text = "phanxic_9 (Owner)"
-                    nameLbl.TextColor3 = Color3.fromRGB(255, 215, 0)
-                    task.spawn(function()
-                        while nameLbl and nameLbl.Parent do
-                            nameLbl.TextTransparency = 0.5
-                            TweenService:Create(nameLbl, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
-                            task.wait(1)
-                        end
-                    end)
-                elseif info.UserId == 12152835852 then
-                    nameLbl.Text = name .. " (Admin)"
-                    nameLbl.TextColor3 = Color3.fromRGB(255, 50, 50)
-                    task.spawn(function()
-                        while nameLbl and nameLbl.Parent do
-                            nameLbl.TextTransparency = 0.5
-                            TweenService:Create(nameLbl, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
-                            task.wait(1)
-                        end
-                    end)
-                end
-            end
-        end)
-
-        if not success and loadingLbl and loadingLbl.Parent then
-            loadingLbl.Text = "Lỗi khi tải dữ liệu"
-        end
-    end)
-end)
-
-print("Loaded Part 2A!")local Players = game:GetService("Players")
-local Core, UI = _G.UtilityCore, _G.UtilityUI
-if not Core or not UI then warn("Chưa chạy Phần 1 hoặc Phần 2A!") return end
-
-local style, godBtn, buildBtn, showNameBtn = UI.style, UI.godBtn, UI.buildBtn, UI.showNameBtn
-local topPanel, speedStatusLbl, title, scroll, emptyFrame, speedBox, loadDoorBtn = UI.topPanel, UI.speedStatusLbl, UI.title, UI.scroll, UI.emptyFrame, UI.speedBox, UI.loadDoorBtn
-
-showNameBtn.MouseButton1Click:Connect(function()
-    local isOn = Core.ToggleShowNameTycoon()
-    showNameBtn.Text = isOn and "Show name Tycoon: BẬT" or "Show name Tycoon: TẮT"
-    showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(45, 45, 58)
-end)
-
-speedBox.FocusLost:Connect(function()
-    local raw = speedBox.Text:gsub("%s+", "")
-    if raw == "" then speedBox.Text = "" return end
-    local num = tonumber(raw)
-    if not num or num > 100 or num <= 0 then
-        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Error Speed", Color3.fromRGB(255, 80, 80), ""
-        task.delay(2, function()
-            if speedStatusLbl.Text == "Error Speed" then
-                speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110)
-            end
-        end)
+-- Mở/đóng dropdown
+local eventsOpen = false
+UI2.eventToggleBtn.MouseButton1Click:Connect(function()
+    eventsOpen = not eventsOpen
+    UI2.eventToggleBtn.Text = eventsOpen and "Events ▲" or "Events ▼"
+    if eventsOpen then
+        UI2.eventPanel.Visible = true
+        UI2.eventPanel.Size = UDim2.new(0, 290, 0, 0)
+        TweenService:Create(UI2.eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 100)}):Play()
     else
-        Core.Speed = num
-        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), ""
+        local tw = TweenService:Create(UI2.eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 0)})
+        tw:Play()
+        tw.Completed:Once(function() UI2.eventPanel.Visible = false end)
     end
 end)
 
-loadDoorBtn.MouseButton1Click:Connect(function()
-    if not Core.IsBusy then Core.LoadDoorSequence() end
-end)
-
-local function updateLockUI(isBusy, targetName)
-    local isAutoBuilding = Core.AutoBuild
-    loadDoorBtn.Active = not isBusy
-    buildBtn.Active = (not isBusy) or isAutoBuilding
-
-    if isBusy then
-        title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255, 90, 90)
-        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
-        if isAutoBuilding then
-            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BẬT", Color3.fromRGB(46, 160, 67)
-        else
-            buildBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
-        end
-        for _, b in ipairs(scroll:GetChildren()) do
-            if b:IsA("TextButton") then
-                b.Active = false
-                b.BackgroundColor3 = (b.Text == targetName) and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(35, 35, 40)
-                b.TextTransparency = (b.Text == targetName) and 0 or 0.5
-            end
-        end
-    else
-        title.Text, title.TextColor3 = "Instant ATM", Color3.fromRGB(255, 215, 0)
-        buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TẮT", Color3.fromRGB(30, 110, 180)
-        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 210)
-        for _, b in ipairs(scroll:GetChildren()) do
-            if b:IsA("TextButton") then b.Active, b.BackgroundColor3, b.TextTransparency = true, Color3.fromRGB(50, 50, 65), 0 end
-        end
-    end
-end
-
-Core.OnBusyChanged = updateLockUI
-
-buildBtn.MouseButton1Click:Connect(function()
-    if Core.IsBusy and not Core.AutoBuild then return end
-    Core.ToggleAutoBuild()
-end)
-
-local function refreshPlayers()
+-- Logic toggle
+local function toggleEvent(key)
     if Core.IsBusy then return end
-    for _, c in ipairs(scroll:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-    local count = 0
-    for _, p in ipairs(Players:GetPlayers()) do
-        if Core.CanTeleportTo(p) then
-            count += 1
-            local b = Instance.new("TextButton", scroll)
-            b.Size, b.BackgroundColor3, b.TextColor3 = UDim2.new(0, 105, 0, 34), Color3.fromRGB(50, 50, 65), Color3.new(1, 1, 1)
-            b.Font, b.TextSize, b.Text = Enum.Font.GothamSemibold, 12, p.Name
-            style(b, 6)
-            b.MouseButton1Click:Connect(function()
-                if not Core.IsBusy then Core.InstantATMSequence(p) end
-            end)
-        end
-    end
-    scroll.Visible, emptyFrame.Visible = (count > 0), (count == 0)
+    if anyEventOn() and Core.ActiveEvent ~= key then return end
+    local newState = not Core.EventStates[key]
+    Core.EventStates[key] = newState
+    Core.ActiveEvent = newState and key or nil
+    refreshAllButtonsLock()
+    if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
 end
 
-Core.OnListUpdated = refreshPlayers
-Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
-Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
-refreshPlayers()
+UI2.cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
+UI2.pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
+UI2.moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
 
-godBtn.MouseButton1Click:Connect(function()
-    topPanel.Visible = not topPanel.Visible
-    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
-    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180)
-    if topPanel.Visible and not Core.IsBusy then Core.Scan() end
-end)
-
-print("Loaded Part 2B!")
+print("[PATCH 2B] Đã thêm logic khóa chéo 3 toggle")
