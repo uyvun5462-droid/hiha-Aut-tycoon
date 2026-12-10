@@ -420,9 +420,9 @@ function Core.ToggleAutoBuild(cb)
     if Core.IsBusy then Core.AutoBuild = false return end
     local id = nextRunId()
     setBusy(true, "Auto Build")
-
     task.spawn(function()
         local function abort() return getRunId() ~= id or not Core.AutoBuild end
+
         local function getButtonsState()
             local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(me.Name .. "-tycoon")
             local btns = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("PartButtons")
@@ -542,10 +542,7 @@ local function floatWalkToCF(targetCF, id, maxTime)
         if getRunId() ~= id then break end
         hum.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
         local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
-        if (goal - root.Position).Magnitude <= 4.5 then
-            reached = true
-            break
-        end
+        if (goal - root.Position).Magnitude <= 4.5 then reached = true break end
         hum:MoveTo(Vector3.new(targetCF.X, root.Position.Y, targetCF.Z))
         task.wait(0.08)
     end
@@ -589,8 +586,7 @@ local function waitUntilSteppedOnATM(target, atmCF, id, timeout)
             local diffY = root.Position.Y - targetPos.Y
             if flatDist > 1.5 then hum:MoveTo(targetPos) end
             if touched or (flatDist <= 3.5 and diffY >= -1 and diffY <= 5.5 and hum.FloorMaterial ~= Enum.Material.Air) then
-                stepped = true
-                break
+                stepped = true; break
             end
         end
         task.wait(0.05)
@@ -645,48 +641,43 @@ local setPlayerFloat, floatWalkToCF = Internal.setPlayerFloat, Internal.floatWal
 
 Core.SecurityItemName = "Security"
 
-local function showSystemNotify(msg, duration)
+local function showSystemNotify(msg, duration, isSuccess)
     local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
     local old = guiParent:FindFirstChild("TycoonSystemNotify")
     if old then old:Destroy() end
+
     local sg = Instance.new("ScreenGui", guiParent)
-    sg.Name = "TycoonSystemNotify"
-    sg.ResetOnSpawn = false
-    sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "TycoonSystemNotify", false, Enum.ZIndexBehavior.Sibling
+
     local box = Instance.new("Frame", sg)
-    box.Size = UDim2.new(0, 310, 0, 74)
-    box.AnchorPoint = Vector2.new(1, 1)
-    box.Position = UDim2.new(1, 320, 1, -18)
-    box.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-    box.BackgroundTransparency = 0.06
+    box.Size, box.AnchorPoint, box.Position = UDim2.new(0, 310, 0, 74), Vector2.new(1, 1), UDim2.new(1, 320, 1, -18)
+    box.BackgroundColor3, box.BackgroundTransparency = Color3.fromRGB(16, 16, 22), 0.06
     Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+
     local stroke = Instance.new("UIStroke", box)
-    stroke.Color = Color3.fromRGB(255, 80, 80)
+    stroke.Color = isSuccess and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(255, 80, 80)
     stroke.Thickness = 1.5
+
     local titleLbl = Instance.new("TextLabel", box)
-    titleLbl.Size = UDim2.new(1, -20, 0, 22)
-    titleLbl.Position = UDim2.new(0, 10, 0, 6)
-    titleLbl.BackgroundTransparency = 1
-    titleLbl.Text = "System"
-    titleLbl.TextColor3 = Color3.fromRGB(255, 215, 0)
-    titleLbl.Font = Enum.Font.GothamBlack
-    titleLbl.TextSize = 13
-    titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+    titleLbl.Size, titleLbl.Position, titleLbl.BackgroundTransparency = UDim2.new(1, -20, 0, 22), UDim2.new(0, 10, 0, 6), 1
+    titleLbl.Text = isSuccess and "System Success" or "System Warning"
+    titleLbl.TextColor3 = isSuccess and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(255, 215, 0)
+    titleLbl.Font, titleLbl.TextSize, titleLbl.TextXAlignment = Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
+
     local msgLbl = Instance.new("TextLabel", box)
-    msgLbl.Size = UDim2.new(1, -20, 0, 40)
-    msgLbl.Position = UDim2.new(0, 10, 0, 28)
-    msgLbl.BackgroundTransparency = 1
-    msgLbl.Text = msg
-    msgLbl.TextColor3 = Color3.fromRGB(255, 110, 110)
-    msgLbl.Font = Enum.Font.GothamSemibold
-    msgLbl.TextSize = 12
-    msgLbl.TextWrapped = true
-    msgLbl.TextXAlignment = Enum.TextXAlignment.Left
-    msgLbl.TextYAlignment = Enum.TextYAlignment.Top
-    TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = UDim2.new(1, -14, 1, -18) }):Play()
+    msgLbl.Size, msgLbl.Position, msgLbl.BackgroundTransparency = UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 28), 1
+    msgLbl.Text, msgLbl.TextColor3 = msg, isSuccess and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 110, 110)
+    msgLbl.Font, msgLbl.TextSize, msgLbl.TextWrapped, msgLbl.TextXAlignment, msgLbl.TextYAlignment = Enum.Font.GothamSemibold, 12, true, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
+
+    TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Position = UDim2.new(1, -14, 1, -18)
+    }):Play()
+
     task.delay(duration or 3, function()
         if box and box.Parent then
-            local outTw = TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Position = UDim2.new(1, 320, 1, -18) })
+            local outTw = TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+                Position = UDim2.new(1, 320, 1, -18)
+            })
             outTw:Play()
             outTw.Completed:Wait()
         end
@@ -695,18 +686,14 @@ local function showSystemNotify(msg, duration)
 end
 
 local function hasTightSecurity(target)
-    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-    local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
+    local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(target.Name .. "-tycoon")
     if not t then return false end
     local key = tostring(Core.SecurityItemName or ""):lower()
-    if key == "" then return false end
     for _, obj in ipairs(t:GetDescendants()) do
         if obj.Name:lower():find(key, 1, true) then
             if obj:IsA("BasePart") then
                 if obj.Transparency < 1 then return true end
-            else
-                return true
-            end
+            else return true end
         end
     end
     return false
@@ -733,10 +720,7 @@ local function skyRetreat(target, cb)
             task.wait(0.15); if abort() then return end
             local floatY = (tarWhite and (tarWhite.Position.Y + 3.5)) or (myWhite and (myWhite.Position.Y + 3.5))
             stopFloat = setPlayerFloat(true, floatY)
-            if myWhite then
-                floatWalkToCF(myWhite + Vector3.new(0, 3.5, 0), id, 30)
-                if abort() then if stopFloat then stopFloat() end return end
-            end
+            if myWhite then floatWalkToCF(myWhite + Vector3.new(0, 3.5, 0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
             if stopFloat then stopFloat(); stopFloat = nil end
             task.wait(0.15); if abort() then return end
             local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -767,6 +751,7 @@ local showSystemNotify, hasTightSecurity, skyRetreat = Internal.showSystemNotify
 function Core.InstantATMSequence(target, cb, onDel)
     if Core.IsBusy then return end
     local id = nextRunId(); setBusy(true, target.Name); Core.Scan()
+
     local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
     local aCF, myCF = Core.ATM[target.Name], Core.ATM[me.Name]
 
@@ -792,6 +777,7 @@ function Core.InstantATMSequence(target, cb, onDel)
         local stopFloat = nil
         local ok = pcall(function()
             local function abort() return getRunId() ~= id end
+
             myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
             local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if root and myWhite then
@@ -799,20 +785,24 @@ function Core.InstantATMSequence(target, cb, onDel)
                 root.CFrame = myWhite + Vector3.new(0, 3.5, 0)
             end
             task.wait(0.1); if abort() then return end
+
             Core.EnableGhostMode(cb)
             task.wait(0.2); if abort() then return end
             Core.DisableGhostMode(true, cb)
+
             task.wait(1.0); if abort() then return end
 
             if hasTightSecurity(target) then
-                showSystemNotify("This tycoon cannot be robbed because the security is too tight", 3)
+                showSystemNotify("This tycoon cannot be robbed because the security is too tight", 3, false)
                 task.wait(0.35); if abort() then return end
+
                 local backRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                 local baseATM = Core.ATM[me.Name] or myCF
                 if backRoot and baseATM then
                     backRoot.AssemblyLinearVelocity, backRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
                     backRoot.CFrame = baseATM + Vector3.new(0, 3, 0)
                 end
+
                 if getRunId() == id then nextRunId(); setBusy(false) end
                 return
             end
@@ -834,16 +824,51 @@ function Core.InstantATMSequence(target, cb, onDel)
             task.wait(0.35); if abort() then return end
 
             Core.EnableGhostMode(cb); task.wait(0.25); if abort() then return end
+
             local del = Core.DeleteAllOwnerDoors()
+            
+            -- XÓA 4 PART CỦA NHÀ NẠN NHÂN
             if target ~= me then
-                local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+                local world = workspace:FindFirstChild("World")
+                local tycoons = world and world:FindFirstChild("Tycoons")
                 local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
                 local parts = t and t:FindFirstChild("Parts")
+                
+                local deletedCount = 0
                 if parts then
+                    local sf = parts:FindFirstChild("SecondFloor")
+                    if sf then
+                        local children = sf:GetChildren()
+                        if children[3] then children[3]:Destroy(); deletedCount += 1 end
+                    end
+                    
+                    local stairs = parts:FindFirstChild("Stairs")
+                    if stairs then
+                        local floor = stairs:FindFirstChild("Floor")
+                        if floor then floor:Destroy(); deletedCount += 1 end
+                    end
+                    
+                    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
+                    if stairs3 then
+                        local floor3 = stairs3:FindFirstChild("Floor")
+                        if floor3 then floor3:Destroy(); deletedCount += 1 end
+                    end
+                    
+                    local tf = parts:FindFirstChild("ThirdFloor")
+                    if tf then
+                        local floorTF = tf:FindFirstChild("Floor")
+                        if floorTF then floorTF:Destroy(); deletedCount += 1 end
+                    end
+                    
                     if parts:FindFirstChild("Crates1") and parts.Crates1:FindFirstChild("CrateParts") then parts.Crates1.CrateParts:Destroy() end
                     if parts:FindFirstChild("FountainDecor1") then parts.FountainDecor1:Destroy() end
                 end
+
+                if deletedCount > 0 then
+                    showSystemNotify("Đã dọn dẹp nhà của " .. target.Name .. " (" .. deletedCount .. " parts)", 3, true)
+                end
             end
+
             if onDel then onDel(del) end; task.wait(0.25); if abort() then return end
 
             if aCF then glideSpeed(aCF + Vector3.new(0, 3, 0), id) end
@@ -872,12 +897,16 @@ function Core.InstantATMSequence(target, cb, onDel)
                 if abort() then return end
                 local char = me.Character
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+                if hum then
+                    hum.Jump = true
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
                 task.wait(0.55)
             end
             if abort() then return end
 
             myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
+
             local upRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if upRoot and tarWhite then
                 upRoot.AssemblyLinearVelocity, upRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
@@ -887,10 +916,12 @@ function Core.InstantATMSequence(target, cb, onDel)
 
             local backFloatY = tarWhite and (tarWhite.Position.Y + 3.5) or nil
             stopFloat = setPlayerFloat(true, backFloatY)
+
             if myWhite then
                 floatWalkToCF(myWhite + Vector3.new(0, 3.5, 0), id, 30)
                 if abort() then if stopFloat then stopFloat() end return end
             end
+
             if stopFloat then stopFloat(); stopFloat = nil end
             task.wait(0.2); if abort() then return end
 
@@ -900,6 +931,7 @@ function Core.InstantATMSequence(target, cb, onDel)
                 curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
                 curRoot.CFrame = baseATM + Vector3.new(0, 3, 0)
             end
+
             if getRunId() == id then nextRunId(); setBusy(false) end
         end)
         local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -908,6 +940,7 @@ function Core.InstantATMSequence(target, cb, onDel)
         if not ok and getRunId() == id then Core.CancelAll(cb) end
     end)
 end
+
 print("Loaded Part 1U!")local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local TweenService = game:GetService("TweenService")
@@ -923,9 +956,7 @@ while not _G.UtilityCore and t < 50 do t += task.wait(0.1) end
 local Core = _G.UtilityCore
 if not Core then warn("Chưa chạy Phần 1!") return end
 
--- ==========================================
--- HÀM HỖ TRỢ UI
--- ==========================================
+-- Hàm hỗ trợ UI (Giữ nguyên)
 local function getGuiParent()
     local ok, cg = pcall(function() return CoreGui.Name end)
     if ok and cg then return CoreGui end
@@ -973,9 +1004,7 @@ end
 
 local guiParent = getGuiParent()
 
--- ==========================================
--- 1. MÀN HÌNH LOADING
--- ==========================================
+-- 1. Màn hình Loading (Giữ nguyên)
 if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
 local loadGui = Instance.new("ScreenGui", guiParent)
 loadGui.Name = "HihaLoadingUI"
@@ -1020,9 +1049,7 @@ fadeOut:Play()
 fadeOut.Completed:Wait()
 loadGui:Destroy()
 
--- ==========================================
--- 2. FIREBASE TRACKING
--- ==========================================
+-- 2. Firebase Tracking
 task.spawn(function()
     pcall(function()
         local UserURL = FirebaseURL .. "Players/" .. player.Name .. ".json"
@@ -1041,17 +1068,14 @@ task.spawn(function()
     end)
 end)
 
--- ==========================================
--- 3. GIAO DIỆN CHÍNH (BẢNG BÊN PHẢI)
--- ==========================================
+-- 3. Giao diện chính (Có Tab)
 if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
 if guiParent:FindFirstChild("HihaStatsUI") then guiParent.HihaStatsUI:Destroy() end
 
 local sg = Instance.new("ScreenGui", guiParent)
 sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
 
--- Tăng chiều cao openH lên 310 để chứa đủ 5 nút (3 nút cũ + 1 nút All Player + 1 ô Speed)
-local rightW, openH, closedH = 220, 310, 46 
+local rightW, openH, closedH = 220, 350, 46
 local blackPanel = Instance.new("Frame", sg)
 blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0, rightW, 0, openH), Vector2.new(1, 0.5), UDim2.new(1, -6, 0.5, 0)
 blackPanel.BackgroundColor3, blackPanel.BackgroundTransparency, blackPanel.ClipsDescendants = Color3.fromRGB(12, 12, 15), 0.05, true
@@ -1065,23 +1089,58 @@ local toggleSideBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(0, 
 local headerLbl = makeLbl(dragHeader, UDim2.new(1, -46, 0, 34), UDim2.new(0, 40, 0, 6), "Hiha Aut Tycoon\n(Beta Test)", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 12, Enum.TextXAlignment.Left)
 headerLbl.TextWrapped = true
 
+-- TAB
+local tabFrame = Instance.new("Frame", blackPanel)
+tabFrame.Size, tabFrame.Position, tabFrame.BackgroundTransparency = UDim2.new(1, -16, 0, 25), UDim2.new(0, 8, 0, 46), 1
+local tabLayout = Instance.new("UIListLayout", tabFrame)
+tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 5)
+
+local mainTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Main Tycoon", Color3.fromRGB(30, 110, 180), 11, 4)
+local bossTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Boss Attack", Color3.fromRGB(45, 45, 58), 11, 4)
+
 local line = Instance.new("Frame", blackPanel)
-line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1, -16, 0, 1), UDim2.new(0, 8, 0, 46), Color3.fromRGB(60, 60, 75), 0
+line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1, -16, 0, 1), UDim2.new(0, 8, 0, 76), Color3.fromRGB(60, 60, 75), 0
 
-local godBtn = makeBtn(blackPanel, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 54), "Instant ATM: TẮT", Color3.fromRGB(110, 50, 180), 13, 8)
-local buildBtn = makeBtn(blackPanel, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 100), "Auto Build: TẮT", Color3.fromRGB(30, 110, 180), 13, 8)
-local showNameBtn = makeBtn(blackPanel, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 146), "Show name Tycoon: TẮT", Color3.fromRGB(45, 45, 58), 12, 8)
+-- CONTAINER MAIN
+local mainContainer = Instance.new("Frame", blackPanel)
+mainContainer.Size, mainContainer.Position, mainContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
 
--- NÚT ALL PLAYER USED (Nằm trong bảng, thay thế vị trí Admin Script cũ)
-local statBtn = makeBtn(blackPanel, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 192), "All Player Used", Color3.fromRGB(150, 50, 200), 13, 8)
+local godBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Instant ATM: TẮT", Color3.fromRGB(110, 50, 180), 13, 8)
+local buildBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 46), "Auto Build: TẮT", Color3.fromRGB(30, 110, 180), 13, 8)
+local showNameBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 92), "Show name Tycoon: TẮT", Color3.fromRGB(45, 45, 58), 12, 8)
+local statBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 138), "All Player Used", Color3.fromRGB(150, 50, 200), 13, 8)
 
-local speedStatusLbl = makeLbl(blackPanel, UDim2.new(1, -16, 0, 18), UDim2.new(0, 10, 0, 238), "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
+local speedStatusLbl = makeLbl(mainContainer, UDim2.new(1, -16, 0, 18), UDim2.new(0, 10, 0, 184), "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
 
-local speedBox = Instance.new("TextBox", blackPanel)
-speedBox.Size, speedBox.Position = UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 0, 260)
+local speedBox = Instance.new("TextBox", mainContainer)
+speedBox.Size, speedBox.Position = UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 0, 206)
 speedBox.BackgroundColor3, speedBox.TextColor3, speedBox.PlaceholderColor3 = Color3.fromRGB(28, 28, 36), Color3.new(1, 1, 1), Color3.fromRGB(160, 160, 180)
 speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speedBox.ClearTextOnFocus = Enum.Font.GothamSemibold, 12, "Speed:... (max 100)", "", true
 style(speedBox, 6, Color3.fromRGB(70, 70, 90), 1)
+
+-- CONTAINER BOSS (Đang phát triển)
+local bossContainer = Instance.new("Frame", blackPanel)
+bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
+bossContainer.Visible = false
+local bossLbl = makeLbl(bossContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Chức năng Boss Attack\n(Đang phát triển...)", Color3.fromRGB(255, 80, 80), Enum.Font.GothamBold, 12)
+bossLbl.TextWrapped = true
+
+-- CHUYỂN TAB
+local function switchTab(isMain)
+    local targetVisible = isMain and mainContainer or bossContainer
+    local hideTarget = isMain and bossContainer or mainContainer
+    
+    TweenService:Create(mainTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(30, 110, 180) or Color3.fromRGB(45, 45, 58)}):Play()
+    TweenService:Create(bossTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(45, 45, 58) or Color3.fromRGB(30, 110, 180)}):Play()
+    
+    targetVisible.Visible = true
+    targetVisible.Position = UDim2.new(0, 0, 0, 80)
+    targetVisible.BackgroundTransparency = 1
+    hideTarget.Visible = false
+end
+
+mainTabBtn.MouseButton1Click:Connect(function() switchTab(true) end)
+bossTabBtn.MouseButton1Click:Connect(function() switchTab(false) end)
 
 local isSideOpen = true
 toggleSideBtn.MouseButton1Click:Connect(function()
@@ -1090,9 +1149,7 @@ toggleSideBtn.MouseButton1Click:Connect(function()
     TweenService:Create(blackPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(0, rightW, 0, isSideOpen and openH or closedH) }):Play()
 end)
 
--- ==========================================
--- 4. BẢNG INSTANT ATM
--- ==========================================
+-- 4. Bảng Instant ATM (Trên cùng)
 local cam = workspace.CurrentCamera
 local vp = cam and cam.ViewportSize or Vector2.new(1000, 700)
 local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
@@ -1131,12 +1188,10 @@ _G.UtilityUI = {
     style = style, godBtn = godBtn, buildBtn = buildBtn, showNameBtn = showNameBtn,
     topPanel = topPanel, speedStatusLbl = speedStatusLbl, title = title,
     scroll = scroll, emptyFrame = emptyFrame, speedBox = speedBox, loadDoorBtn = loadDoorBtn,
-    statBtn = statBtn
+    statBtn = statBtn, mainContainer = mainContainer, bossContainer = bossContainer
 }
 
--- ==========================================
--- 5. BẢNG THỐNG KÊ "ALL PLAYER USED"
--- ==========================================
+-- 5. Bảng thống kê "All Player Used" (Giữ nguyên)
 local statGui = Instance.new("ScreenGui", guiParent)
 statGui.Name = "HihaStatsUI"
 statGui.ResetOnSpawn = false
@@ -1200,10 +1255,9 @@ statBtn.MouseButton1Click:Connect(function()
                 local countLbl = makeLbl(row, UDim2.new(0.4, 0, 1, 0), UDim2.new(0.6, 0, 0, 0), tostring(info.Loads or 0), Color3.fromRGB(100, 255, 100), Enum.Font.GothamBold, 12)
                 countLbl.TextXAlignment = Enum.TextXAlignment.Center
 
-                -- XỬ LÝ MÀU & HIỆU ỨNG LẤP LÁNH CHO OWNER VÀ ADMIN
                 if info.UserId == 11452385792 then
                     nameLbl.Text = "phanxic_9 (Owner)"
-                    nameLbl.TextColor3 = Color3.fromRGB(255, 215, 0) -- Vàng
+                    nameLbl.TextColor3 = Color3.fromRGB(255, 215, 0)
                     task.spawn(function()
                         while nameLbl and nameLbl.Parent do
                             nameLbl.TextTransparency = 0.5
@@ -1213,7 +1267,7 @@ statBtn.MouseButton1Click:Connect(function()
                     end)
                 elseif info.UserId == 12152835852 then
                     nameLbl.Text = name .. " (Admin)"
-                    nameLbl.TextColor3 = Color3.fromRGB(255, 50, 50) -- Đỏ
+                    nameLbl.TextColor3 = Color3.fromRGB(255, 50, 50)
                     task.spawn(function()
                         while nameLbl and nameLbl.Parent do
                             nameLbl.TextTransparency = 0.5
@@ -1231,7 +1285,7 @@ statBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
-print("Loaded Part 2A (Full UI & Stats)!")local Players = game:GetService("Players")
+print("Loaded Part 2A!")local Players = game:GetService("Players")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chưa chạy Phần 1 hoặc Phần 2A!") return end
 
@@ -1333,4 +1387,4 @@ godBtn.MouseButton1Click:Connect(function()
     if topPanel.Visible and not Core.IsBusy then Core.Scan() end
 end)
 
-print("Loaded Part 2B (Hoàn tất Hiha Aut Tycoon)!")
+print("Loaded Part 2B!")
