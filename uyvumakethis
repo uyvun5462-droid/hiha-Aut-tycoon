@@ -735,9 +735,140 @@ local function skyRetreat(target, cb)
     end)
 end
 
+-- ===== [PATCH AUTO-DELETE TẦNG 1-4] Tự động xóa part mỗi 10 giây =====
+local function getFloor1Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local sf = parts:FindFirstChild("SecondFloor")
+    if sf then
+        local floor = sf:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+        local children = sf:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+    end
+    local stairs = parts:FindFirstChild("Stairs")
+    if stairs then
+        local floor = stairs:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet = parts:FindFirstChild("SecondFloorCarpet")
+    if carpet then
+        local union = carpet:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
+end
+
+local function getFloor2Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local tf = parts:FindFirstChild("ThirdFloor")
+    if tf then
+        local floor = tf:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local tfndm2 = parts:FindFirstChild("ThirdFloorNonDropperMachine2")
+    if tfndm2 then
+        local floor = tfndm2:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
+    if stairs3 then
+        local floor = stairs3:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet3 = parts:FindFirstChild("ThirdFloorCarpet")
+    if carpet3 then
+        local union = carpet3:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
+end
+
+local function getFloor3Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local ff = parts:FindFirstChild("FourthFloor")
+    if ff then
+        local children = ff:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+        local floor = ff:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local stairs4 = parts:FindFirstChild("StairsToFourthFloor")
+    if stairs4 then
+        local floor = stairs4:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet4 = parts:FindFirstChild("FourthFloorCarpet")
+    if carpet4 then
+        local union = carpet4:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
+end
+
+local function getFloor4Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local ff5 = parts:FindFirstChild("FifthFloor")
+    if ff5 then
+        local children = ff5:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+    end
+    local lff = parts:FindFirstChild("LastFloorFoundation")
+    if lff then
+        local foundation = lff:FindFirstChild("Foundation")
+        if foundation then table.insert(list, foundation) end
+    end
+    return list
+end
+
+local function autoDeleteParts()
+    local world = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    if not tycoons then return 0, 0, 0, 0 end
+    local c1, c2, c3, c4 = 0, 0, 0, 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= me then
+            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+            if t then
+                local parts = t:FindFirstChild("Parts")
+                if parts then
+                    for _, part in ipairs(getFloor1Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); c1 += 1 end
+                    end
+                    for _, part in ipairs(getFloor2Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); c2 += 1 end
+                    end
+                    for _, part in ipairs(getFloor3Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); c3 += 1 end
+                    end
+                    for _, part in ipairs(getFloor4Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); c4 += 1 end
+                    end
+                end
+            end
+        end
+    end
+    return c1, c2, c3, c4
+end
+
+task.spawn(function()
+    while task.wait(10) do
+        pcall(function()
+            local c1, c2, c3, c4 = autoDeleteParts()
+            if c1 + c2 + c3 + c4 > 0 then
+                print(string.format("[AUTO-DELETE] T1:%d | T2:%d | T3:%d | T4:%d", c1, c2, c3, c4))
+            end
+        end)
+    end
+end)
+
 _G.UtilityInternal.showSystemNotify = showSystemNotify
 _G.UtilityInternal.hasTightSecurity = hasTightSecurity
 _G.UtilityInternal.skyRetreat = skyRetreat
+_G.UtilityInternal.autoDeleteParts = autoDeleteParts
 print("Loaded Part 1E!")local Players = game:GetService("Players")
 local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local Core, Internal = _G.UtilityCore, _G.UtilityInternal
@@ -826,42 +957,33 @@ function Core.InstantATMSequence(target, cb, onDel)
             Core.EnableGhostMode(cb); task.wait(0.25); if abort() then return end
 
             local del = Core.DeleteAllOwnerDoors()
-            
-            -- XÓA 4 PART CỦA NHÀ NẠN NHÂN
+
+            -- ===== XÓA PART TẦNG 1 (đã sửa) =====
             if target ~= me then
                 local world = workspace:FindFirstChild("World")
                 local tycoons = world and world:FindFirstChild("Tycoons")
                 local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
                 local parts = t and t:FindFirstChild("Parts")
-                
+
                 local deletedCount = 0
                 if parts then
                     local sf = parts:FindFirstChild("SecondFloor")
                     if sf then
+                        local floor = sf:FindFirstChild("Floor")
+                        if floor then floor:Destroy(); deletedCount += 1 end
                         local children = sf:GetChildren()
                         if children[3] then children[3]:Destroy(); deletedCount += 1 end
                     end
-                    
                     local stairs = parts:FindFirstChild("Stairs")
                     if stairs then
                         local floor = stairs:FindFirstChild("Floor")
                         if floor then floor:Destroy(); deletedCount += 1 end
                     end
-                    
-                    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
-                    if stairs3 then
-                        local floor3 = stairs3:FindFirstChild("Floor")
-                        if floor3 then floor3:Destroy(); deletedCount += 1 end
+                    local carpet = parts:FindFirstChild("SecondFloorCarpet")
+                    if carpet then
+                        local union = carpet:FindFirstChild("Union")
+                        if union then union:Destroy(); deletedCount += 1 end
                     end
-                    
-                    local tf = parts:FindFirstChild("ThirdFloor")
-                    if tf then
-                        local floorTF = tf:FindFirstChild("Floor")
-                        if floorTF then floorTF:Destroy(); deletedCount += 1 end
-                    end
-                    
-                    if parts:FindFirstChild("Crates1") and parts.Crates1:FindFirstChild("CrateParts") then parts.Crates1.CrateParts:Destroy() end
-                    if parts:FindFirstChild("FountainDecor1") then parts.FountainDecor1:Destroy() end
                 end
 
                 if deletedCount > 0 then
@@ -941,13 +1063,13 @@ function Core.InstantATMSequence(target, cb, onDel)
     end)
 end
 
-print("Loaded Part 1U!")-- ===== [PATCH 2A] THÊM NÚT "-" + ICON TRÒN + DROPDOWN 3 TOGGLE =====
--- Chèn đoạn này NGAY TRƯỚC dòng print("Loaded Part 2A!")
+print("Loaded Part 1U!")-- ===== [PATCH 2A] Nút "-", icon tròn, dropdown 3 toggle =====
+-- Chèn ngay TRƯỚC print("Loaded Part 2A!")
 
--- 1. NÚT "-" Ở BÊN PHẢI TIÊU ĐỀ
+-- 1. NÚT "-" BÊN PHẢI TIÊU ĐỀ
 local minimizeBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(1, -36, 0, 9), "-", Color3.fromRGB(200, 50, 50), 16, 6)
 
--- 2. NÚT ICON TRÒN (ẩn ban đầu)
+-- 2. NÚT ICON TRÒN (ẩn ban đầu, kéo thả được)
 local iconGui = Instance.new("ScreenGui", guiParent)
 iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
 
@@ -981,7 +1103,7 @@ end)
 -- 3. NÚT "Events ▼" TRONG BẢNG ALL PLAYER USED
 local eventToggleBtn = makeBtn(statFrame, UDim2.new(0, 90, 0, 22), UDim2.new(0, 5, 0, 30), "Events ▼", Color3.fromRGB(180, 120, 30), 11, 4)
 
--- 4. DROPDOWN CHỨA 3 TOGGLE
+-- 4. DROPDOWN 3 TOGGLE
 local eventPanel = Instance.new("Frame", statFrame)
 eventPanel.Size, eventPanel.Position = UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 0, 56)
 eventPanel.BackgroundColor3, eventPanel.BorderSizePixel, eventPanel.Visible = Color3.fromRGB(25, 25, 32), 0, false
@@ -1001,12 +1123,12 @@ pvpBtn.LayoutOrder = 2
 local moneyRainBtn = makeBtn(eventPanel, UDim2.new(1, 0, 0, 26), UDim2.new(0, 0, 0, 0), "Money Rain: OFF", Color3.fromRGB(60, 60, 70), 11, 4)
 moneyRainBtn.LayoutOrder = 3
 
--- 5. DỜI HEADER + SCROLL XUỐNG ĐỂ CHỪA CHỖ
+-- 5. DỜI HEADER + SCROLL XUỐNG (chừa chỗ)
 headerFrame.Position = UDim2.new(0, 5, 0, 58)
 scrollStat.Size = UDim2.new(1, -10, 1, -95)
 scrollStat.Position = UDim2.new(0, 5, 0, 85)
 
--- 6. LƯU THAM CHIẾU VÀO _G.UtilityUI
+-- 6. XUẤT THAM CHIẾU
 _G.UtilityUI.eventToggleBtn = eventToggleBtn
 _G.UtilityUI.eventPanel = eventPanel
 _G.UtilityUI.cardEventBtn = cardEventBtn
@@ -1017,10 +1139,17 @@ _G.UtilityUI.minimizeBtn = minimizeBtn
 _G.UtilityUI.blackPanel = blackPanel
 _G.UtilityUI.statFrame = statFrame
 
-print("[PATCH 2A] Đã thêm nút '-', icon tròn, dropdown 3 toggle")-- ===== [PATCH 2B] LOGIC KHÓA CHÉO 3 TOGGLE =====
--- Chèn đoạn này NGAY TRƯỚC dòng print("Loaded Part 2B!")
+print("[PATCH 2A] Đã thêm nút '-', icon tròn, dropdown 3 toggle")local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Core, UI = _G.UtilityCore, _G.UtilityUI
+if not Core or not UI then warn("Chưa chạy Phần 1 hoặc Phần 2A!") return end
 
-local UI2 = _G.UtilityUI
+local style, godBtn, buildBtn, showNameBtn = UI.style, UI.godBtn, UI.buildBtn, UI.showNameBtn
+local topPanel, speedStatusLbl, title, scroll, emptyFrame, speedBox, loadDoorBtn = UI.topPanel, UI.speedStatusLbl, UI.title, UI.scroll, UI.emptyFrame, UI.speedBox, UI.loadDoorBtn
+local eventToggleBtn, eventPanel = UI.eventToggleBtn, UI.eventPanel
+local cardEventBtn, pvpBtn, moneyRainBtn = UI.cardEventBtn, UI.pvpBtn, UI.moneyRainBtn
+
+-- ===== Trạng thái 3 toggle =====
 Core.EventStates = { CardEvent = false, PvP = false, MoneyRain = false }
 Core.ActiveEvent = nil
 
@@ -1047,9 +1176,9 @@ local function refreshAllButtonsLock()
     end
 
     local evBtns = {
-        { btn = UI2.cardEventBtn, key = "CardEvent", label = "Card Event" },
-        { btn = UI2.pvpBtn,       key = "PvP",       label = "PvP" },
-        { btn = UI2.moneyRainBtn, key = "MoneyRain", label = "Money Rain" },
+        { btn = cardEventBtn, key = "CardEvent", label = "Card Event" },
+        { btn = pvpBtn,       key = "PvP",       label = "PvP" },
+        { btn = moneyRainBtn, key = "MoneyRain", label = "Money Rain" },
     }
     for _, e in ipairs(evBtns) do
         local on = Core.EventStates[e.key]
@@ -1066,17 +1195,17 @@ Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
 -- Mở/đóng dropdown
 local eventsOpen = false
-UI2.eventToggleBtn.MouseButton1Click:Connect(function()
+eventToggleBtn.MouseButton1Click:Connect(function()
     eventsOpen = not eventsOpen
-    UI2.eventToggleBtn.Text = eventsOpen and "Events ▲" or "Events ▼"
+    eventToggleBtn.Text = eventsOpen and "Events ▲" or "Events ▼"
     if eventsOpen then
-        UI2.eventPanel.Visible = true
-        UI2.eventPanel.Size = UDim2.new(0, 290, 0, 0)
-        TweenService:Create(UI2.eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 100)}):Play()
+        eventPanel.Visible = true
+        eventPanel.Size = UDim2.new(0, 290, 0, 0)
+        TweenService:Create(eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 100)}):Play()
     else
-        local tw = TweenService:Create(UI2.eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 0)})
+        local tw = TweenService:Create(eventPanel, TweenInfo.new(0.2), {Size = UDim2.new(0, 290, 0, 0)})
         tw:Play()
-        tw.Completed:Once(function() UI2.eventPanel.Visible = false end)
+        tw.Completed:Once(function() eventPanel.Visible = false end)
     end
 end)
 
@@ -1091,8 +1220,111 @@ local function toggleEvent(key)
     if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
 end
 
-UI2.cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
-UI2.pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
-UI2.moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
+cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
+pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
+moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
 
-print("[PATCH 2B] Đã thêm logic khóa chéo 3 toggle")
+-- ===== showNameBtn =====
+showNameBtn.MouseButton1Click:Connect(function()
+    local isOn = Core.ToggleShowNameTycoon()
+    showNameBtn.Text = isOn and "Show name Tycoon: BẬT" or "Show name Tycoon: TẮT"
+    showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(45, 45, 58)
+end)
+
+-- ===== speedBox =====
+speedBox.FocusLost:Connect(function()
+    local raw = speedBox.Text:gsub("%s+", "")
+    if raw == "" then speedBox.Text = "" return end
+    local num = tonumber(raw)
+    if not num or num > 100 or num <= 0 then
+        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Error Speed", Color3.fromRGB(255, 80, 80), ""
+        task.delay(2, function()
+            if speedStatusLbl.Text == "Error Speed" then
+                speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110)
+            end
+        end)
+    else
+        Core.Speed = num
+        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), ""
+    end
+end)
+
+-- ===== loadDoorBtn =====
+loadDoorBtn.MouseButton1Click:Connect(function()
+    if not Core.IsBusy then Core.LoadDoorSequence() end
+end)
+
+-- ===== updateLockUI =====
+local function updateLockUI(isBusy, targetName)
+    local isAutoBuilding = Core.AutoBuild
+    loadDoorBtn.Active = not isBusy
+    buildBtn.Active = (not isBusy) or isAutoBuilding
+
+    if isBusy then
+        title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255, 90, 90)
+        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+        if isAutoBuilding then
+            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BẬT", Color3.fromRGB(46, 160, 67)
+        else
+            buildBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+        end
+        for _, b in ipairs(scroll:GetChildren()) do
+            if b:IsA("TextButton") then
+                b.Active = false
+                b.BackgroundColor3 = (b.Text == targetName) and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(35, 35, 40)
+                b.TextTransparency = (b.Text == targetName) and 0 or 0.5
+            end
+        end
+    else
+        title.Text, title.TextColor3 = "Instant ATM", Color3.fromRGB(255, 215, 0)
+        buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TẮT", Color3.fromRGB(30, 110, 180)
+        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 210)
+        for _, b in ipairs(scroll:GetChildren()) do
+            if b:IsA("TextButton") then b.Active, b.BackgroundColor3, b.TextTransparency = true, Color3.fromRGB(50, 50, 65), 0 end
+        end
+    end
+    refreshAllButtonsLock()
+end
+
+Core.OnBusyChanged = updateLockUI
+
+-- ===== buildBtn =====
+buildBtn.MouseButton1Click:Connect(function()
+    if Core.IsBusy and not Core.AutoBuild then return end
+    Core.ToggleAutoBuild()
+end)
+
+-- ===== refreshPlayers =====
+local function refreshPlayers()
+    if Core.IsBusy then return end
+    for _, c in ipairs(scroll:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+    local count = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if Core.CanTeleportTo(p) then
+            count += 1
+            local b = Instance.new("TextButton", scroll)
+            b.Size, b.BackgroundColor3, b.TextColor3 = UDim2.new(0, 105, 0, 34), Color3.fromRGB(50, 50, 65), Color3.new(1, 1, 1)
+            b.Font, b.TextSize, b.Text = Enum.Font.GothamSemibold, 12, p.Name
+            style(b, 6)
+            b.MouseButton1Click:Connect(function()
+                if not Core.IsBusy then Core.InstantATMSequence(p) end
+            end)
+        end
+    end
+    scroll.Visible, emptyFrame.Visible = (count > 0), (count == 0)
+end
+
+Core.OnListUpdated = refreshPlayers
+Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
+Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
+refreshPlayers()
+
+-- ===== godBtn =====
+godBtn.MouseButton1Click:Connect(function()
+    topPanel.Visible = not topPanel.Visible
+    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
+    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180)
+    if topPanel.Visible and not Core.IsBusy then Core.Scan() end
+end)
+
+print("Loaded Part 2B!")
