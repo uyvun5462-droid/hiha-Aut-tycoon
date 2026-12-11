@@ -1158,38 +1158,48 @@ style(emptyFrame, 6)
 makeLbl(emptyFrame, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), "Not Found Player Tycoon", Color3.fromRGB(220, 120, 120), Enum.Font.GothamBold, isMobile and 12 or 13)
 local loadDoorBtn = makeBtn(topPanel, UDim2.new(1, -20, 0, isMobile and 34 or 38), UDim2.new(0, 10, 0, isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40, 130, 210), isMobile and 12 or 13, 6)
 
--- ===== DÙNG UILISTLAYOUT CHO mainContainer =====
--- Xóa position thủ công của các nút, dùng layout để tự xếp
-local mainLayout = Instance.new("UIListLayout", mainContainer)
+-- ===== SCROLL CHO PANEL CHÍNH =====
+-- Tạo ScrollingFrame bên trong mainContainer
+mainContainer.ClipsDescendants = true
+local mainScroll = Instance.new("ScrollingFrame", mainContainer)
+mainScroll.Size = UDim2.new(1, 0, 1, 0)
+mainScroll.Position = UDim2.new(0, 0, 0, 0)
+mainScroll.BackgroundTransparency = 1
+mainScroll.BorderSizePixel = 0
+mainScroll.ScrollBarThickness = 4
+mainScroll.ScrollBarImageColor3 = Color3.fromRGB(100, 100, 120)
+mainScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+mainScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+mainScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+
+local mainLayout = Instance.new("UIListLayout", mainScroll)
 mainLayout.Padding = UDim.new(0, 6)
 mainLayout.SortOrder = Enum.SortOrder.LayoutOrder
-local mainPad = Instance.new("UIPadding", mainContainer)
+local mainPad = Instance.new("UIPadding", mainScroll)
 mainPad.PaddingTop = UDim.new(0, 4)
+mainPad.PaddingBottom = UDim.new(0, 8)
 mainPad.PaddingLeft = UDim.new(0, 8)
 mainPad.PaddingRight = UDim.new(0, 8)
 
--- Gán LayoutOrder cho các nút
-godBtn.LayoutOrder = 1
-buildBtn.LayoutOrder = 2
-showNameBtn.LayoutOrder = 3
--- eventsBtn sẽ ở LayoutOrder 4
--- eventsPanel sẽ ở LayoutOrder 5
--- statBtn ở LayoutOrder 6
+-- Chuyển các nút cũ sang mainScroll (thay parent)
+godBtn.Parent = mainScroll
+buildBtn.Parent = mainScroll
+showNameBtn.Parent = mainScroll
+P.statBtn.Parent = mainScroll
+P.speedStatusLbl.Parent = mainScroll
+P.speedBox.Parent = mainScroll
 
--- Xóa Position cũ, để layout tự xếp
-godBtn.Position = UDim2.new(0, 0, 0, 0)
-godBtn.Size = UDim2.new(1, 0, 0, 40)
-buildBtn.Position = UDim2.new(0, 0, 0, 0)
-buildBtn.Size = UDim2.new(1, 0, 0, 40)
-showNameBtn.Position = UDim2.new(0, 0, 0, 0)
-showNameBtn.Size = UDim2.new(1, 0, 0, 40)
+-- Xóa Position cũ, dùng LayoutOrder
+godBtn.Position = UDim2.new(0, 0, 0, 0); godBtn.Size = UDim2.new(1, 0, 0, 40); godBtn.LayoutOrder = 1
+buildBtn.Position = UDim2.new(0, 0, 0, 0); buildBtn.Size = UDim2.new(1, 0, 0, 40); buildBtn.LayoutOrder = 2
+showNameBtn.Position = UDim2.new(0, 0, 0, 0); showNameBtn.Size = UDim2.new(1, 0, 0, 40); showNameBtn.LayoutOrder = 3
 
--- Nút Events
-local eventsBtn = makeBtn(mainContainer, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 0), "Events: OFF", Color3.fromRGB(180, 120, 30), 13, 8)
+-- Nút Events (KHÔNG ẩn, chỉ đổi text)
+local eventsBtn = makeBtn(mainScroll, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 0), "Events: OFF", Color3.fromRGB(180, 120, 30), 13, 8)
 eventsBtn.LayoutOrder = 4
 
--- Thanh đen kéo xuống (dùng LayoutOrder để chen giữa)
-local eventsPanel = Instance.new("Frame", mainContainer)
+-- Thanh đen kéo xuống
+local eventsPanel = Instance.new("Frame", mainScroll)
 eventsPanel.Size = UDim2.new(1, 0, 0, 0)
 eventsPanel.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
 eventsPanel.BorderSizePixel = 0
@@ -1211,20 +1221,12 @@ pvpBtn.LayoutOrder = 2
 local moneyRainBtn = makeBtn(eventsPanel, UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0, 0), "Money Rain: OFF", Color3.fromRGB(60, 60, 70), 12, 6)
 moneyRainBtn.LayoutOrder = 3
 
--- StatBtn + speed (đẩy xuống dưới thanh Events)
-P.statBtn.LayoutOrder = 6
-P.statBtn.Position = UDim2.new(0, 0, 0, 0)
-P.statBtn.Size = UDim2.new(1, 0, 0, 40)
+-- StatBtn + speed
+P.statBtn.Position = UDim2.new(0, 0, 0, 0); P.statBtn.Size = UDim2.new(1, 0, 0, 40); P.statBtn.LayoutOrder = 6
+P.speedStatusLbl.Position = UDim2.new(0, 0, 0, 0); P.speedStatusLbl.Size = UDim2.new(1, 0, 0, 18); P.speedStatusLbl.LayoutOrder = 7
+P.speedBox.Position = UDim2.new(0, 0, 0, 0); P.speedBox.Size = UDim2.new(1, 0, 0, 32); P.speedBox.LayoutOrder = 8
 
-P.speedStatusLbl.LayoutOrder = 7
-P.speedStatusLbl.Position = UDim2.new(0, 0, 0, 0)
-P.speedStatusLbl.Size = UDim2.new(1, 0, 0, 18)
-
-P.speedBox.LayoutOrder = 8
-P.speedBox.Position = UDim2.new(0, 0, 0, 0)
-P.speedBox.Size = UDim2.new(1, 0, 0, 32)
-
--- ===== Stats (giữ nguyên) =====
+-- ===== Stats =====
 local statGui = Instance.new("ScreenGui", guiParent)
 statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
 local statFrame = Instance.new("Frame", statGui)
@@ -1261,17 +1263,15 @@ makeDraggable(iconBtn, iconBtn)
 iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play() end)
 iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
 
--- SỬA: Khi mở lại từ icon → panel Instant ATM tự hiện
+-- Mở lại từ icon → Instant ATM tự ON
 iconBtn.MouseButton1Click:Connect(function()
     TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
     task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
     iconBtn.Visible = false
     blackPanel.Visible = true
-    topPanel.Visible = true  -- TỰ HIỆN LẠI INSTANT ATM
-    if godBtn then
-        godBtn.Text = "Instant ATM: BẬT"
-        godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
-    end
+    topPanel.Visible = true
+    godBtn.Text = "Instant ATM: BẬT"
+    godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
 end)
 
 P.minimizeBtn.MouseButton1Click:Connect(function()
@@ -1323,7 +1323,7 @@ _G.UtilityUI = {
     eventsBtn = eventsBtn, eventsPanel = eventsPanel,
     cardEventBtn = cardEventBtn, pvpBtn = pvpBtn, moneyRainBtn = moneyRainBtn,
     iconBtn = iconBtn, minimizeBtn = P.minimizeBtn, blackPanel = blackPanel, statFrame = statFrame,
-    headerFrame = headerFrame, scrollStat = scrollStat, mainLayout = mainLayout
+    headerFrame = headerFrame, scrollStat = scrollStat, mainScroll = mainScroll, mainLayout = mainLayout
 }
 print("Loaded Part 2A-2!")local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -1379,22 +1379,26 @@ local function refreshAllButtonsLock()
 end
 Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
--- ===== Mở/đóng thanh đen, ẨN nút Events khi mở =====
+-- ===== Mở/đóng thanh đen – KHÔNG ẩn nút Events =====
 local eventsOpen = false
 eventsBtn.MouseButton1Click:Connect(function()
     eventsOpen = not eventsOpen
+    eventsBtn.Text = eventsOpen and "Events: ON" or "Events: OFF"
+    eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(180, 120, 30)
+
     if eventsOpen then
-        -- Ẩn nút Events
-        eventsBtn.Visible = false
+        -- TỰ ĐỘNG BẬT INSTANT ATM
+        topPanel.Visible = true
+        godBtn.Text = "Instant ATM: BẬT"
+        godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
+        if not Core.IsBusy then Core.Scan() end
+
         eventsPanel.Visible = true
         TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 114)}):Play()
     else
         local tw = TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 0)})
         tw:Play()
-        tw.Completed:Once(function()
-            eventsPanel.Visible = false
-            eventsBtn.Visible = true  -- Hiện lại nút Events
-        end)
+        tw.Completed:Once(function() eventsPanel.Visible = false end)
     end
 end)
 
