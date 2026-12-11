@@ -1,10 +1,12 @@
 -- ============================================================
--- HIHA AUT TYCOON — PART 1A
--- Header + Admin check + Core + Markers
+-- HIHA AUT TYCOON — FULL SCRIPT (FIXED v4 - NO ERRORS)
 -- ============================================================
 task.spawn(function()
 while not game:IsLoaded() do wait(0.1) end
 
+-- ============================================================
+-- PART 1A — HEADER + ADMIN CHECK + CORE + MARKERS
+-- ============================================================
 local ALLOWED_PLACE_ID = 17766213648
 local OWNER_ID         = 11452385792
 local ADMIN_ID_2       = 12152835852
@@ -171,7 +173,7 @@ function Core.SyncMarkersFor(p)
             bg2.Size, bg2.StudsOffset, bg2.AlwaysOnTop = UDim2.new(0,180,0,34), Vector3.new(0,2.8,0), true
             local lbl = Instance.new("TextLabel", bg2)
             lbl.Size, lbl.BackgroundTransparency = UDim2.new(1,0,1,0), 1
-            lbl.Text = prettyTycoonName(p.Name)   -- 🔧 tên người
+            lbl.Text = prettyTycoonName(p.Name)
             lbl.TextColor3 = (p==player) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,220,0)
             lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = 0, Enum.Font.GothamBlack, 14
         end
@@ -201,9 +203,10 @@ function Core.ToggleShowNameTycoon()
 end
 
 _G.UtilityCore = Core
-_G.IsHihaAdmin = isAdmin-- ============================================================
--- HIHA AUT TYCOON — PART 1B
--- Scan + Ghost Mode
+_G.IsHihaAdmin = isAdmin
+
+-- ============================================================
+-- PART 1B — SCAN + GHOST MODE
 -- ============================================================
 local ghost, conn, runId = nil, nil, 0
 
@@ -215,7 +218,6 @@ function Core.UpdateMarkersFor(p)
     return Core.Front[p.Name]
 end
 
--- 🔧 hàm lấy AbilityButton1 (+800 studs)
 function Core.getAbilityButtonCF()
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     if not tycoons then return end
@@ -373,9 +375,10 @@ local Internal = {
     getRunId = function() return runId end,
     nextRunId = function() runId += 1 return runId end
 }
-_G.UtilityInternal = Internal-- ============================================================
--- HIHA AUT TYCOON — PART 1C
--- Helpers + Auto Build + Load Door
+_G.UtilityInternal = Internal
+
+-- ============================================================
+-- PART 1C — HELPERS + AUTO BUILD + LOAD DOOR
 -- ============================================================
 local function setBusy(state, name)
     Core.IsBusy = state
@@ -656,9 +659,10 @@ function Core.LoadDoorSequence(cb)
         end)
         if not ok and runId == id then Core.CancelAll(cb) end
     end)
-end-- ============================================================
--- HIHA AUT TYCOON — PART 1D
--- Sky Retreat + Notify + Auto Delete (FIXED: không xóa tầng 1–4)
+end
+
+-- ============================================================
+-- PART 1D — SKY RETREAT + NOTIFY + AUTO DELETE
 -- ============================================================
 Core.SecurityItemName = "Security"
 
@@ -749,7 +753,6 @@ local function skyRetreat(target, cb)
     end)
 end
 
--- 🔧 FIX: KHÔNG xóa tầng 1–4 nữa
 local function autoDeleteParts()
     local world   = workspace:FindFirstChild("World")
     local tycoons = world and world:FindFirstChild("Tycoons")
@@ -761,7 +764,6 @@ local function autoDeleteParts()
             local parts = t and t:FindFirstChild("Parts")
             if parts then
                 local function del(obj) if obj and obj.Parent then obj:Destroy(); total += 1 end end
-                -- ✅ CHỈ tầng 5 + foundation
                 local f5 = parts:FindFirstChild("FifthFloor")
                 if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
                 local lf = parts:FindFirstChild("LastFloorFoundation")
@@ -776,7 +778,6 @@ task.spawn(function()
     while task.wait(10) do pcall(function() autoDeleteParts() end) end
 end)
 
--- 🔧 FIX: KHÔNG xóa tầng 1–4 của target
 local function deleteTargetFloors(target)
     if target == me then return 0 end
     local world   = workspace:FindFirstChild("World")
@@ -786,18 +787,17 @@ local function deleteTargetFloors(target)
     if not parts then return 0 end
     local n = 0
     local function del(o) if o then o:Destroy(); n += 1 end end
-    -- ✅ CHỈ tầng 5 + foundation
     local f5 = parts:FindFirstChild("FifthFloor")
     if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
     local lf = parts:FindFirstChild("LastFloorFoundation")
     if lf then del(lf:FindFirstChild("Foundation")) end
     return n
-end-- ============================================================
--- HIHA AUT TYCOON — PART 1E
--- Instant ATM Sequence (FIXED: chặn Event + AbilityButton +800 drop)
+end
+
+-- ============================================================
+-- PART 1E — INSTANT ATM SEQUENCE (FIXED)
 -- ============================================================
 function Core.InstantATMSequence(target, cb, onDel)
-    -- 🔧 TUYỆT ĐỐI KHÔNG chạy khi có Event ON
     if isAnyEventOn() then
         pcall(function() showSystemNotify("Tắt hết Event trước khi dùng Instant ATM!", 2.5, false) end)
         return
@@ -805,14 +805,13 @@ function Core.InstantATMSequence(target, cb, onDel)
     if Core.IsBusy then return end
 
     local id = Internal.nextRunId()
-    setBusy(true, prettyTycoonName(target.Name))   -- 🔧 tên người
+    setBusy(true, prettyTycoonName(target.Name))
     Core.Scan()
 
     local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
     local aCF, myCF    = Core.ATM[target.Name], Core.ATM[me.Name]
     local abilityCF    = Core.AbilityButton[target.Name]
 
-    -- watchdog HP
     task.spawn(function()
         local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
         local lastHP = hum and hum.Health or 100
@@ -896,16 +895,14 @@ function Core.InstantATMSequence(target, cb, onDel)
             if abort() then return end
             if not stepped then skyRetreat(target, cb); return end
 
-            -- Nhảy 5 lần ở ATM
             for i = 1, 5 do
                 if abort() then return end
-                local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+                local hum2 = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                if hum2 then hum2.Jump = true; hum2:ChangeState(Enum.HumanoidStateType.Jumping) end
                 task.wait(1.05)
             end
             if abort() then return end
 
-            -- 🔧 FIX MỚI: bay tới AbilityButton1 (+800)
             if abilityCF then
                 myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
                 local upRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -915,7 +912,6 @@ function Core.InstantATMSequence(target, cb, onDel)
                 end
                 task.wait(0.35); if abort() then return end
 
-                -- 🔧 kéo xuống THẲNG ĐỨNG 800 studs
                 local dropCF = abilityCF + Vector3.new(0, -Core.AbilityButtonDropDepth, 0)
                 local dropRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                 if dropRoot then
@@ -933,7 +929,6 @@ function Core.InstantATMSequence(target, cb, onDel)
                 task.wait(0.25); if abort() then return end
             end
 
-            -- quay về ATM
             myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
             local backRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             local baseATM  = Core.ATM[me.Name] or myCF
@@ -950,9 +945,10 @@ function Core.InstantATMSequence(target, cb, onDel)
         if stopFloat then stopFloat() end
         if not ok and runId == id then Core.CancelAll(cb) end
     end)
-end-- ============================================================
--- HIHA AUT TYCOON — PART 1U
--- Loading UI + Firebase Tracking
+end
+
+-- ============================================================
+-- PART 1U — LOADING UI + FIREBASE TRACKING
 -- ============================================================
 local function getGuiParent()
     local ok, cg = pcall(function() return CoreGui.Name end)
@@ -997,10 +993,6 @@ local function makeDraggable(frame, dragFrame)
         end
     end)
 end
-_G.HihaUIStyle = style
-_G.HihaMakeLbl = makeLbl
-_G.HihaMakeBtn = makeBtn
-_G.HihaMakeDraggable = makeDraggable
 
 local guiParent = getGuiParent()
 
@@ -1029,7 +1021,7 @@ TweenService:Create(welcomeLbl, TweenInfo.new(0.5), {TextTransparency=0}):Play()
 local spinConn = RunService.RenderStepped:Connect(function()
     if spinner and spinner.Parent then spinner.Rotation = spinner.Rotation + 5 end
 end)
-local waitTime = (isAdmin()) and 2 or math.random(6,8)
+local waitTime = isAdmin() and 2 or math.random(6,8)
 task.wait(waitTime)
 spinConn:Disconnect()
 local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency=1})
@@ -1057,9 +1049,10 @@ task.spawn(function()
             })
         })
     end)
-end)-- ============================================================
--- HIHA AUT TYCOON — PART 2A
--- Main UI (FIXED: Events khóa Instant ATM)
+end)
+
+-- ============================================================
+-- PART 2A — MAIN UI (FIXED: Events khóa ATM)
 -- ============================================================
 if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
 if guiParent:FindFirstChild("HihaStatsUI")   then guiParent.HihaStatsUI:Destroy() end
@@ -1201,7 +1194,6 @@ speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speed
 style(speedBox, 6, Color3.fromRGB(70,70,90), 1)
 speedBox.LayoutOrder = 8
 
--- 🔧 FIX: tắt ATM cưỡng bức
 local function forceDisableInstantATM()
     topPanel.Visible = false
     godBtn.Text = "Instant ATM: TẮT"
@@ -1215,17 +1207,14 @@ end
 
 local function refreshAllButtonsLock()
     local busy = Core.IsBusy or isAnyEventOnLocal()
-
     godBtn.Active = not busy
     godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
     godBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65)
         or (topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180))
-
     buildBtn.Active    = (not busy) or Core.AutoBuild
     showNameBtn.Active = not busy
     loadDoorBtn.Active = not busy
     loadDoorBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210)
-
     for _, b in ipairs(scroll:GetChildren()) do
         if b:IsA("TextButton") then
             b.Active = not busy
@@ -1233,7 +1222,6 @@ local function refreshAllButtonsLock()
             b.TextTransparency = busy and 0.5 or 0
         end
     end
-
     local evBtns = {
         {btn=cardEventBtn, key="CardEvent", label="Card Event"},
         {btn=pvpBtn,       key="PvP",       label="PvP"},
@@ -1249,14 +1237,13 @@ local function refreshAllButtonsLock()
 end
 Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
--- Events toggle
 local eventsOpen = false
 eventsBtn.MouseButton1Click:Connect(function()
     eventsOpen = not eventsOpen
     eventsBtn.Text = eventsOpen and "Events: ON" or "Events: OFF"
     eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
     if eventsOpen then
-        forceDisableInstantATM()   -- 🔧 bật Events → tắt ATM
+        forceDisableInstantATM()
         eventsPanel.Visible = true
         TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,114)}):Play()
     else
@@ -1267,7 +1254,6 @@ eventsBtn.MouseButton1Click:Connect(function()
     refreshAllButtonsLock()
 end)
 
--- godBtn 🔧 FIX: chặn khi Events ON
 godBtn.MouseButton1Click:Connect(function()
     if not topPanel.Visible and isAnyEventOnLocal() then
         pcall(function() showSystemNotify("Đang bật Event — không thể bật Instant ATM!", 2.5, false) end)
@@ -1280,7 +1266,6 @@ godBtn.MouseButton1Click:Connect(function()
     refreshAllButtonsLock()
 end)
 
--- toggleEvent 🔧 FIX
 local function toggleEvent(key)
     if Core.IsBusy and not Core.AutoBuild then return end
     Core.EventStates[key] = not Core.EventStates[key]
@@ -1360,31 +1345,7 @@ buildBtn.MouseButton1Click:Connect(function()
     Core.ToggleAutoBuild()
 end)
 
-minimizeBtn.MouseButton1Click:Connect(function()
-    blackPanel.Visible, topPanel.Visible, statFrame and false, iconBtn.Visible = false, false, false, true
-end)
-
--- ICON + STATS
-local iconGui = Instance.new("ScreenGui", guiParent)
-iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
-local iconBtn = Instance.new("ImageButton", iconGui)
-iconBtn.Size, iconBtn.Position = UDim2.new(0,56,0,56), UDim2.new(0,20,0,20)
-iconBtn.BackgroundColor3 = Color3.fromRGB(12,12,15)
-iconBtn.Image = "rbxassetid://6031090990"
-iconBtn.ImageColor3 = Color3.fromRGB(255,215,0)
-iconBtn.Visible = false
-style(iconBtn, 28, Color3.fromRGB(255,215,0), 2)
-makeDraggable(iconBtn, iconBtn)
-iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,64,0,64)}):Play() end)
-iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
-iconBtn.MouseButton1Click:Connect(function()
-    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size=UDim2.new(0,44,0,44)}):Play()
-    task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
-    blackPanel.Visible = true
-    iconBtn.Visible = false
-    refreshAllButtonsLock()
-end)
-
+-- Khởi tạo biến statFrame TRƯỚC để minimizeBtn không bị lỗi nil
 local statGui = Instance.new("ScreenGui", guiParent)
 statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
 local statFrame = Instance.new("Frame", statGui)
@@ -1405,6 +1366,33 @@ scrollStat.Size, scrollStat.Position, scrollStat.BackgroundTransparency = UDim2.
 scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
 scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y
 Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0,4)
+
+local iconGui = Instance.new("ScreenGui", guiParent)
+iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
+local iconBtn = Instance.new("ImageButton", iconGui)
+iconBtn.Size, iconBtn.Position = UDim2.new(0,56,0,56), UDim2.new(0,20,0,20)
+iconBtn.BackgroundColor3 = Color3.fromRGB(12,12,15)
+iconBtn.Image = "rbxassetid://6031090990"
+iconBtn.ImageColor3 = Color3.fromRGB(255,215,0)
+iconBtn.Visible = false
+style(iconBtn, 28, Color3.fromRGB(255,215,0), 2)
+makeDraggable(iconBtn, iconBtn)
+iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,64,0,64)}):Play() end)
+iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
+iconBtn.MouseButton1Click:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size=UDim2.new(0,44,0,44)}):Play()
+    task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
+    blackPanel.Visible = true
+    iconBtn.Visible = false
+    refreshAllButtonsLock()
+end)
+
+minimizeBtn.MouseButton1Click:Connect(function()
+    blackPanel.Visible = false
+    topPanel.Visible = false
+    statFrame.Visible = false
+    iconBtn.Visible = true
+end)
 
 statBtn.MouseButton1Click:Connect(function()
     statFrame.Visible = not statFrame.Visible
@@ -1440,9 +1428,10 @@ statBtn.MouseButton1Click:Connect(function()
         end)
         if not success and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Lỗi khi tải dữ liệu" end
     end)
-end)-- ============================================================
--- HIHA AUT TYCOON — PART 2B
--- Refresh Players + Init
+end)
+
+-- ============================================================
+-- PART 2B — REFRESH PLAYERS + INIT
 -- ============================================================
 local function refreshPlayers()
     if Core.IsBusy then return end
@@ -1456,7 +1445,7 @@ local function refreshPlayers()
             local b = Instance.new("TextButton", scroll)
             b.Size, b.BackgroundColor3, b.TextColor3 = UDim2.new(0,105,0,34), Color3.fromRGB(50,50,65), Color3.new(1,1,1)
             b.Font, b.TextSize = Enum.Font.GothamSemibold, 12
-            b.Text = prettyTycoonName(p.Name)   -- 🔧 tên người
+            b.Text = prettyTycoonName(p.Name)
             style(b, 6)
             b.MouseButton1Click:Connect(function()
                 if isAnyEventOnLocal() then
@@ -1475,5 +1464,5 @@ Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end e
 Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
 refreshPlayers()
 
-print("✅ FULL SCRIPT LOADED! (1A→2B FIXED: Events lock ATM, AbilityButton +800 drop, no floor 1–4 delete)")
+print("✅ FULL SCRIPT LOADED! (Fixed All Errors)")
 end)
