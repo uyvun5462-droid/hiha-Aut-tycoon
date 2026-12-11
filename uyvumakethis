@@ -32,10 +32,11 @@ local success, err = pcall(function()
     local Core = {
         IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
         SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
-        AbilityButtonYOffset   = 800,   -- FIX: 800 studs
-        FallbackSkyOffset      = 500,   -- FIX: 500 studs cho fallback
+        AbilityButtonYOffset   = 800,
+        FallbackSkyOffset      = 500,
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
         PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
+        MyAbilityButton=nil,
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
     }
@@ -216,21 +217,29 @@ local success, err = pcall(function()
     function Core.getAbilityButtonCF()
         local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
         if not tycoons then return end
+        Core.MyAbilityButton = nil
         for _, p in ipairs(Players:GetPlayers()) do
-            if p == me then continue end  -- FIX: bỏ qua mình
             local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
             if t then
                 local ab   = t:FindFirstChild("Parts") and t.Parts:FindFirstChild("AbilityButton1")
                 local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
+                
+                -- Nhà MÌNH
+                if p == me then
+                    if rune and rune:IsA("BasePart") then
+                        Core.MyAbilityButton = rune.CFrame
+                    end
+                    continue
+                end
+                
+                -- Nhà NGƯỜI KHÁC
                 local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
                 local whiteCF = nil
 
                 if rune and rune:IsA("BasePart") then
-                    -- CÓ AbilityButton1 → tạo WhitePart trên đó 800 studs
                     Core.AbilityButton[p.Name] = rune.CFrame
                     whiteCF = rune.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
                 else
-                    -- KHÔNG có → tạo WhitePart trên ShowNameTycoon 500 studs
                     Core.AbilityButton[p.Name] = nil
                     local insideCF = Core.Inside[p.Name]
                     if insideCF then
@@ -466,7 +475,7 @@ local success, err = pcall(function()
     end)
 
     -- ============================================
-    -- AUTO BUILD (giữ nguyên)
+    -- AUTO BUILD
     -- ============================================
     function Core.ToggleAutoBuild(cb)
         Core.AutoBuild = not Core.AutoBuild
@@ -792,7 +801,7 @@ local success, err = pcall(function()
     end)
 
     -- ============================================
-    -- INSTANT ATM SEQUENCE (FIX CHÍNH)
+    -- INSTANT ATM SEQUENCE — LUỒNG MỚI
     -- ============================================
     function Core.InstantATMSequence(target, cb, onDel)
         if isAnyEventOn() then
@@ -807,9 +816,10 @@ local success, err = pcall(function()
 
         local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
         local aCF, myCF    = Core.ATM[target.Name], Core.ATM[me.Name]
-        local abilityCF    = Core.AbilityButton[target.Name]   -- vị trí AbilityButton1 (gốc)
-        local targetWhite  = Core.WhitePart[target.Name]        -- WhitePart trên 800/500 studs
-        local myPartCF     = Core.PartTycoon1[me.Name]          -- part nhà mình
+        local abilityCF    = Core.AbilityButton[target.Name]
+        local targetWhite  = Core.WhitePart[target.Name]
+        local myPartCF     = Core.PartTycoon1[me.Name]
+        local myAbilityCF  = Core.MyAbilityButton
 
         task.spawn(function()
             local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -827,7 +837,6 @@ local success, err = pcall(function()
         end)
 
         task.spawn(function()
-            local stopFloat = nil
             local ok = pcall(function()
                 local function abort() return runId ~= id end
                 local function tpTo(cf)
@@ -838,7 +847,28 @@ local success, err = pcall(function()
                     end
                 end
 
-                -- ===== BƯỚC 1: Đầu game lao chạy tới target (qua ATM) =====
+                -- Helper: chạy bộ về CF
+                local function runBackTo(cf, maxTime)
+                    if not cf then return end
+                    local char = me.Character
+                    local hum2 = char and char:FindFirstChildOfClass("Humanoid")
+                    local root = char and char:FindFirstChild("HumanoidRootPart")
+                    if not hum2 or not root then return end
+                    local oldSpd = hum2.WalkSpeed
+                    hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
+                    local deadline = os.clock() + (maxTime or 30)
+                    while os.clock() < deadline do
+                        if abort() then break end
+                        local goal = Vector3.new(cf.X, root.Position.Y, cf.Z)
+                        if (goal - root.Position).Magnitude <= 4.5 then break end
+                        hum2:MoveTo(Vector3.new(cf.X, root.Position.Y, cf.Z))
+                        task.wait(0.08)
+                    end
+                    hum2:MoveTo(root.Position)
+                    hum2.WalkSpeed = oldSpd
+                end
+
+                -- ===== BƯỚC 1: Lao tới ATM target → cướp =====
                 if aCF then
                     Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                     glideSpeed(aCF, id); if abort() then return end
@@ -849,7 +879,6 @@ local success, err = pcall(function()
                     if abort() then return end
                     if not stepped then skyRetreat(target, cb); return end
 
-                    -- Nhảy thu tiền
                     for i = 1, 3 do
                         if abort() then return end
                         local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -859,44 +888,52 @@ local success, err = pcall(function()
                 end
                 if abort() then return end
 
-                -- ===== BƯỚC 2: Cướp xong → chạy ra AbilityButton (nếu có) =====
+                -- ===== BƯỚC 2: Xử lý theo trường hợp =====
                 if abilityCF then
+                    -- TRƯỜNG HỢP A: Target CÓ AbilityButton1
+                    -- 2a. Kéo ra AbilityButton1 của target
                     Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                     glideSpeed(abilityCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
                     Core.DisableGhostMode(true, cb)
                     tpTo(abilityCF)
                     task.wait(0.3); if abort() then return end
-                end
-                if abort() then return end
 
-                -- ===== BƯỚC 3: TP lên WhitePart 800/500 studs =====
-                if targetWhite then
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
-                    Core.DisableGhostMode(true, cb)
-                    tpTo(targetWhite)
-                    task.wait(0.3); if abort() then return end
-                end
-                if abort() then return end
+                    -- 2b. Bật bóng + TP lên WhitePart 800 studs
+                    if targetWhite then
+                        Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                        glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                        Core.DisableGhostMode(true, cb)
+                        tpTo(targetWhite)
+                        task.wait(0.3); if abort() then return end
+                    end
 
-                -- ===== BƯỚC 4: Chạy về part nhà mình =====
-                if myPartCF then
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(myPartCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
-                    Core.DisableGhostMode(true, cb)
-                    tpTo(myPartCF)
-                    task.wait(0.3); if abort() then return end
-                end
-                if abort() then return end
+                    -- 2c. Tắt bóng → chạy bộ về AbilityButton1 nhà mình (hoặc part trắng nhà mình)
+                    local runBackCF = myAbilityCF or myPartCF
+                    runBackTo(runBackCF, 30)
+                    task.wait(0.2); if abort() then return end
+                else
+                    -- TRƯỜNG HỢP B: Target KHÔNG có AbilityButton1
+                    -- 2a. Bật bóng + TP lên WhitePart 500 studs
+                    if targetWhite then
+                        Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                        glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                        Core.DisableGhostMode(true, cb)
+                        tpTo(targetWhite)
+                        task.wait(0.3); if abort() then return end
+                    end
 
-                -- ===== BƯỚC 5: TP về ATM của mình =====
+                    -- 2b. Tắt bóng → chạy bộ về part trắng nhà mình
+                    runBackTo(myPartCF, 30)
+                    task.wait(0.2); if abort() then return end
+                end
+
+                -- ===== BƯỚC 3: TP về ATM mình =====
                 if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
 
                 if runId == id then Internal.nextRunId(); setBusy(false) end
             end)
             local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if safeRoot then safeRoot.Anchored = false end
-            if stopFloat then stopFloat() end
             if not ok and runId == id then Core.CancelAll(cb) end
         end)
     end
@@ -1140,7 +1177,7 @@ local success, err = pcall(function()
     speedBox.LayoutOrder = 8
 
     -- ============================================
-    -- FIX: NÚT INSTANT ATM LUÔN GIỮ MÀU
+    -- LOGIC UI (FIX: NÚT INSTANT ATM LUÔN GIỮ MÀU)
     -- ============================================
     local function isAnyEventOnLocal()
         return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
@@ -1149,16 +1186,15 @@ local success, err = pcall(function()
     local function forceDisableInstantATM()
         topPanel.Visible = false
         godBtn.Text = "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)   -- TÍM, không xám
+        godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)
     end
 
     local function refreshAllButtonsLock()
         local busy = Core.IsBusy or isAnyEventOnLocal()
-        -- FIX: Nút Instant ATM LUÔN có màu tím/xanh, KHÔNG bị xám
         godBtn.Active = not busy
         godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
+        -- FIX: LUÔN TÍM/XANH, KHÔNG XÁM
         godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
-        -- KHÔNG set godBtn về màu xám khi busy nữa
 
         buildBtn.Active    = (not busy) or Core.AutoBuild
         showNameBtn.Active = not busy
@@ -1185,7 +1221,7 @@ local success, err = pcall(function()
         end
     end
 
-    -- ===== EVENTS BUTTON =====
+    -- EVENTS
     local eventsOpen = false
     eventsBtn.MouseButton1Click:Connect(function()
         eventsOpen = not eventsOpen
@@ -1203,7 +1239,6 @@ local success, err = pcall(function()
         refreshAllButtonsLock()
     end)
 
-    -- ===== GOD BUTTON =====
     godBtn.MouseButton1Click:Connect(function()
         if isAnyEventOnLocal() then
             pcall(function() showSystemNotify("Dang bat Event - khong the bat Instant ATM!", 2.5, false) end)
@@ -1257,9 +1292,6 @@ local success, err = pcall(function()
         if not Core.IsBusy then Core.LoadDoorSequence() end
     end)
 
-    -- ============================================
-    -- UPDATE LOCK UI (FIX: giữ màu godBtn)
-    -- ============================================
     local function updateLockUI(isBusy, targetName)
         local isAutoBuilding = Core.AutoBuild
         loadDoorBtn.Active = not isBusy
@@ -1348,7 +1380,6 @@ local success, err = pcall(function()
         iconBtn.Visible = true
     end)
 
-    -- ===== STATS CLICK =====
     statBtn.MouseButton1Click:Connect(function()
         statFrame.Visible = not statFrame.Visible
         if not statFrame.Visible then return end
