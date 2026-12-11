@@ -1,4 +1,6 @@
-if not game:IsLoaded() then game.Loaded:Wait() end
+if not game:IsLoaded() then
+    repeat task.wait() until game:IsLoaded()
+end
 
 local ALLOWED_PLACE_ID = 17766213648
 local OWNER_ID = 11452385792 
@@ -1065,7 +1067,10 @@ end
 
 local function style(obj, r, col, thick)
     Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r)
-    if col then local s = Instance.new("UIStroke", obj); s.Color, s.Thickness = col, thick or 1.5 end
+    if col then 
+        local s = Instance.new("UIStroke", obj)
+        s.Color, s.Thickness = col, thick or 1.5 
+    end
 end
 
 local function makeLbl(parent, size, pos, txt, col, font, ts, align)
@@ -1104,7 +1109,7 @@ end
 
 local guiParent = getGuiParent()
 
--- Loading UI
+-- 1. LOADING UI
 if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
 local loadGui = Instance.new("ScreenGui", guiParent)
 loadGui.Name, loadGui.ResetOnSpawn, loadGui.DisplayOrder, loadGui.IgnoreGuiInset = "HihaLoadingUI", false, 999, true
@@ -1146,7 +1151,7 @@ fadeOut:Play()
 fadeOut.Completed:Wait()
 loadGui:Destroy()
 
--- Firebase
+-- 2. FIREBASE TRACKING
 task.spawn(function()
     pcall(function()
         local UserURL = FirebaseURL .. "Players/" .. player.Name .. ".json"
@@ -1163,7 +1168,7 @@ task.spawn(function()
     end)
 end)
 
--- Main UI
+-- 3. MAIN UI
 if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
 if guiParent:FindFirstChild("HihaStatsUI") then guiParent.HihaStatsUI:Destroy() end
 local sg = Instance.new("ScreenGui", guiParent)
@@ -1306,7 +1311,6 @@ mainPad.PaddingBottom = UDim.new(0, 8)
 mainPad.PaddingLeft = UDim.new(0, 8)
 mainPad.PaddingRight = UDim.new(0, 8)
 
--- Chuyển các nút cũ sang mainScroll
 godBtn.Parent = mainScroll
 P.buildBtn.Parent = mainScroll
 P.showNameBtn.Parent = mainScroll
