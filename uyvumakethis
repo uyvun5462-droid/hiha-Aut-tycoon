@@ -629,116 +629,136 @@ end
 _G.UtilityInternal.setPlayerFloat = setPlayerFloat
 _G.UtilityInternal.floatWalkToCF = floatWalkToCF
 _G.UtilityInternal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
-print("Loaded Part 1D!")local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
-local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
-local Core, Internal = _G.UtilityCore, _G.UtilityInternal
-if not Core or not Internal or not Internal.waitUntilSteppedOnATM then warn("Chưa chạy Phần 1D!") return end
-
-local getRunId, nextRunId, setBusy = Internal.getRunId, Internal.nextRunId, Internal.setBusy
-local setPlayerFloat, floatWalkToCF = Internal.setPlayerFloat, Internal.floatWalkToCF
-
-Core.SecurityItemName = "Security"
-
-local function showSystemNotify(msg, duration, isSuccess)
-    local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
-    local old = guiParent:FindFirstChild("TycoonSystemNotify")
-    if old then old:Destroy() end
-
-    local sg = Instance.new("ScreenGui", guiParent)
-    sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "TycoonSystemNotify", false, Enum.ZIndexBehavior.Sibling
-
-    local box = Instance.new("Frame", sg)
-    box.Size, box.AnchorPoint, box.Position = UDim2.new(0, 310, 0, 74), Vector2.new(1, 1), UDim2.new(1, 320, 1, -18)
-    box.BackgroundColor3, box.BackgroundTransparency = Color3.fromRGB(16, 16, 22), 0.06
-    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
-
-    local stroke = Instance.new("UIStroke", box)
-    stroke.Color = isSuccess and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(255, 80, 80)
-    stroke.Thickness = 1.5
-
-    local titleLbl = Instance.new("TextLabel", box)
-    titleLbl.Size, titleLbl.Position, titleLbl.BackgroundTransparency = UDim2.new(1, -20, 0, 22), UDim2.new(0, 10, 0, 6), 1
-    titleLbl.Text = isSuccess and "System Success" or "System Warning"
-    titleLbl.TextColor3 = isSuccess and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(255, 215, 0)
-    titleLbl.Font, titleLbl.TextSize, titleLbl.TextXAlignment = Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
-
-    local msgLbl = Instance.new("TextLabel", box)
-    msgLbl.Size, msgLbl.Position, msgLbl.BackgroundTransparency = UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 0, 28), 1
-    msgLbl.Text, msgLbl.TextColor3 = msg, isSuccess and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 110, 110)
-    msgLbl.Font, msgLbl.TextSize, msgLbl.TextWrapped, msgLbl.TextXAlignment, msgLbl.TextYAlignment = Enum.Font.GothamSemibold, 12, true, Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
-
-    TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-        Position = UDim2.new(1, -14, 1, -18)
-    }):Play()
-
-    task.delay(duration or 3, function()
-        if box and box.Parent then
-            local outTw = TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-                Position = UDim2.new(1, 320, 1, -18)
-            })
-            outTw:Play()
-            outTw.Completed:Wait()
-        end
-        if sg and sg.Parent then sg:Destroy() end
-    end)
+print("Loaded Part 1D!")-- ===== AUTO-DELETE TẦNG 1→4 (CHỈ XÓA NHÀ NGƯỜI KHÁC, BỎ QUA NHÀ MÌNH) =====
+local function getFloor1Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local sf = parts:FindFirstChild("SecondFloor")
+    if sf then
+        local floor = sf:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+        local children = sf:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+    end
+    local stairs = parts:FindFirstChild("Stairs")
+    if stairs then
+        local floor = stairs:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet = parts:FindFirstChild("SecondFloorCarpet")
+    if carpet then
+        local union = carpet:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
 end
 
-local function hasTightSecurity(target)
-    local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(target.Name .. "-tycoon")
-    if not t then return false end
-    local key = tostring(Core.SecurityItemName or ""):lower()
-    for _, obj in ipairs(t:GetDescendants()) do
-        if obj.Name:lower():find(key, 1, true) then
-            if obj:IsA("BasePart") then
-                if obj.Transparency < 1 then return true end
-            else return true end
+local function getFloor2Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local tf = parts:FindFirstChild("ThirdFloor")
+    if tf then
+        local floor = tf:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local tfndm2 = parts:FindFirstChild("ThirdFloorNonDropperMachine2")
+    if tfndm2 then
+        local floor = tfndm2:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
+    if stairs3 then
+        local floor = stairs3:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet3 = parts:FindFirstChild("ThirdFloorCarpet")
+    if carpet3 then
+        local union = carpet3:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
+end
+
+local function getFloor3Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local ff = parts:FindFirstChild("FourthFloor")
+    if ff then
+        local children = ff:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+        local floor = ff:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local stairs4 = parts:FindFirstChild("StairsToFourthFloor")
+    if stairs4 then
+        local floor = stairs4:FindFirstChild("Floor")
+        if floor then table.insert(list, floor) end
+    end
+    local carpet4 = parts:FindFirstChild("FourthFloorCarpet")
+    if carpet4 then
+        local union = carpet4:FindFirstChild("Union")
+        if union then table.insert(list, union) end
+    end
+    return list
+end
+
+local function getFloor4Parts(parts)
+    if not parts then return {} end
+    local list = {}
+    local ff5 = parts:FindFirstChild("FifthFloor")
+    if ff5 then
+        local children = ff5:GetChildren()
+        if children[3] then table.insert(list, children[3]) end
+    end
+    local lff = parts:FindFirstChild("LastFloorFoundation")
+    if lff then
+        local foundation = lff:FindFirstChild("Foundation")
+        if foundation then table.insert(list, foundation) end
+    end
+    return list
+end
+
+local function autoDeleteParts()
+    local world = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    if not tycoons then return 0 end
+    local total = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        -- CHỈ XÓA NHÀ NGƯỜI KHÁC, BỎ QUA NHÀ MÌNH
+        if p ~= me then
+            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+            if t then
+                local parts = t:FindFirstChild("Parts")
+                if parts then
+                    for _, part in ipairs(getFloor1Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); total += 1 end
+                    end
+                    for _, part in ipairs(getFloor2Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); total += 1 end
+                    end
+                    for _, part in ipairs(getFloor3Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); total += 1 end
+                    end
+                    for _, part in ipairs(getFloor4Parts(parts)) do
+                        if part and part.Parent then part:Destroy(); total += 1 end
+                    end
+                end
+            end
         end
     end
-    return false
+    return total
 end
 
-local function skyRetreat(target, cb)
-    local id = nextRunId()
-    Core.AutoBuild = false
-    setBusy(true, "Retreat")
-    task.spawn(function()
-        local stopFloat = nil
+task.spawn(function()
+    while task.wait(10) do
         pcall(function()
-            local function abort() return getRunId() ~= id end
-            if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.1) end
-            if abort() then return end
-            local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
-            local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            if root then
-                root.Anchored = false
-                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                if tarWhite and root.Position.Y < (tarWhite.Position.Y - 30) then root.CFrame = tarWhite + Vector3.new(0, 3.5, 0)
-                elseif myWhite and root.Position.Y < (myWhite.Position.Y - 30) then root.CFrame = myWhite + Vector3.new(0, 3.5, 0) end
-            end
-            task.wait(0.15); if abort() then return end
-            local floatY = (tarWhite and (tarWhite.Position.Y + 3.5)) or (myWhite and (myWhite.Position.Y + 3.5))
-            stopFloat = setPlayerFloat(true, floatY)
-            if myWhite then floatWalkToCF(myWhite + Vector3.new(0, 3.5, 0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
-            if stopFloat then stopFloat(); stopFloat = nil end
-            task.wait(0.15); if abort() then return end
-            local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            local baseATM = Core.ATM[me.Name]
-            if curRoot and baseATM then
-                curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                curRoot.CFrame = baseATM + Vector3.new(0, 3, 0)
-            end
+            local n = autoDeleteParts()
+            if n > 0 then print("[AUTO-DELETE] Đã xóa " .. n .. " part của người khác") end
         end)
-        if stopFloat then stopFloat() end
-        if getRunId() == id then setBusy(false) end
-    end)
-end
+    end
+end)
 
-_G.UtilityInternal.showSystemNotify = showSystemNotify
-_G.UtilityInternal.hasTightSecurity = hasTightSecurity
-_G.UtilityInternal.skyRetreat = skyRetreat
-print("Loaded Part 1E!")local Players = game:GetService("Players")
+_G.UtilityInternal.autoDeleteParts = autoDeletePartslocal Players = game:GetService("Players")
 local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local Core, Internal = _G.UtilityCore, _G.UtilityInternal
 if not Core or not Internal or not Internal.skyRetreat then warn("Chưa chạy Phần 1E!") return end
@@ -747,6 +767,92 @@ local glideSpeed, getRunId, nextRunId = Internal.glideSpeed, Internal.getRunId, 
 local setBusy = Internal.setBusy
 local setPlayerFloat, floatWalkToCF, waitUntilSteppedOnATM = Internal.setPlayerFloat, Internal.floatWalkToCF, Internal.waitUntilSteppedOnATM
 local showSystemNotify, hasTightSecurity, skyRetreat = Internal.showSystemNotify, Internal.hasTightSecurity, Internal.skyRetreat
+
+-- ===== Hàm xóa 4 tầng của nhà nạn nhân (không notify) =====
+local function deleteTargetFloors(target)
+    if target == me then return 0 end
+    local world = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
+    local parts = t and t:FindFirstChild("Parts")
+    if not parts then return 0 end
+
+    local deletedCount = 0
+
+    -- TẦNG 1
+    local sf = parts:FindFirstChild("SecondFloor")
+    if sf then
+        local floor = sf:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+        local children = sf:GetChildren()
+        if children[3] then children[3]:Destroy(); deletedCount += 1 end
+    end
+    local stairs = parts:FindFirstChild("Stairs")
+    if stairs then
+        local floor = stairs:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local carpet = parts:FindFirstChild("SecondFloorCarpet")
+    if carpet then
+        local union = carpet:FindFirstChild("Union")
+        if union then union:Destroy(); deletedCount += 1 end
+    end
+
+    -- TẦNG 2
+    local tf = parts:FindFirstChild("ThirdFloor")
+    if tf then
+        local floor = tf:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local tfndm2 = parts:FindFirstChild("ThirdFloorNonDropperMachine2")
+    if tfndm2 then
+        local floor = tfndm2:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
+    if stairs3 then
+        local floor = stairs3:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local carpet3 = parts:FindFirstChild("ThirdFloorCarpet")
+    if carpet3 then
+        local union = carpet3:FindFirstChild("Union")
+        if union then union:Destroy(); deletedCount += 1 end
+    end
+
+    -- TẦNG 3
+    local ff = parts:FindFirstChild("FourthFloor")
+    if ff then
+        local children = ff:GetChildren()
+        if children[3] then children[3]:Destroy(); deletedCount += 1 end
+        local floor = ff:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local stairs4 = parts:FindFirstChild("StairsToFourthFloor")
+    if stairs4 then
+        local floor = stairs4:FindFirstChild("Floor")
+        if floor then floor:Destroy(); deletedCount += 1 end
+    end
+    local carpet4 = parts:FindFirstChild("FourthFloorCarpet")
+    if carpet4 then
+        local union = carpet4:FindFirstChild("Union")
+        if union then union:Destroy(); deletedCount += 1 end
+    end
+
+    -- TẦNG 4
+    local ff5 = parts:FindFirstChild("FifthFloor")
+    if ff5 then
+        local children = ff5:GetChildren()
+        if children[3] then children[3]:Destroy(); deletedCount += 1 end
+    end
+    local lff = parts:FindFirstChild("LastFloorFoundation")
+    if lff then
+        local foundation = lff:FindFirstChild("Foundation")
+        if foundation then foundation:Destroy(); deletedCount += 1 end
+    end
+
+    return deletedCount
+end
 
 function Core.InstantATMSequence(target, cb, onDel)
     if Core.IsBusy then return end
@@ -795,14 +901,12 @@ function Core.InstantATMSequence(target, cb, onDel)
             if hasTightSecurity(target) then
                 showSystemNotify("This tycoon cannot be robbed because the security is too tight", 3, false)
                 task.wait(0.35); if abort() then return end
-
                 local backRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                 local baseATM = Core.ATM[me.Name] or myCF
                 if backRoot and baseATM then
                     backRoot.AssemblyLinearVelocity, backRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
                     backRoot.CFrame = baseATM + Vector3.new(0, 3, 0)
                 end
-
                 if getRunId() == id then nextRunId(); setBusy(false) end
                 return
             end
@@ -826,48 +930,9 @@ function Core.InstantATMSequence(target, cb, onDel)
             Core.EnableGhostMode(cb); task.wait(0.25); if abort() then return end
 
             local del = Core.DeleteAllOwnerDoors()
-            
-            -- XÓA 4 PART CỦA NHÀ NẠN NHÂN
-            if target ~= me then
-                local world = workspace:FindFirstChild("World")
-                local tycoons = world and world:FindFirstChild("Tycoons")
-                local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
-                local parts = t and t:FindFirstChild("Parts")
-                
-                local deletedCount = 0
-                if parts then
-                    local sf = parts:FindFirstChild("SecondFloor")
-                    if sf then
-                        local children = sf:GetChildren()
-                        if children[3] then children[3]:Destroy(); deletedCount += 1 end
-                    end
-                    
-                    local stairs = parts:FindFirstChild("Stairs")
-                    if stairs then
-                        local floor = stairs:FindFirstChild("Floor")
-                        if floor then floor:Destroy(); deletedCount += 1 end
-                    end
-                    
-                    local stairs3 = parts:FindFirstChild("StairsToThirdFloor")
-                    if stairs3 then
-                        local floor3 = stairs3:FindFirstChild("Floor")
-                        if floor3 then floor3:Destroy(); deletedCount += 1 end
-                    end
-                    
-                    local tf = parts:FindFirstChild("ThirdFloor")
-                    if tf then
-                        local floorTF = tf:FindFirstChild("Floor")
-                        if floorTF then floorTF:Destroy(); deletedCount += 1 end
-                    end
-                    
-                    if parts:FindFirstChild("Crates1") and parts.Crates1:FindFirstChild("CrateParts") then parts.Crates1.CrateParts:Destroy() end
-                    if parts:FindFirstChild("FountainDecor1") then parts.FountainDecor1:Destroy() end
-                end
 
-                if deletedCount > 0 then
-                    showSystemNotify("Đã dọn dẹp nhà của " .. target.Name .. " (" .. deletedCount .. " parts)", 3, true)
-                end
-            end
+            -- ===== XÓA TOÀN BỘ 4 TẦNG (KHÔNG NOTIFY) =====
+            deleteTargetFloors(target)
 
             if onDel then onDel(del) end; task.wait(0.25); if abort() then return end
 
