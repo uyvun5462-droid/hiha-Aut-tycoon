@@ -1,4 +1,6 @@
-print("⏳ Đang tải Phần 1/3...")
+-- ============================================================
+-- HIHA AUT TYCOON - FULL SCRIPT (FINAL - NO EMOJI)
+-- ============================================================
 task.spawn(function()
 while not game:IsLoaded() do wait(0.1) end
 
@@ -350,14 +352,32 @@ local function glideSpeed(cf, id)
     end)
 end
 
+local function walkToCF(targetCF, id, maxSteps)
+    local char = me.Character
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local reached = false
+    if hum and root and targetCF then
+        for i = 1, (maxSteps or 120) do
+            if runId ~= id then break end
+            local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
+            if (goal - root.Position).Magnitude <= 3.5 then reached = true break end
+            hum:MoveTo(targetCF.Position)
+            if i % 15 == 0 then hum.Jump = true end
+            task.wait(0.1)
+        end
+        if hum and root then hum:MoveTo(root.Position) end
+    end
+    return reached
+end
+
 local Internal = {
-    glideSpeed = glideSpeed,
+    glideSpeed = glideSpeed, walkToCF = walkToCF,
     getGhost = function() return ghost end,
     getRunId = function() return runId end,
     nextRunId = function() runId += 1 return runId end
 }
 _G.UtilityInternal = Internal
-print("✅ Đã tải xong Phần 1/3 (Core + Scan + Ghost)")print("⏳ Đang tải Phần 2/3...")
 
 local function setBusy(state, name)
     Core.IsBusy = state
@@ -772,7 +792,7 @@ end
 
 function Core.InstantATMSequence(target, cb, onDel)
     if isAnyEventOn() then
-        pcall(function() showSystemNotify("Tắt hết Event trước khi dùng Instant ATM!", 2.5, false) end)
+        pcall(function() showSystemNotify("Tat het Event truoc khi dung Instant ATM!", 2.5, false) end)
         return
     end
     if Core.IsBusy then return end
@@ -875,7 +895,6 @@ function Core.InstantATMSequence(target, cb, onDel)
         if not ok and runId == id then Core.CancelAll(cb) end
     end)
 end
-print("✅ Đã tải xong Phần 2/3 (Auto Build + Instant ATM mới)")print("⏳ Đang tải Phần 3/3...")
 
 local function getGuiParent()
     local ok, cg = pcall(function() return CoreGui.Name end)
@@ -1008,7 +1027,7 @@ mainContainer.ClipsDescendants = true
 local bossContainer = Instance.new("Frame", blackPanel)
 bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1,0,0,260), UDim2.new(0,0,0,80), 1
 bossContainer.Visible = false
-local bossLbl = makeLbl(bossContainer, UDim2.new(1,-16,0,40), UDim2.new(0,8,0,0), "Chức năng Boss Attack\n(Đang phát triển...)", Color3.fromRGB(255,80,80), Enum.Font.GothamBold, 12)
+local bossLbl = makeLbl(bossContainer, UDim2.new(1,-16,0,40), UDim2.new(0,8,0,0), "Chuc nang Boss Attack\n(Dang phat trien...)", Color3.fromRGB(255,80,80), Enum.Font.GothamBold, 12)
 bossLbl.TextWrapped = true
 
 local function switchTab(isMain)
@@ -1069,11 +1088,11 @@ local mainPad = Instance.new("UIPadding", mainScroll)
 mainPad.PaddingTop, mainPad.PaddingBottom = UDim.new(0,4), UDim.new(0,8)
 mainPad.PaddingLeft, mainPad.PaddingRight = UDim.new(0,8), UDim.new(0,8)
 
-local godBtn     = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Instant ATM: TẮT", Color3.fromRGB(110,50,180), 13, 8)
+local godBtn     = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Instant ATM: TAT", Color3.fromRGB(110,50,180), 13, 8)
 godBtn.LayoutOrder = 1
-local buildBtn   = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Auto Build: TẮT", Color3.fromRGB(30,110,180), 13, 8)
+local buildBtn   = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Auto Build: TAT", Color3.fromRGB(30,110,180), 13, 8)
 buildBtn.LayoutOrder = 2
-local showNameBtn= makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Show name Tycoon: TẮT", Color3.fromRGB(45,45,58), 12, 8)
+local showNameBtn= makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Show name Tycoon: TAT", Color3.fromRGB(45,45,58), 12, 8)
 showNameBtn.LayoutOrder = 3
 
 local eventsBtn  = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Events: OFF", Color3.fromRGB(180,120,30), 13, 8)
@@ -1098,7 +1117,7 @@ moneyRainBtn.LayoutOrder = 3
 
 local statBtn = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "All Player Used", Color3.fromRGB(150,50,200), 13, 8)
 statBtn.LayoutOrder = 6
-local speedStatusLbl = makeLbl(mainScroll, UDim2.new(1,0,0,18), UDim2.new(0,0,0,0), "Speed của bạn là : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
+local speedStatusLbl = makeLbl(mainScroll, UDim2.new(1,0,0,18), UDim2.new(0,0,0,0), "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
 speedStatusLbl.LayoutOrder = 7
 local speedBox = Instance.new("TextBox", mainScroll)
 speedBox.Size, speedBox.Position = UDim2.new(1,0,0,32), UDim2.new(0,0,0,0)
@@ -1109,7 +1128,7 @@ speedBox.LayoutOrder = 8
 
 local function forceDisableInstantATM()
     topPanel.Visible = false
-    godBtn.Text = "Instant ATM: TẮT"
+    godBtn.Text = "Instant ATM: TAT"
     godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)
 end
 Core.ForceDisableInstantATM = forceDisableInstantATM
@@ -1121,7 +1140,7 @@ end
 local function refreshAllButtonsLock()
     local busy = Core.IsBusy or isAnyEventOnLocal()
     godBtn.Active = not busy
-    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
+    godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
     godBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65)
         or (topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180))
     buildBtn.Active    = (not busy) or Core.AutoBuild
@@ -1169,11 +1188,11 @@ end)
 
 godBtn.MouseButton1Click:Connect(function()
     if not topPanel.Visible and isAnyEventOnLocal() then
-        pcall(function() showSystemNotify("Đang bật Event — không thể bật Instant ATM!", 2.5, false) end)
+        pcall(function() showSystemNotify("Dang bat Event - khong the bat Instant ATM!", 2.5, false) end)
         return
     end
     topPanel.Visible = not topPanel.Visible
-    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
+    godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
     godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
     if topPanel.Visible and not Core.IsBusy then Core.Scan() end
     refreshAllButtonsLock()
@@ -1195,7 +1214,7 @@ moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
 
 showNameBtn.MouseButton1Click:Connect(function()
     local isOn = Core.ToggleShowNameTycoon()
-    showNameBtn.Text = isOn and "Show name Tycoon: BẬT" or "Show name Tycoon: TẮT"
+    showNameBtn.Text = isOn and "Show name Tycoon: BAT" or "Show name Tycoon: TAT"
     showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
 end)
 
@@ -1207,12 +1226,12 @@ speedBox.FocusLost:Connect(function()
         speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Error Speed", Color3.fromRGB(255,80,80), ""
         task.delay(2, function()
             if speedStatusLbl.Text == "Error Speed" then
-                speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed của bạn là : "..tostring(Core.Speed), Color3.fromRGB(70,230,110)
+                speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110)
             end
         end)
     else
         Core.Speed = num
-        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed của bạn là : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), ""
+        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), ""
     end
 end)
 
@@ -1228,7 +1247,7 @@ local function updateLockUI(isBusy, targetName)
         title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255,90,90)
         loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
         if isAutoBuilding then
-            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BẬT", Color3.fromRGB(46,160,67)
+            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BAT", Color3.fromRGB(46,160,67)
         else
             buildBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
         end
@@ -1241,7 +1260,7 @@ local function updateLockUI(isBusy, targetName)
         end
     else
         title.Text, title.TextColor3 = "Instant ATM", Color3.fromRGB(255,215,0)
-        buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TẮT", Color3.fromRGB(30,110,180)
+        buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TAT", Color3.fromRGB(30,110,180)
         loadDoorBtn.BackgroundColor3 = Color3.fromRGB(40,130,210)
         for _, b in ipairs(scroll:GetChildren()) do
             if b:IsA("TextButton") then
@@ -1312,15 +1331,15 @@ statBtn.MouseButton1Click:Connect(function()
     for _, child in ipairs(scrollStat:GetChildren()) do
         if child:IsA("Frame") then child:Destroy() end
     end
-    local loadingLbl = makeLbl(scrollStat, UDim2.new(1,0,0,20), UDim2.new(0,0,0,0), "Đang tải dữ liệu...", Color3.fromRGB(150,150,150), Enum.Font.Gotham, 12)
+    local loadingLbl = makeLbl(scrollStat, UDim2.new(1,0,0,20), UDim2.new(0,0,0,0), "Dang tai du lieu...", Color3.fromRGB(150,150,150), Enum.Font.Gotham, 12)
     loadingLbl.BackgroundTransparency = 1
     task.spawn(function()
         local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
-        if not req then loadingLbl.Text = "Lỗi Executor!" return end
+        if not req then loadingLbl.Text = "Loi Executor!" return end
         local success = pcall(function()
             local response = req({Url = FirebaseURL.."Players.json", Method = "GET"})
             if not response or not response.Body or response.Body == "null" then
-                loadingLbl.Text = "Chưa có ai sử dụng" return
+                loadingLbl.Text = "Chua co ai su dung" return
             end
             local data = HttpService:JSONDecode(response.Body)
             loadingLbl:Destroy()
@@ -1338,7 +1357,7 @@ statBtn.MouseButton1Click:Connect(function()
                 end
             end
         end)
-        if not success and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Lỗi khi tải dữ liệu" end
+        if not success and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Loi khi tai du lieu" end
     end)
 end)
 
@@ -1358,7 +1377,7 @@ local function refreshPlayers()
             style(b, 6)
             b.MouseButton1Click:Connect(function()
                 if isAnyEventOnLocal() then
-                    pcall(function() showSystemNotify("Tắt hết Event trước!", 2.5, false) end)
+                    pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
                     return
                 end
                 if not Core.IsBusy then Core.InstantATMSequence(p) end
@@ -1372,6 +1391,4 @@ Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
 refreshPlayers()
-
-print("✅ FULL SCRIPT LOADED! (Fixed All Errors)")
 end)
