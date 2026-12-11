@@ -1,189 +1,191 @@
-if not game:IsLoaded() then
-    repeat task.wait() until game:IsLoaded()
-end
-
-local ALLOWED_PLACE_ID = 17766213648
-local OWNER_ID = 11452385792 
-local ADMIN_ID_2 = 12152835852
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-local TS = game:GetService("TweenService")
-
-local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
-local cam = workspace.CurrentCamera
-local me = player
-
-local function isAdmin()
-    return player.UserId == OWNER_ID or player.UserId == ADMIN_ID_2
-end
-
-if not isAdmin() then
-    if game.PlaceId ~= ALLOWED_PLACE_ID then
-        player:Kick("Error: This script is not supported in this game.")
-        return
+task.spawn(function()
+    while not game:IsLoaded() do
+        wait(0.1)
     end
-end
 
-local Core = {
-    IsGhostMode = false, IsBusy = false, AutoBuild = false, ShowNameTycoon = false, Speed = 25,
-    SkyHeight = 400, StandOffset = 10, FrontForwardOffset = 140,
-    Fountain = {}, ATM = {}, Front = {}, Inside = {}, SkyRed = {}, PartTycoon1 = {}, PartTycoon2 = {},
-    OnListUpdated = nil, OnBusyChanged = nil
-}
+    local ALLOWED_PLACE_ID = 17766213648
+    local OWNER_ID = 11452385792 
+    local ADMIN_ID_2 = 12152835852
 
-local oldFolder = workspace:FindFirstChild("HihaTycoonMarkers")
-if oldFolder then oldFolder:Destroy() end
-local markerFolder = Instance.new("Folder", workspace)
-markerFolder.Name = "HihaTycoonMarkers"
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local UIS = game:GetService("UserInputService")
+    local TS = game:GetService("TweenService")
 
-local function getTycoonCenter(t)
-    if t:IsA("Model") then
-        local ok, cf = pcall(function() return t:GetBoundingBox() end)
-        if ok and cf then return cf end
+    local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+    local cam = workspace.CurrentCamera
+    local me = player
+
+    local function isAdmin()
+        return player.UserId == OWNER_ID or player.UserId == ADMIN_ID_2
     end
-    return t:GetPivot()
-end
 
-function Core.GetPlotFrontCF(p)
-    local world = workspace:FindFirstChild("World")
-    local tycoons = world and world:FindFirstChild("Tycoons")
-    local t = tycoons and tycoons:FindFirstChild(p.Name .. "-tycoon")
-    if not t then return nil end
-    local insideCF = getTycoonCenter(t)
-    Core.Inside[p.Name] = insideCF
-    local lobby = world:FindFirstChild("Map") and world.Map:FindFirstChild("LobbyV5")
-    local pads = lobby and lobby:FindFirstChild("PlotPads")
-    local bestCF, bestDist = nil, math.huge
-    if pads then
-        for i = 1, 6 do
-            local pad = pads:FindFirstChild("Plot" .. i .. "_Pad")
-            local rim = pad and pad:FindFirstChild("RimFront")
-            if rim then
-                local cf = rim:IsA("BasePart") and rim.CFrame or rim:GetPivot()
-                local dist = (cf.Position - insideCF.Position).Magnitude
-                if dist < bestDist and dist < 160 then bestDist, bestCF = dist, cf end
+    if not isAdmin() then
+        if game.PlaceId ~= ALLOWED_PLACE_ID then
+            player:Kick("Error: This script is not supported in this game.")
+            return
+        end
+    end
+
+    local Core = {
+        IsGhostMode = false, IsBusy = false, AutoBuild = false, ShowNameTycoon = false, Speed = 25,
+        SkyHeight = 400, StandOffset = 10, FrontForwardOffset = 140,
+        Fountain = {}, ATM = {}, Front = {}, Inside = {}, SkyRed = {}, PartTycoon1 = {}, PartTycoon2 = {},
+        OnListUpdated = nil, OnBusyChanged = nil
+    }
+
+    local oldFolder = workspace:FindFirstChild("HihaTycoonMarkers")
+    if oldFolder then oldFolder:Destroy() end
+    local markerFolder = Instance.new("Folder", workspace)
+    markerFolder.Name = "HihaTycoonMarkers"
+
+    local function getTycoonCenter(t)
+        if t:IsA("Model") then
+            local ok, cf = pcall(function() return t:GetBoundingBox() end)
+            if ok and cf then return cf end
+        end
+        return t:GetPivot()
+    end
+
+    function Core.GetPlotFrontCF(p)
+        local world = workspace:FindFirstChild("World")
+        local tycoons = world and world:FindFirstChild("Tycoons")
+        local t = tycoons and tycoons:FindFirstChild(p.Name .. "-tycoon")
+        if not t then return nil end
+        local insideCF = getTycoonCenter(t)
+        Core.Inside[p.Name] = insideCF
+        local lobby = world:FindFirstChild("Map") and world.Map:FindFirstChild("LobbyV5")
+        local pads = lobby and lobby:FindFirstChild("PlotPads")
+        local bestCF, bestDist = nil, math.huge
+        if pads then
+            for i = 1, 6 do
+                local pad = pads:FindFirstChild("Plot" .. i .. "_Pad")
+                local rim = pad and pad:FindFirstChild("RimFront")
+                if rim then
+                    local cf = rim:IsA("BasePart") and rim.CFrame or rim:GetPivot()
+                    local dist = (cf.Position - insideCF.Position).Magnitude
+                    if dist < bestDist and dist < 160 then bestDist, bestCF = dist, cf end
+                end
             end
         end
-    end
-    local frontCF = bestCF or Core.Front[p.Name] or insideCF
-    Core.Front[p.Name] = frontCF
-    return frontCF, insideCF
-end
-
-function Core.SyncMarkersFor(p)
-    local world = workspace:FindFirstChild("World")
-    local tycoons = world and world:FindFirstChild("Tycoons")
-    local t = tycoons and tycoons:FindFirstChild(p.Name .. "-tycoon")
-    local skyPart = markerFolder:FindFirstChild("SkyRed_" .. p.Name)
-    local pt1Part = markerFolder:FindFirstChild("PartTycoon1_" .. p.Name)
-    local pt2Part = markerFolder:FindFirstChild("PartTycoon2_" .. p.Name)
-    local inPart = markerFolder:FindFirstChild("Inside_" .. p.Name)
-
-    if not t then
-        if skyPart then skyPart:Destroy() end
-        if pt1Part then pt1Part:Destroy() end
-        if pt2Part then pt2Part:Destroy() end
-        if inPart then inPart:Destroy() end
-        Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name], Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name], Core.ATM[p.Name], Core.Fountain[p.Name] = nil, nil, nil, nil, nil, nil, nil
-        return
+        local frontCF = bestCF or Core.Front[p.Name] or insideCF
+        Core.Front[p.Name] = frontCF
+        return frontCF, insideCF
     end
 
-    local frontCF, insideCF = Core.GetPlotFrontCF(p)
-    if insideCF then
-        local skyCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.SkyHeight, 0))
-        Core.SkyRed[p.Name] = skyCF
-        if p ~= player then
-            if not skyPart then
-                skyPart = Instance.new("Part", markerFolder)
-                skyPart.Name = "SkyRed_" .. p.Name
-                skyPart.Size, skyPart.Anchored, skyPart.CanCollide = Vector3.new(4, 2, 4), true, false
-                skyPart.Material, skyPart.Color = Enum.Material.Neon, Color3.fromRGB(255, 70, 70)
+    function Core.SyncMarkersFor(p)
+        local world = workspace:FindFirstChild("World")
+        local tycoons = world and world:FindFirstChild("Tycoons")
+        local t = tycoons and tycoons:FindFirstChild(p.Name .. "-tycoon")
+        local skyPart = markerFolder:FindFirstChild("SkyRed_" .. p.Name)
+        local pt1Part = markerFolder:FindFirstChild("PartTycoon1_" .. p.Name)
+        local pt2Part = markerFolder:FindFirstChild("PartTycoon2_" .. p.Name)
+        local inPart = markerFolder:FindFirstChild("Inside_" .. p.Name)
+
+        if not t then
+            if skyPart then skyPart:Destroy() end
+            if pt1Part then pt1Part:Destroy() end
+            if pt2Part then pt2Part:Destroy() end
+            if inPart then inPart:Destroy() end
+            Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name], Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name], Core.ATM[p.Name], Core.Fountain[p.Name] = nil, nil, nil, nil, nil, nil, nil
+            return
+        end
+
+        local frontCF, insideCF = Core.GetPlotFrontCF(p)
+        if insideCF then
+            local skyCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.SkyHeight, 0))
+            Core.SkyRed[p.Name] = skyCF
+            if p ~= player then
+                if not skyPart then
+                    skyPart = Instance.new("Part", markerFolder)
+                    skyPart.Name = "SkyRed_" .. p.Name
+                    skyPart.Size, skyPart.Anchored, skyPart.CanCollide = Vector3.new(4, 2, 4), true, false
+                    skyPart.Material, skyPart.Color = Enum.Material.Neon, Color3.fromRGB(255, 70, 70)
+                end
+                skyPart.CFrame = skyCF
+            elseif skyPart then skyPart:Destroy() end
+
+            local outDir = Vector3.new(0, 0, -1)
+            if frontCF then
+                local flatVec = Vector3.new(frontCF.Position.X - insideCF.Position.X, 0, frontCF.Position.Z - insideCF.Position.Z)
+                if flatVec.Magnitude > 1 then outDir = flatVec.Unit end
             end
-            skyPart.CFrame = skyCF
-        elseif skyPart then skyPart:Destroy() end
 
-        local outDir = Vector3.new(0, 0, -1)
-        if frontCF then
-            local flatVec = Vector3.new(frontCF.Position.X - insideCF.Position.X, 0, frontCF.Position.Z - insideCF.Position.Z)
-            if flatVec.Magnitude > 1 then outDir = flatVec.Unit end
+            local pt1Pos = skyCF.Position + Vector3.new(0, Core.StandOffset, 0)
+            local pt1CF = CFrame.lookAt(pt1Pos, pt1Pos + outDir)
+            Core.PartTycoon1[p.Name] = pt1CF
+
+            if not pt1Part then
+                pt1Part = Instance.new("Part", markerFolder)
+                pt1Part.Name = "PartTycoon1_" .. p.Name
+                pt1Part.Size, pt1Part.Anchored, pt1Part.CanCollide = Vector3.new(14, 1.5, 14), true, true
+                pt1Part.Material, pt1Part.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(255, 255, 255)
+                pt1Part.Transparency = 0.25
+            end
+            pt1Part.CFrame = pt1CF
+
+            local pt2Pos = pt1Pos + (outDir * Core.FrontForwardOffset)
+            local pt2CF = CFrame.lookAt(pt2Pos, pt2Pos + outDir)
+            Core.PartTycoon2[p.Name] = pt2CF
+
+            if not pt2Part then
+                pt2Part = Instance.new("Part", markerFolder)
+                pt2Part.Name = "PartTycoon2_" .. p.Name
+                pt2Part.Size, pt2Part.Anchored, pt2Part.CanCollide = Vector3.new(12, 1.5, 12), true, true
+                pt2Part.Material, pt2Part.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(120, 220, 255)
+                pt2Part.Transparency = 0.35
+            end
+            pt2Part.CFrame = pt2CF
+        else
+            if skyPart then skyPart:Destroy() end
+            if pt1Part then pt1Part:Destroy() end
+            if pt2Part then pt2Part:Destroy() end
         end
 
-        local pt1Pos = skyCF.Position + Vector3.new(0, Core.StandOffset, 0)
-        local pt1CF = CFrame.lookAt(pt1Pos, pt1Pos + outDir)
-        Core.PartTycoon1[p.Name] = pt1CF
-
-        if not pt1Part then
-            pt1Part = Instance.new("Part", markerFolder)
-            pt1Part.Name = "PartTycoon1_" .. p.Name
-            pt1Part.Size, pt1Part.Anchored, pt1Part.CanCollide = Vector3.new(14, 1.5, 14), true, true
-            pt1Part.Material, pt1Part.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(255, 255, 255)
-            pt1Part.Transparency = 0.25
-        end
-        pt1Part.CFrame = pt1CF
-
-        local pt2Pos = pt1Pos + (outDir * Core.FrontForwardOffset)
-        local pt2CF = CFrame.lookAt(pt2Pos, pt2Pos + outDir)
-        Core.PartTycoon2[p.Name] = pt2CF
-
-        if not pt2Part then
-            pt2Part = Instance.new("Part", markerFolder)
-            pt2Part.Name = "PartTycoon2_" .. p.Name
-            pt2Part.Size, pt2Part.Anchored, pt2Part.CanCollide = Vector3.new(12, 1.5, 12), true, true
-            pt2Part.Material, pt2Part.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(120, 220, 255)
-            pt2Part.Transparency = 0.35
-        end
-        pt2Part.CFrame = pt2CF
-    else
-        if skyPart then skyPart:Destroy() end
-        if pt1Part then pt1Part:Destroy() end
-        if pt2Part then pt2Part:Destroy() end
+        if Core.ShowNameTycoon and insideCF then
+            if not inPart then
+                inPart = Instance.new("Part", markerFolder)
+                inPart.Name = "Inside_" .. p.Name
+                inPart.Size, inPart.Anchored, inPart.CanCollide = Vector3.new(3.5, 1.5, 3.5), true, false
+                inPart.Material = Enum.Material.Neon
+                inPart.Color = (p == player) and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(0, 180, 255)
+                local bg2 = Instance.new("BillboardGui", inPart)
+                bg2.Size, bg2.StudsOffset, bg2.AlwaysOnTop = UDim2.new(0, 180, 0, 34), Vector3.new(0, 2.8, 0), true
+                local lbl = Instance.new("TextLabel", bg2)
+                lbl.Size, lbl.BackgroundTransparency = UDim2.new(1, 0, 1, 0), 1
+                lbl.Text = p.Name
+                lbl.TextColor3 = (p == player) and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(255, 220, 0)
+                lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = 0, Enum.Font.GothamBlack, 14
+            end
+            inPart.CFrame = insideCF
+        elseif inPart then inPart:Destroy() end
     end
 
-    if Core.ShowNameTycoon and insideCF then
-        if not inPart then
-            inPart = Instance.new("Part", markerFolder)
-            inPart.Name = "Inside_" .. p.Name
-            inPart.Size, inPart.Anchored, inPart.CanCollide = Vector3.new(3.5, 1.5, 3.5), true, false
-            inPart.Material = Enum.Material.Neon
-            inPart.Color = (p == player) and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(0, 180, 255)
-            local bg2 = Instance.new("BillboardGui", inPart)
-            bg2.Size, bg2.StudsOffset, bg2.AlwaysOnTop = UDim2.new(0, 180, 0, 34), Vector3.new(0, 2.8, 0), true
-            local lbl = Instance.new("TextLabel", bg2)
-            lbl.Size, lbl.BackgroundTransparency = UDim2.new(1, 0, 1, 0), 1
-            lbl.Text = p.Name
-            lbl.TextColor3 = (p == player) and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(255, 220, 0)
-            lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = 0, Enum.Font.GothamBlack, 14
+    function Core.AlignMyWhiteWithTarget(target)
+        Core.SyncMarkersFor(player)
+        if target then Core.SyncMarkersFor(target) end
+        local myCF = Core.PartTycoon1[player.Name]
+        local tarCF = target and Core.PartTycoon1[target.Name]
+        if myCF and tarCF then
+            local rot = myCF - myCF.Position
+            local alignedCF = CFrame.new(myCF.Position.X, tarCF.Position.Y, myCF.Position.Z) * rot
+            Core.PartTycoon1[player.Name] = alignedCF
+            local myPart = markerFolder:FindFirstChild("PartTycoon1_" .. player.Name)
+            if myPart then myPart.CFrame = alignedCF end
         end
-        inPart.CFrame = insideCF
-    elseif inPart then inPart:Destroy() end
-end
-
-function Core.AlignMyWhiteWithTarget(target)
-    Core.SyncMarkersFor(player)
-    if target then Core.SyncMarkersFor(target) end
-    local myCF = Core.PartTycoon1[player.Name]
-    local tarCF = target and Core.PartTycoon1[target.Name]
-    if myCF and tarCF then
-        local rot = myCF - myCF.Position
-        local alignedCF = CFrame.new(myCF.Position.X, tarCF.Position.Y, myCF.Position.Z) * rot
-        Core.PartTycoon1[player.Name] = alignedCF
-        local myPart = markerFolder:FindFirstChild("PartTycoon1_" .. player.Name)
-        if myPart then myPart.CFrame = alignedCF end
+        return Core.PartTycoon1[player.Name], tarCF
     end
-    return Core.PartTycoon1[player.Name], tarCF
-end
 
-function Core.ToggleShowNameTycoon()
-    Core.ShowNameTycoon = not Core.ShowNameTycoon
-    for _, p in ipairs(Players:GetPlayers()) do Core.SyncMarkersFor(p) end
-    return Core.ShowNameTycoon
-end
+    function Core.ToggleShowNameTycoon()
+        Core.ShowNameTycoon = not Core.ShowNameTycoon
+        for _, p in ipairs(Players:GetPlayers()) do Core.SyncMarkersFor(p) end
+        return Core.ShowNameTycoon
+    end
 
-_G.UtilityCore = Core
-_G.IsHihaAdmin = isAdmin 
-print("Loaded Part 1A!")local Players = game:GetService("Players")
+    _G.UtilityCore = Core
+    _G.IsHihaAdmin = isAdmin 
+    print("Loaded Part 1A!")
+end)local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local TS = game:GetService("TweenService")
