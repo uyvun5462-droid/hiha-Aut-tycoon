@@ -1,6 +1,3 @@
--- ============================================================
--- HIHA AUT TYCOON - FULL SCRIPT (FINAL - NO EMOJI)
--- ============================================================
 task.spawn(function()
 while not game:IsLoaded() do wait(0.1) end
 
@@ -32,8 +29,8 @@ end
 local Core = {
     IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
     SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
-    AbilityButtonYOffset   = 800,
-    AbilityButtonDropDepth = 800,
+    AbilityButtonYOffset   = 0, -- Set ve 0 de part trang nam tren mat dat
+    AbilityButtonDropDepth = 0,
     Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
     PartTycoon1={}, PartTycoon2={}, AbilityButton={},
     EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
@@ -196,12 +193,7 @@ function Core.ToggleShowNameTycoon()
     Core.ShowNameTycoon = not Core.ShowNameTycoon
     for _, p in ipairs(Players:GetPlayers()) do Core.SyncMarkersFor(p) end
     return Core.ShowNameTycoon
-end
-
-_G.UtilityCore = Core
-_G.IsHihaAdmin = isAdmin
-
-local ghost, conn, runId = nil, nil, 0
+endlocal ghost, conn, runId = nil, nil, 0
 
 function Core.CanTeleportTo(p)
     return p and p ~= player and Core.Front[p.Name] ~= nil and Core.ATM[p.Name] ~= nil
@@ -376,10 +368,7 @@ local Internal = {
     getGhost = function() return ghost end,
     getRunId = function() return runId end,
     nextRunId = function() runId += 1 return runId end
-}
-_G.UtilityInternal = Internal
-
-local function setBusy(state, name)
+}local function setBusy(state, name)
     Core.IsBusy = state
     if Core.OnBusyChanged then Core.OnBusyChanged(state, name) end
 end
@@ -658,9 +647,7 @@ function Core.LoadDoorSequence(cb)
         end)
         if not ok and runId == id then Core.CancelAll(cb) end
     end)
-end
-
-Core.SecurityItemName = "Security"
+endCore.SecurityItemName = "Security"
 
 local function showSystemNotify(msg, duration, isSuccess)
     local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
@@ -694,7 +681,6 @@ local function showSystemNotify(msg, duration, isSuccess)
         if sg and sg.Parent then sg:Destroy() end
     end)
 end
-_G.ShowHihaNotify = showSystemNotify
 
 local function hasTightSecurity(target)
     local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(target.Name.."-tycoon")
@@ -792,7 +778,7 @@ end
 
 function Core.InstantATMSequence(target, cb, onDel)
     if isAnyEventOn() then
-        pcall(function() showSystemNotify("Tat het Event truoc khi dung Instant ATM!", 2.5, false) end)
+        pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
         return
     end
     if Core.IsBusy then return end
@@ -832,6 +818,7 @@ function Core.InstantATMSequence(target, cb, onDel)
                 end
             end
 
+            -- Buoc 1: Chay bo toi Part Trang cua ho (tren mat dat)
             if abilityCF then
                 Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                 glideSpeed(abilityCF, id); if abort() then return end
@@ -840,25 +827,7 @@ function Core.InstantATMSequence(target, cb, onDel)
                 task.wait(0.3); if abort() then return end
             end
 
-            local runeBaseCF = nil
-            local tycoon = workspace.World.Tycoons:FindFirstChild(target.Name .. "-tycoon")
-            if tycoon then
-                local ab = tycoon.Parts:FindFirstChild("AbilityButton1")
-                local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
-                if rune then runeBaseCF = rune.CFrame end
-            end
-            if runeBaseCF then
-                local dropTw = TweenService:Create(me.Character.HumanoidRootPart, 
-                    TweenInfo.new(1.2, Enum.EasingStyle.Linear), 
-                    { CFrame = runeBaseCF + Vector3.new(0, 3.5, 0) })
-                dropTw:Play()
-                while dropTw.PlaybackState == Enum.PlaybackState.Playing do
-                    if abort() then dropTw:Cancel() break end
-                    task.wait(0.05)
-                end
-                task.wait(0.3); if abort() then return end
-            end
-
+            -- Buoc 2: Tu Part Trang chay bo ra ATM
             if aCF then
                 Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                 glideSpeed(aCF, id); if abort() then return end
@@ -868,7 +837,9 @@ function Core.InstantATMSequence(target, cb, onDel)
                 local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
                 if abort() then return end
                 if not stepped then skyRetreat(target, cb); return end
-                for i = 1, 5 do
+                
+                -- Nhay steal 3 lan
+                for i = 1, 3 do
                     if abort() then return end
                     local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
                     if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
@@ -876,9 +847,13 @@ function Core.InstantATMSequence(target, cb, onDel)
                 end
             end
 
-            if runeBaseCF then tpTo(runeBaseCF); task.wait(0.3); if abort() then return end end
-            if abilityCF then tpTo(abilityCF); task.wait(0.3); if abort() then return end end
+            -- Buoc 3: Bay thang len Part Trang cua ho
+            if abilityCF then
+                tpTo(abilityCF)
+                task.wait(0.3); if abort() then return end
+            end
 
+            -- Buoc 4: Chay bo tu Part Trang ve nua duong toi nha minh
             if myWhite and abilityCF then
                 local midCF = CFrame.new(abilityCF.Position:Lerp(myWhite.Position, 0.5)) + Vector3.new(0, 3.5, 0)
                 Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
@@ -886,7 +861,10 @@ function Core.InstantATMSequence(target, cb, onDel)
                 Core.DisableGhostMode(true, cb)
                 task.wait(0.3); if abort() then return end
             end
+
+            -- Buoc 5: Teleport ve ATM nha minh
             if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
+
             if runId == id then Internal.nextRunId(); setBusy(false) end
         end)
         local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -894,9 +872,7 @@ function Core.InstantATMSequence(target, cb, onDel)
         if stopFloat then stopFloat() end
         if not ok and runId == id then Core.CancelAll(cb) end
     end)
-end
-
-local function getGuiParent()
+endlocal function getGuiParent()
     local ok, cg = pcall(function() return CoreGui.Name end)
     if ok and cg then return CoreGui end
     return player:WaitForChild("PlayerGui")
@@ -1076,9 +1052,7 @@ emptyFrame.Size, emptyFrame.Position, emptyFrame.BackgroundColor3, emptyFrame.Vi
 style(emptyFrame, 6)
 makeLbl(emptyFrame, UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), "Not Found Player Tycoon", Color3.fromRGB(220,120,120), Enum.Font.GothamBold, isMobile and 12 or 13)
 
-local loadDoorBtn = makeBtn(topPanel, UDim2.new(1,-20,0,isMobile and 34 or 38), UDim2.new(0,10,0,isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40,130,210), isMobile and 12 or 13, 6)
-
-local mainScroll = Instance.new("ScrollingFrame", mainContainer)
+local loadDoorBtn = makeBtn(topPanel, UDim2.new(1,-20,0,isMobile and 34 or 38), UDim2.new(0,10,0,isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40,130,210), isMobile and 12 or 13, 6)local mainScroll = Instance.new("ScrollingFrame", mainContainer)
 mainScroll.Size, mainScroll.Position, mainScroll.BackgroundTransparency = UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), 1
 mainScroll.BorderSizePixel, mainScroll.ScrollBarThickness, mainScroll.ScrollBarImageColor3 = 0, 4, Color3.fromRGB(100,100,120)
 mainScroll.CanvasSize, mainScroll.AutomaticCanvasSize, mainScroll.ScrollingDirection = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y, Enum.ScrollingDirection.Y
