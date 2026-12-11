@@ -26,12 +26,16 @@ local success, err = pcall(function()
         return
     end
 
+    -- ============================================
+    -- CORE
+    -- ============================================
     local Core = {
         IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
         SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
-        AbilityButtonYOffset   = 0,
+        AbilityButtonYOffset   = 800,   -- FIX: 800 studs
+        FallbackSkyOffset      = 500,   -- FIX: 500 studs cho fallback
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
-        PartTycoon1={}, PartTycoon2={}, AbilityButton={},
+        PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
     }
@@ -58,6 +62,9 @@ local success, err = pcall(function()
         return t:GetPivot()
     end
 
+    -- ============================================
+    -- MARKER SYNC
+    -- ============================================
     function Core.GetPlotFrontCF(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -100,6 +107,7 @@ local success, err = pcall(function()
             Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name] = nil,nil,nil
             Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name] = nil,nil
             Core.ATM[p.Name], Core.Fountain[p.Name], Core.AbilityButton[p.Name] = nil,nil,nil
+            Core.WhitePart[p.Name] = nil
             return
         end
 
@@ -202,25 +210,50 @@ local success, err = pcall(function()
         return Core.Front[p.Name]
     end
 
+    -- ============================================
+    -- ABILITY BUTTON + WHITE PART (FIX)
+    -- ============================================
     function Core.getAbilityButtonCF()
         local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
         if not tycoons then return end
         for _, p in ipairs(Players:GetPlayers()) do
+            if p == me then continue end  -- FIX: bỏ qua mình
             local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
             if t then
                 local ab   = t:FindFirstChild("Parts") and t.Parts:FindFirstChild("AbilityButton1")
                 local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
+                local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
+                local whiteCF = nil
+
                 if rune and rune:IsA("BasePart") then
-                    Core.AbilityButton[p.Name] = rune.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
-                    local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
+                    -- CÓ AbilityButton1 → tạo WhitePart trên đó 800 studs
+                    Core.AbilityButton[p.Name] = rune.CFrame
+                    whiteCF = rune.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
+                else
+                    -- KHÔNG có → tạo WhitePart trên ShowNameTycoon 500 studs
+                    Core.AbilityButton[p.Name] = nil
+                    local insideCF = Core.Inside[p.Name]
+                    if insideCF then
+                        whiteCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.FallbackSkyOffset, 0))
+                    end
+                end
+
+                if whiteCF then
+                    Core.WhitePart[p.Name] = whiteCF
                     if not whitePart then
                         whitePart = Instance.new("Part", markerFolder)
                         whitePart.Name = "WhitePart_" .. p.Name
-                        whitePart.Size, whitePart.Anchored, whitePart.CanCollide = Vector3.new(10, 1, 10), true, true
-                        whitePart.Material, whitePart.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(255, 255, 255)
+                        whitePart.Size = Vector3.new(10, 1, 10)
+                        whitePart.Anchored = true
+                        whitePart.CanCollide = true
+                        whitePart.Material = Enum.Material.SmoothPlastic
+                        whitePart.Color = Color3.fromRGB(255, 255, 255)
                         whitePart.Transparency = 0.2
                     end
-                    whitePart.CFrame = Core.AbilityButton[p.Name]
+                    whitePart.CFrame = whiteCF
+                elseif whitePart then
+                    whitePart:Destroy()
+                    Core.WhitePart[p.Name] = nil
                 end
             end
         end
@@ -266,6 +299,9 @@ local success, err = pcall(function()
         while task.wait(1.5) do if not Core.IsBusy then Core.Scan() end end
     end)
 
+    -- ============================================
+    -- GHOST
+    -- ============================================
     function Core.DisableGhostMode(tp, cb)
         Core.IsGhostMode = false
         if cb then cb(false) end
@@ -417,24 +453,6 @@ local success, err = pcall(function()
         setBusy(false)
     end
 
-    local function retreat(cb)
-        local id = Internal.nextRunId()
-        Core.AutoBuild = false
-        setBusy(true, "Retreat")
-        task.spawn(function()
-            pcall(function()
-                local function abort() return runId ~= id end
-                Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
-                local myFCF = Core.UpdateMarkersFor(me)
-                if myFCF then glideSpeed(myFCF + Vector3.new(0,2,0), id); if abort() then return end; task.wait(0.15) end
-                local myATM = Core.ATM[me.Name]
-                if myATM then setGhostCF(myATM); task.wait(0.25) end
-                if not abort() then Core.DisableGhostMode(true, cb) end
-            end)
-            if runId == id then setBusy(false) end
-        end)
-    end
-
     local function bindDeathReset(char)
         local hum = char and char:WaitForChild("Humanoid", 5)
         if hum then hum.Died:Once(function() Core.CancelAll() end) end
@@ -447,6 +465,9 @@ local success, err = pcall(function()
         Core.Scan()
     end)
 
+    -- ============================================
+    -- AUTO BUILD (giữ nguyên)
+    -- ============================================
     function Core.ToggleAutoBuild(cb)
         Core.AutoBuild = not Core.AutoBuild
         if not Core.AutoBuild then
@@ -520,6 +541,9 @@ local success, err = pcall(function()
         end)
     end
 
+    -- ============================================
+    -- FLOAT / ATM HELPERS
+    -- ============================================
     local function setPlayerFloat(enable, targetY)
         local char = me.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -617,6 +641,9 @@ local success, err = pcall(function()
         return stepped
     end
 
+    -- ============================================
+    -- LOAD DOOR
+    -- ============================================
     function Core.LoadDoorSequence(cb)
         if Core.IsBusy then return end
         local id = Internal.nextRunId(); setBusy(true, "Load Tycoon"); Core.Scan()
@@ -632,7 +659,7 @@ local success, err = pcall(function()
                         Core.UpdateMarkersFor(p)
                         local tarWhite = Core.PartTycoon1[p.Name] or Core.Front[p.Name]
                         if tarWhite then
-                            setBusy(true, "Scan: "..p.Name)
+                            setBusy(true, "Scan: "..prettyTycoonName(p.Name))
                             glideSpeed(tarWhite + Vector3.new(0,3,0), id)
                             if abort() then return end
                             task.wait(0.25); Core.Scan()
@@ -650,6 +677,9 @@ local success, err = pcall(function()
         end)
     end
 
+    -- ============================================
+    -- NOTIFY / SECURITY / RETREAT
+    -- ============================================
     local function showSystemNotify(msg, duration, isSuccess)
         local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
         local old = guiParent:FindFirstChild("TycoonSystemNotify")
@@ -761,22 +791,9 @@ local success, err = pcall(function()
         while task.wait(10) do pcall(function() autoDeleteParts() end) end
     end)
 
-    local function deleteTargetFloors(target)
-        if target == me then return 0 end
-        local world   = workspace:FindFirstChild("World")
-        local tycoons = world and world:FindFirstChild("Tycoons")
-        local t       = tycoons and tycoons:FindFirstChild(target.Name.."-tycoon")
-        local parts   = t and t:FindFirstChild("Parts")
-        if not parts then return 0 end
-        local n = 0
-        local function del(o) if o then o:Destroy(); n += 1 end end
-        local f5 = parts:FindFirstChild("FifthFloor")
-        if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
-        local lf = parts:FindFirstChild("LastFloorFoundation")
-        if lf then del(lf:FindFirstChild("Foundation")) end
-        return n
-    end
-
+    -- ============================================
+    -- INSTANT ATM SEQUENCE (FIX CHÍNH)
+    -- ============================================
     function Core.InstantATMSequence(target, cb, onDel)
         if isAnyEventOn() then
             pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
@@ -790,7 +807,9 @@ local success, err = pcall(function()
 
         local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
         local aCF, myCF    = Core.ATM[target.Name], Core.ATM[me.Name]
-        local abilityCF    = Core.AbilityButton[target.Name]
+        local abilityCF    = Core.AbilityButton[target.Name]   -- vị trí AbilityButton1 (gốc)
+        local targetWhite  = Core.WhitePart[target.Name]        -- WhitePart trên 800/500 studs
+        local myPartCF     = Core.PartTycoon1[me.Name]          -- part nhà mình
 
         task.spawn(function()
             local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -819,14 +838,7 @@ local success, err = pcall(function()
                     end
                 end
 
-                if abilityCF then
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(abilityCF, id); if abort() then return end
-                    Core.DisableGhostMode(true, cb)
-                    tpTo(abilityCF)
-                    task.wait(0.3); if abort() then return end
-                end
-
+                -- ===== BƯỚC 1: Đầu game lao chạy tới target (qua ATM) =====
                 if aCF then
                     Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                     glideSpeed(aCF, id); if abort() then return end
@@ -836,7 +848,8 @@ local success, err = pcall(function()
                     local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
                     if abort() then return end
                     if not stepped then skyRetreat(target, cb); return end
-                    
+
+                    -- Nhảy thu tiền
                     for i = 1, 3 do
                         if abort() then return end
                         local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -844,18 +857,41 @@ local success, err = pcall(function()
                         task.wait(1.05)
                     end
                 end
+                if abort() then return end
 
-                if abilityCF then tpTo(abilityCF); task.wait(0.3); if abort() then return end end
-
-                if myWhite and abilityCF then
-                    local midCF = CFrame.new(abilityCF.Position:Lerp(myWhite.Position, 0.5)) + Vector3.new(0, 3.5, 0)
+                -- ===== BƯỚC 2: Cướp xong → chạy ra AbilityButton (nếu có) =====
+                if abilityCF then
                     Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(midCF, id); if abort() then return end
+                    glideSpeed(abilityCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
                     Core.DisableGhostMode(true, cb)
+                    tpTo(abilityCF)
                     task.wait(0.3); if abort() then return end
                 end
-                
+                if abort() then return end
+
+                -- ===== BƯỚC 3: TP lên WhitePart 800/500 studs =====
+                if targetWhite then
+                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                    glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                    Core.DisableGhostMode(true, cb)
+                    tpTo(targetWhite)
+                    task.wait(0.3); if abort() then return end
+                end
+                if abort() then return end
+
+                -- ===== BƯỚC 4: Chạy về part nhà mình =====
+                if myPartCF then
+                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                    glideSpeed(myPartCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                    Core.DisableGhostMode(true, cb)
+                    tpTo(myPartCF)
+                    task.wait(0.3); if abort() then return end
+                end
+                if abort() then return end
+
+                -- ===== BƯỚC 5: TP về ATM của mình =====
                 if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
+
                 if runId == id then Internal.nextRunId(); setBusy(false) end
             end)
             local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -865,6 +901,9 @@ local success, err = pcall(function()
         end)
     end
 
+    -- ============================================
+    -- UI BUILDERS
+    -- ============================================
     local function getGuiParent()
         local ok, cg = pcall(function() return CoreGui.Name end)
         if ok and cg then return CoreGui end
@@ -911,6 +950,7 @@ local success, err = pcall(function()
 
     local guiParent = getGuiParent()
 
+    -- ===== LOADING UI =====
     if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
     local loadGui = Instance.new("ScreenGui", guiParent)
     loadGui.Name, loadGui.ResetOnSpawn, loadGui.DisplayOrder, loadGui.IgnoreGuiInset = "HihaLoadingUI", false, 999, true
@@ -941,6 +981,7 @@ local success, err = pcall(function()
     local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency=1})
     fadeOut:Play(); fadeOut.Completed:Wait(); loadGui:Destroy()
 
+    -- Firebase tracking
     task.spawn(function()
         pcall(function()
             local UserURL = FirebaseURL.."Players/"..player.Name..".json"
@@ -964,6 +1005,7 @@ local success, err = pcall(function()
     local sg = Instance.new("ScreenGui", guiParent)
     sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
 
+    -- ===== MAIN PANEL =====
     local rightW, openH, closedH = 220, 350, 46
     local blackPanel = Instance.new("Frame", sg)
     blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0,rightW,0,openH), Vector2.new(1,0.5), UDim2.new(1,-6,0.5,0)
@@ -1016,6 +1058,7 @@ local success, err = pcall(function()
         TweenService:Create(blackPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,rightW,0,isSideOpen and openH or closedH)}):Play()
     end)
 
+    -- ===== INSTANT ATM PANEL =====
     local vp = cam and cam.ViewportSize or Vector2.new(1000,700)
     local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
     local hubW = isMobile and math.clamp(vp.X-70,260,320) or 430
@@ -1047,6 +1090,7 @@ local success, err = pcall(function()
 
     local loadDoorBtn = makeBtn(topPanel, UDim2.new(1,-20,0,isMobile and 34 or 38), UDim2.new(0,10,0,isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40,130,210), isMobile and 12 or 13, 6)
 
+    -- ===== MAIN SCROLL =====
     local mainScroll = Instance.new("ScrollingFrame", mainContainer)
     mainScroll.Size, mainScroll.Position, mainScroll.BackgroundTransparency = UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), 1
     mainScroll.BorderSizePixel, mainScroll.ScrollBarThickness, mainScroll.ScrollBarImageColor3 = 0, 4, Color3.fromRGB(100,100,120)
@@ -1095,22 +1139,27 @@ local success, err = pcall(function()
     style(speedBox, 6, Color3.fromRGB(70,70,90), 1)
     speedBox.LayoutOrder = 8
 
-    local function forceDisableInstantATM()
-        topPanel.Visible = false
-        godBtn.Text = "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)
-    end
-
+    -- ============================================
+    -- FIX: NÚT INSTANT ATM LUÔN GIỮ MÀU
+    -- ============================================
     local function isAnyEventOnLocal()
         return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
     end
 
+    local function forceDisableInstantATM()
+        topPanel.Visible = false
+        godBtn.Text = "Instant ATM: TAT"
+        godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)   -- TÍM, không xám
+    end
+
     local function refreshAllButtonsLock()
         local busy = Core.IsBusy or isAnyEventOnLocal()
+        -- FIX: Nút Instant ATM LUÔN có màu tím/xanh, KHÔNG bị xám
         godBtn.Active = not busy
         godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65)
-            or (topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180))
+        godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
+        -- KHÔNG set godBtn về màu xám khi busy nữa
+
         buildBtn.Active    = (not busy) or Core.AutoBuild
         showNameBtn.Active = not busy
         loadDoorBtn.Active = not busy
@@ -1136,6 +1185,7 @@ local success, err = pcall(function()
         end
     end
 
+    -- ===== EVENTS BUTTON =====
     local eventsOpen = false
     eventsBtn.MouseButton1Click:Connect(function()
         eventsOpen = not eventsOpen
@@ -1153,8 +1203,9 @@ local success, err = pcall(function()
         refreshAllButtonsLock()
     end)
 
+    -- ===== GOD BUTTON =====
     godBtn.MouseButton1Click:Connect(function()
-        if not topPanel.Visible and isAnyEventOnLocal() then
+        if isAnyEventOnLocal() then
             pcall(function() showSystemNotify("Dang bat Event - khong the bat Instant ATM!", 2.5, false) end)
             return
         end
@@ -1206,6 +1257,9 @@ local success, err = pcall(function()
         if not Core.IsBusy then Core.LoadDoorSequence() end
     end)
 
+    -- ============================================
+    -- UPDATE LOCK UI (FIX: giữ màu godBtn)
+    -- ============================================
     local function updateLockUI(isBusy, targetName)
         local isAutoBuilding = Core.AutoBuild
         loadDoorBtn.Active = not isBusy
@@ -1244,6 +1298,7 @@ local success, err = pcall(function()
         Core.ToggleAutoBuild()
     end)
 
+    -- ===== STATS UI =====
     local statGui = Instance.new("ScreenGui", guiParent)
     statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
     local statFrame = Instance.new("Frame", statGui)
@@ -1265,6 +1320,7 @@ local success, err = pcall(function()
     scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y
     Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0,4)
 
+    -- ===== ICON =====
     local iconGui = Instance.new("ScreenGui", guiParent)
     iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
     local iconBtn = Instance.new("ImageButton", iconGui)
@@ -1292,6 +1348,7 @@ local success, err = pcall(function()
         iconBtn.Visible = true
     end)
 
+    -- ===== STATS CLICK =====
     statBtn.MouseButton1Click:Connect(function()
         statFrame.Visible = not statFrame.Visible
         if not statFrame.Visible then return end
@@ -1303,7 +1360,7 @@ local success, err = pcall(function()
         task.spawn(function()
             local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
             if not req then loadingLbl.Text = "Loi Executor!" return end
-            local success = pcall(function()
+            local success2 = pcall(function()
                 local response = req({Url = FirebaseURL.."Players.json", Method = "GET"})
                 if not response or not response.Body or response.Body == "null" then
                     loadingLbl.Text = "Chua co ai su dung" return
@@ -1324,10 +1381,11 @@ local success, err = pcall(function()
                     end
                 end
             end)
-            if not success and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Loi khi tai du lieu" end
+            if not success2 and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Loi khi tai du lieu" end
         end)
     end)
 
+    -- ===== REFRESH PLAYERS =====
     local function refreshPlayers()
         if Core.IsBusy then return end
         for _, c in ipairs(scroll:GetChildren()) do
