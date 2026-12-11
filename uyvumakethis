@@ -1062,10 +1062,12 @@ local function getGuiParent()
     if ok and cg then return CoreGui end
     return player:WaitForChild("PlayerGui")
 end
+
 local function style(obj, r, col, thick)
     Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r)
     if col then local s = Instance.new("UIStroke", obj); s.Color, s.Thickness = col, thick or 1.5 end
 end
+
 local function makeLbl(parent, size, pos, txt, col, font, ts, align)
     local l = Instance.new("TextLabel", parent)
     l.Size, l.Position, l.BackgroundTransparency = size, pos, 1
@@ -1073,6 +1075,7 @@ local function makeLbl(parent, size, pos, txt, col, font, ts, align)
     if align then l.TextXAlignment = align end
     return l
 end
+
 local function makeBtn(parent, size, pos, txt, col, ts, r)
     local b = Instance.new("TextButton", parent)
     b.Size, b.Position, b.BackgroundColor3, b.TextColor3 = size, pos, col, Color3.new(1, 1, 1)
@@ -1080,6 +1083,7 @@ local function makeBtn(parent, size, pos, txt, col, ts, r)
     style(b, r or 8)
     return b
 end
+
 local function makeDraggable(frame, dragFrame)
     local dragging, dragStart, startPos
     dragFrame.InputBegan:Connect(function(input)
@@ -1104,29 +1108,38 @@ local guiParent = getGuiParent()
 if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
 local loadGui = Instance.new("ScreenGui", guiParent)
 loadGui.Name, loadGui.ResetOnSpawn, loadGui.DisplayOrder, loadGui.IgnoreGuiInset = "HihaLoadingUI", false, 999, true
+
 local bg = Instance.new("Frame", loadGui)
 bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel = UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 1, 0
+
 local box = Instance.new("Frame", bg)
 box.Size, box.Position, box.AnchorPoint, box.BackgroundTransparency = UDim2.new(0, 300, 0, 200), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5), 1
+
 local avatar = Instance.new("ImageLabel", box)
 avatar.Size, avatar.Position, avatar.AnchorPoint, avatar.BackgroundTransparency = UDim2.new(0, 100, 0, 100), UDim2.new(0.5, 0, 0, 0), Vector2.new(0.5, 0), 1
 avatar.Image = "https://www.roblox.com/headshot-thumbnail/image?userId=" .. player.UserId .. "&width=420&height=420&format=png"
+
 local welcomeLbl = Instance.new("TextLabel", box)
 welcomeLbl.Size, welcomeLbl.Position, welcomeLbl.BackgroundTransparency = UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 110), 1
 welcomeLbl.Text = "Welcome, " .. player.Name
 welcomeLbl.TextColor3, welcomeLbl.Font, welcomeLbl.TextSize, welcomeLbl.TextTransparency = Color3.fromRGB(255, 255, 255), Enum.Font.GothamBlack, 22, 1
+
 local spinner = Instance.new("ImageLabel", box)
 spinner.Size, spinner.Position, spinner.AnchorPoint, spinner.BackgroundTransparency = UDim2.new(0, 40, 0, 40), UDim2.new(0.5, 0, 0, 160), Vector2.new(0.5, 0), 1
 spinner.Image = "rbxassetid://4965945816"
 spinner.ImageColor3 = Color3.fromRGB(0, 255, 0)
+
 TweenService:Create(bg, TweenInfo.new(0.5), {BackgroundTransparency = 0}):Play()
 task.wait(0.5)
 TweenService:Create(welcomeLbl, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
+
 local spinConnection = RunService.RenderStepped:Connect(function()
     if spinner and spinner.Parent then spinner.Rotation = spinner.Rotation + 5 end
 end)
+
 local waitTime = (_G.IsHihaAdmin and _G.IsHihaAdmin()) and 2 or math.random(6, 8)
 task.wait(waitTime)
+
 spinConnection:Disconnect()
 local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency = 1})
 fadeOut:Play()
@@ -1155,43 +1168,53 @@ if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destro
 if guiParent:FindFirstChild("HihaStatsUI") then guiParent.HihaStatsUI:Destroy() end
 local sg = Instance.new("ScreenGui", guiParent)
 sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
+
 local rightW, openH, closedH = 220, 350, 46
 local blackPanel = Instance.new("Frame", sg)
 blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0, rightW, 0, openH), Vector2.new(1, 0.5), UDim2.new(1, -6, 0.5, 0)
 blackPanel.BackgroundColor3, blackPanel.BackgroundTransparency, blackPanel.ClipsDescendants = Color3.fromRGB(12, 12, 15), 0.05, true
 style(blackPanel, 10, Color3.fromRGB(80, 80, 100), 1.5)
+
 local dragHeader = Instance.new("Frame", blackPanel)
 dragHeader.Size, dragHeader.Position, dragHeader.BackgroundTransparency = UDim2.new(1, 0, 0, 46), UDim2.new(0, 0, 0, 0), 1
 makeDraggable(blackPanel, dragHeader)
+
 local toggleSideBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(0, 8, 0, 9), "v", Color3.fromRGB(28, 28, 36), 13, 6)
 local headerLbl = makeLbl(dragHeader, UDim2.new(1, -90, 0, 34), UDim2.new(0, 40, 0, 6), "Hiha Aut Tycoon\n(Beta Test)", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 12, Enum.TextXAlignment.Left)
 headerLbl.TextWrapped = true
 local minimizeBtn = makeBtn(dragHeader, UDim2.new(0, 28, 0, 28), UDim2.new(1, -36, 0, 9), "-", Color3.fromRGB(200, 50, 50), 16, 6)
+
 local tabFrame = Instance.new("Frame", blackPanel)
 tabFrame.Size, tabFrame.Position, tabFrame.BackgroundTransparency = UDim2.new(1, -16, 0, 25), UDim2.new(0, 8, 0, 46), 1
 local tabLayout = Instance.new("UIListLayout", tabFrame)
 tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 5)
 local mainTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Main Tycoon", Color3.fromRGB(30, 110, 180), 11, 4)
 local bossTabBtn = makeBtn(tabFrame, UDim2.new(0.5, -2.5, 1, 0), UDim2.new(0, 0, 0, 0), "Boss Attack", Color3.fromRGB(45, 45, 58), 11, 4)
+
 local line = Instance.new("Frame", blackPanel)
 line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1, -16, 0, 1), UDim2.new(0, 8, 0, 76), Color3.fromRGB(60, 60, 75), 0
+
 local mainContainer = Instance.new("Frame", blackPanel)
 mainContainer.Size, mainContainer.Position, mainContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
+
 local godBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Instant ATM: TẮT", Color3.fromRGB(110, 50, 180), 13, 8)
 local buildBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 46), "Auto Build: TẮT", Color3.fromRGB(30, 110, 180), 13, 8)
 local showNameBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 92), "Show name Tycoon: TẮT", Color3.fromRGB(45, 45, 58), 12, 8)
 local statBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 138), "All Player Used", Color3.fromRGB(150, 50, 200), 13, 8)
+
 local speedStatusLbl = makeLbl(mainContainer, UDim2.new(1, -16, 0, 18), UDim2.new(0, 10, 0, 184), "Speed của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
 local speedBox = Instance.new("TextBox", mainContainer)
 speedBox.Size, speedBox.Position = UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 0, 206)
 speedBox.BackgroundColor3, speedBox.TextColor3, speedBox.PlaceholderColor3 = Color3.fromRGB(28, 28, 36), Color3.new(1, 1, 1), Color3.fromRGB(160, 160, 180)
 speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speedBox.ClearTextOnFocus = Enum.Font.GothamSemibold, 12, "Speed:... (max 100)", "", true
 style(speedBox, 6, Color3.fromRGB(70, 70, 90), 1)
+
 local bossContainer = Instance.new("Frame", blackPanel)
 bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1, 0, 0, 260), UDim2.new(0, 0, 0, 80), 1
 bossContainer.Visible = false
 local bossLbl = makeLbl(bossContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 0), "Chức năng Boss Attack\n(Đang phát triển...)", Color3.fromRGB(255, 80, 80), Enum.Font.GothamBold, 12)
 bossLbl.TextWrapped = true
+
 local function switchTab(isMain)
     local targetVisible = isMain and mainContainer or bossContainer
     local hideTarget = isMain and bossContainer or mainContainer
@@ -1204,6 +1227,7 @@ local function switchTab(isMain)
 end
 mainTabBtn.MouseButton1Click:Connect(function() switchTab(true) end)
 bossTabBtn.MouseButton1Click:Connect(function() switchTab(false) end)
+
 local isSideOpen = true
 toggleSideBtn.MouseButton1Click:Connect(function()
     isSideOpen = not isSideOpen
@@ -1216,8 +1240,8 @@ _G.UtilityUI_Part1 = {
     guiParent = guiParent, sg = sg, blackPanel = blackPanel, dragHeader = dragHeader,
     minimizeBtn = minimizeBtn, godBtn = godBtn, buildBtn = buildBtn, showNameBtn = showNameBtn,
     statBtn = statBtn, speedStatusLbl = speedStatusLbl, speedBox = speedBox,
-    mainContainer = mainContainer, bossContainer = bossContainer, title = nil, topPanel = nil,
-    scroll = nil, emptyFrame = nil, loadDoorBtn = nil, FirebaseURL = FirebaseURL, HttpService = HttpService
+    mainContainer = mainContainer, bossContainer = bossContainer,
+    FirebaseURL = FirebaseURL, HttpService = HttpService
 }
 print("Loaded Part 2A-1!")local TweenService = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
@@ -1232,7 +1256,7 @@ local godBtn = P.godBtn
 local FirebaseURL, HttpService = P.FirebaseURL, P.HttpService
 local mainContainer = P.mainContainer
 
--- ===== Instant ATM panel =====
+-- Instant ATM panel
 local cam = workspace.CurrentCamera
 local vp = cam and cam.ViewportSize or Vector2.new(1000, 700)
 local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
@@ -1260,8 +1284,7 @@ style(emptyFrame, 6)
 makeLbl(emptyFrame, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), "Not Found Player Tycoon", Color3.fromRGB(220, 120, 120), Enum.Font.GothamBold, isMobile and 12 or 13)
 local loadDoorBtn = makeBtn(topPanel, UDim2.new(1, -20, 0, isMobile and 34 or 38), UDim2.new(0, 10, 0, isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40, 130, 210), isMobile and 12 or 13, 6)
 
--- ===== SCROLL CHO PANEL CHÍNH =====
--- Tạo ScrollingFrame bên trong mainContainer
+-- SCROLL CHO PANEL CHÍNH
 mainContainer.ClipsDescendants = true
 local mainScroll = Instance.new("ScrollingFrame", mainContainer)
 mainScroll.Size = UDim2.new(1, 0, 1, 0)
@@ -1283,24 +1306,21 @@ mainPad.PaddingBottom = UDim.new(0, 8)
 mainPad.PaddingLeft = UDim.new(0, 8)
 mainPad.PaddingRight = UDim.new(0, 8)
 
--- Chuyển các nút cũ sang mainScroll (thay parent)
+-- Chuyển các nút cũ sang mainScroll
 godBtn.Parent = mainScroll
-buildBtn.Parent = mainScroll
-showNameBtn.Parent = mainScroll
+P.buildBtn.Parent = mainScroll
+P.showNameBtn.Parent = mainScroll
 P.statBtn.Parent = mainScroll
 P.speedStatusLbl.Parent = mainScroll
 P.speedBox.Parent = mainScroll
 
--- Xóa Position cũ, dùng LayoutOrder
 godBtn.Position = UDim2.new(0, 0, 0, 0); godBtn.Size = UDim2.new(1, 0, 0, 40); godBtn.LayoutOrder = 1
-buildBtn.Position = UDim2.new(0, 0, 0, 0); buildBtn.Size = UDim2.new(1, 0, 0, 40); buildBtn.LayoutOrder = 2
-showNameBtn.Position = UDim2.new(0, 0, 0, 0); showNameBtn.Size = UDim2.new(1, 0, 0, 40); showNameBtn.LayoutOrder = 3
+P.buildBtn.Position = UDim2.new(0, 0, 0, 0); P.buildBtn.Size = UDim2.new(1, 0, 0, 40); P.buildBtn.LayoutOrder = 2
+P.showNameBtn.Position = UDim2.new(0, 0, 0, 0); P.showNameBtn.Size = UDim2.new(1, 0, 0, 40); P.showNameBtn.LayoutOrder = 3
 
--- Nút Events (KHÔNG ẩn, chỉ đổi text)
 local eventsBtn = makeBtn(mainScroll, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 0), "Events: OFF", Color3.fromRGB(180, 120, 30), 13, 8)
 eventsBtn.LayoutOrder = 4
 
--- Thanh đen kéo xuống
 local eventsPanel = Instance.new("Frame", mainScroll)
 eventsPanel.Size = UDim2.new(1, 0, 0, 0)
 eventsPanel.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
@@ -1323,12 +1343,11 @@ pvpBtn.LayoutOrder = 2
 local moneyRainBtn = makeBtn(eventsPanel, UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0, 0), "Money Rain: OFF", Color3.fromRGB(60, 60, 70), 12, 6)
 moneyRainBtn.LayoutOrder = 3
 
--- StatBtn + speed
 P.statBtn.Position = UDim2.new(0, 0, 0, 0); P.statBtn.Size = UDim2.new(1, 0, 0, 40); P.statBtn.LayoutOrder = 6
 P.speedStatusLbl.Position = UDim2.new(0, 0, 0, 0); P.speedStatusLbl.Size = UDim2.new(1, 0, 0, 18); P.speedStatusLbl.LayoutOrder = 7
 P.speedBox.Position = UDim2.new(0, 0, 0, 0); P.speedBox.Size = UDim2.new(1, 0, 0, 32); P.speedBox.LayoutOrder = 8
 
--- ===== Stats =====
+-- Stats
 local statGui = Instance.new("ScreenGui", guiParent)
 statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
 local statFrame = Instance.new("Frame", statGui)
@@ -1365,7 +1384,6 @@ makeDraggable(iconBtn, iconBtn)
 iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play() end)
 iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
 
--- Mở lại từ icon → Instant ATM tự ON
 iconBtn.MouseButton1Click:Connect(function()
     TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
     task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
@@ -1380,7 +1398,6 @@ P.minimizeBtn.MouseButton1Click:Connect(function()
     blackPanel.Visible, topPanel.Visible, statFrame.Visible, iconBtn.Visible = false, false, false, true
 end)
 
--- All Player Used logic
 P.statBtn.MouseButton1Click:Connect(function()
     statFrame.Visible = not statFrame.Visible
     if not statFrame.Visible then return end
@@ -1415,7 +1432,6 @@ P.statBtn.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Gộp _G.UtilityUI
 _G.UtilityUI = {
     style = style, makeLbl = makeLbl, makeBtn = makeBtn, makeDraggable = makeDraggable,
     godBtn = godBtn, buildBtn = P.buildBtn, showNameBtn = P.showNameBtn,
@@ -1481,7 +1497,6 @@ local function refreshAllButtonsLock()
 end
 Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
--- ===== Mở/đóng thanh đen – KHÔNG ẩn nút Events =====
 local eventsOpen = false
 eventsBtn.MouseButton1Click:Connect(function()
     eventsOpen = not eventsOpen
@@ -1489,7 +1504,6 @@ eventsBtn.MouseButton1Click:Connect(function()
     eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(180, 120, 30)
 
     if eventsOpen then
-        -- TỰ ĐỘNG BẬT INSTANT ATM
         topPanel.Visible = true
         godBtn.Text = "Instant ATM: BẬT"
         godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
