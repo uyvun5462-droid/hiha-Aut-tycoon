@@ -1269,10 +1269,12 @@ local vp = cam and cam.ViewportSize or Vector2.new(1000, 700)
 local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
 local hubW = isMobile and math.clamp(vp.X - 70, 260, 320) or 430
 local hubH = isMobile and 134 or 146
+
 local topPanel = Instance.new("Frame", sg)
 topPanel.Size, topPanel.AnchorPoint, topPanel.Position, topPanel.Visible = UDim2.new(0, hubW, 0, hubH), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.03, 0), false
 topPanel.BackgroundColor3, topPanel.BackgroundTransparency = Color3.fromRGB(22, 22, 28), 0.08
 style(topPanel, 10, Color3.fromRGB(110, 50, 180), 2)
+
 local topDrag = Instance.new("Frame", topPanel)
 topDrag.Size, topDrag.Position, topDrag.BackgroundTransparency = UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 0), 1
 makeDraggable(topPanel, topDrag)
@@ -1376,7 +1378,7 @@ scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
 scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0, 0, 0, 0), Enum.AutomaticSize.Y
 Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0, 4)
 
--- Icon tròn
+-- Icon tròn (CHỈ TẠO, KHÔNG GẮN SỰ KIỆN CLICK)
 local iconGui = Instance.new("ScreenGui", guiParent)
 iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
 local iconBtn = Instance.new("ImageButton", iconGui)
@@ -1390,20 +1392,7 @@ makeDraggable(iconBtn, iconBtn)
 iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play() end)
 iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
 
-iconBtn.MouseButton1Click:Connect(function()
-    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
-    task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
-    iconBtn.Visible = false
-    blackPanel.Visible = true
-    topPanel.Visible = true
-    godBtn.Text = "Instant ATM: BẬT"
-    godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
-end)
-
-P.minimizeBtn.MouseButton1Click:Connect(function()
-    blackPanel.Visible, topPanel.Visible, statFrame.Visible, iconBtn.Visible = false, false, false, true
-end)
-
+-- Data Table
 P.statBtn.MouseButton1Click:Connect(function()
     statFrame.Visible = not statFrame.Visible
     if not statFrame.Visible then return end
@@ -1453,7 +1442,6 @@ print("Loaded Part 2A-2!")local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chưa chạy Phần 1 hoặc Phần 2A!") return end
-if not UI.eventsBtn or not UI.cardEventBtn then warn("Thiếu UI Events! Chạy lại 2A-2.") return end
 
 local style = UI.style
 local godBtn, buildBtn, showNameBtn = UI.godBtn, UI.buildBtn, UI.showNameBtn
@@ -1461,19 +1449,23 @@ local topPanel, speedStatusLbl, title = UI.topPanel, UI.speedStatusLbl, UI.title
 local scroll, emptyFrame, speedBox, loadDoorBtn = UI.scroll, UI.emptyFrame, UI.speedBox, UI.loadDoorBtn
 local eventsBtn, eventsPanel = UI.eventsBtn, UI.eventsPanel
 local cardEventBtn, pvpBtn, moneyRainBtn = UI.cardEventBtn, UI.pvpBtn, UI.moneyRainBtn
+local iconBtn, minimizeBtn, blackPanel, statFrame = UI.iconBtn, UI.minimizeBtn, UI.blackPanel, UI.statFrame
 
 Core.EventStates = { CardEvent = false, PvP = false, MoneyRain = false }
 Core.ActiveEvent = nil
-local function anyEventOn() return Core.ActiveEvent ~= nil end
+
+local function isAnyEventOn()
+    return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
+end
 
 local function refreshAllButtonsLock()
-    local busy = Core.IsBusy or anyEventOn()
-    local autoBuild = Core.AutoBuild
-
+    local busy = Core.IsBusy or isAnyEventOn()
+    
     godBtn.Active = not busy
     godBtn.BackgroundColor3 = busy and Color3.fromRGB(60, 60, 65)
         or (topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180))
-    buildBtn.Active = (not busy) or autoBuild
+
+    buildBtn.Active = (not busy) or Core.AutoBuild
     showNameBtn.Active = not busy
     loadDoorBtn.Active = not busy
     loadDoorBtn.BackgroundColor3 = busy and Color3.fromRGB(60, 60, 65) or Color3.fromRGB(40, 130, 210)
@@ -1493,15 +1485,41 @@ local function refreshAllButtonsLock()
     }
     for _, e in ipairs(evBtns) do
         local on = Core.EventStates[e.key]
-        local lockedByOther = anyEventOn() and not on
-        e.btn.Active = (not busy or on) and not lockedByOther
+        e.btn.Active = not (Core.IsBusy and not Core.AutoBuild)
         e.btn.Text = e.label .. (on and ": ON" or ": OFF")
-        e.btn.BackgroundColor3 = on and Color3.fromRGB(46, 160, 67)
-            or (lockedByOther and Color3.fromRGB(35, 35, 40) or Color3.fromRGB(60, 60, 70))
-        e.btn.TextTransparency = lockedByOther and 0.5 or 0
+        e.btn.BackgroundColor3 = on and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(60, 60, 70)
+        e.btn.TextTransparency = 0
     end
 end
 Core.RefreshAllButtonsLock = refreshAllButtonsLock
+
+-- ===== QUẢN LÝ ẨN / HIỆN =====
+minimizeBtn.MouseButton1Click:Connect(function()
+    blackPanel.Visible = false
+    topPanel.Visible = false
+    statFrame.Visible = false
+    iconBtn.Visible = true
+end)
+
+iconBtn.MouseButton1Click:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
+    task.delay(0.12, function() 
+        TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() 
+    end)
+    
+    blackPanel.Visible = true
+    iconBtn.Visible = false
+    -- KHÔNG BẬT TOPPANEL Ở ĐÂY, GIỮ NGUYÊN TRẠNG THÁI CŨ CỦA NÓ
+    refreshAllButtonsLock()
+end)
+
+godBtn.MouseButton1Click:Connect(function()
+    topPanel.Visible = not topPanel.Visible
+    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
+    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180)
+    if topPanel.Visible and not Core.IsBusy then Core.Scan() end
+    refreshAllButtonsLock()
+end)
 
 local eventsOpen = false
 eventsBtn.MouseButton1Click:Connect(function()
@@ -1514,7 +1532,6 @@ eventsBtn.MouseButton1Click:Connect(function()
         godBtn.Text = "Instant ATM: BẬT"
         godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
         if not Core.IsBusy then Core.Scan() end
-
         eventsPanel.Visible = true
         TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 114)}):Play()
     else
@@ -1522,14 +1539,13 @@ eventsBtn.MouseButton1Click:Connect(function()
         tw:Play()
         tw.Completed:Once(function() eventsPanel.Visible = false end)
     end
+    refreshAllButtonsLock()
 end)
 
+-- ... (CÁC NÚT CÒN LẠI GIỮ NGUYÊN NHƯ BẢN 2B TRƯỚC) ...
 local function toggleEvent(key)
-    if Core.IsBusy then return end
-    if anyEventOn() and Core.ActiveEvent ~= key then return end
-    local newState = not Core.EventStates[key]
-    Core.EventStates[key] = newState
-    Core.ActiveEvent = newState and key or nil
+    if Core.IsBusy and not Core.AutoBuild then return end
+    Core.EventStates[key] = not Core.EventStates[key]
     refreshAllButtonsLock()
     if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
 end
@@ -1622,13 +1638,5 @@ Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
 refreshPlayers()
-
-godBtn.MouseButton1Click:Connect(function()
-    topPanel.Visible = not topPanel.Visible
-    godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
-    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180)
-    if topPanel.Visible and not Core.IsBusy then Core.Scan() end
-    refreshAllButtonsLock()
-end)
 
 print("Loaded Part 2B!")
