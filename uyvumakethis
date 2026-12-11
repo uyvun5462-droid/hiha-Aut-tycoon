@@ -1130,7 +1130,7 @@ local godBtn = P.godBtn
 local FirebaseURL, HttpService = P.FirebaseURL, P.HttpService
 local mainContainer = P.mainContainer
 
--- Instant ATM panel (giữ nguyên)
+-- ===== Instant ATM panel =====
 local cam = workspace.CurrentCamera
 local vp = cam and cam.ViewportSize or Vector2.new(1000, 700)
 local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
@@ -1158,22 +1158,44 @@ style(emptyFrame, 6)
 makeLbl(emptyFrame, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), "Not Found Player Tycoon", Color3.fromRGB(220, 120, 120), Enum.Font.GothamBold, isMobile and 12 or 13)
 local loadDoorBtn = makeBtn(topPanel, UDim2.new(1, -20, 0, isMobile and 34 or 38), UDim2.new(0, 10, 0, isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40, 130, 210), isMobile and 12 or 13, 6)
 
--- ===== NÚT EVENTS (trong panel chính, trên All Player Used) =====
--- Dời statBtn xuống để chừa chỗ
-P.statBtn.Position = UDim2.new(0, 8, 0, 184)
-P.speedStatusLbl.Position = UDim2.new(0, 10, 0, 230)
-P.speedBox.Position = UDim2.new(0, 8, 0, 252)
+-- ===== DÙNG UILISTLAYOUT CHO mainContainer =====
+-- Xóa position thủ công của các nút, dùng layout để tự xếp
+local mainLayout = Instance.new("UIListLayout", mainContainer)
+mainLayout.Padding = UDim.new(0, 6)
+mainLayout.SortOrder = Enum.SortOrder.LayoutOrder
+local mainPad = Instance.new("UIPadding", mainContainer)
+mainPad.PaddingTop = UDim.new(0, 4)
+mainPad.PaddingLeft = UDim.new(0, 8)
+mainPad.PaddingRight = UDim.new(0, 8)
 
-local eventsBtn = makeBtn(mainContainer, UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 0, 138), "Events: OFF", Color3.fromRGB(180, 120, 30), 13, 8)
+-- Gán LayoutOrder cho các nút
+godBtn.LayoutOrder = 1
+buildBtn.LayoutOrder = 2
+showNameBtn.LayoutOrder = 3
+-- eventsBtn sẽ ở LayoutOrder 4
+-- eventsPanel sẽ ở LayoutOrder 5
+-- statBtn ở LayoutOrder 6
 
--- Thanh đen kéo xuống chứa 3 toggle
+-- Xóa Position cũ, để layout tự xếp
+godBtn.Position = UDim2.new(0, 0, 0, 0)
+godBtn.Size = UDim2.new(1, 0, 0, 40)
+buildBtn.Position = UDim2.new(0, 0, 0, 0)
+buildBtn.Size = UDim2.new(1, 0, 0, 40)
+showNameBtn.Position = UDim2.new(0, 0, 0, 0)
+showNameBtn.Size = UDim2.new(1, 0, 0, 40)
+
+-- Nút Events
+local eventsBtn = makeBtn(mainContainer, UDim2.new(1, 0, 0, 40), UDim2.new(0, 0, 0, 0), "Events: OFF", Color3.fromRGB(180, 120, 30), 13, 8)
+eventsBtn.LayoutOrder = 4
+
+-- Thanh đen kéo xuống (dùng LayoutOrder để chen giữa)
 local eventsPanel = Instance.new("Frame", mainContainer)
-eventsPanel.Size = UDim2.new(1, -16, 0, 0)
-eventsPanel.Position = UDim2.new(0, 8, 0, 182)
+eventsPanel.Size = UDim2.new(1, 0, 0, 0)
 eventsPanel.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
 eventsPanel.BorderSizePixel = 0
 eventsPanel.ClipsDescendants = true
 eventsPanel.Visible = false
+eventsPanel.LayoutOrder = 5
 style(eventsPanel, 8, Color3.fromRGB(180, 120, 30), 1.5)
 
 local evLayout = Instance.new("UIListLayout", eventsPanel)
@@ -1188,6 +1210,19 @@ local pvpBtn = makeBtn(eventsPanel, UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0, 0
 pvpBtn.LayoutOrder = 2
 local moneyRainBtn = makeBtn(eventsPanel, UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0, 0), "Money Rain: OFF", Color3.fromRGB(60, 60, 70), 12, 6)
 moneyRainBtn.LayoutOrder = 3
+
+-- StatBtn + speed (đẩy xuống dưới thanh Events)
+P.statBtn.LayoutOrder = 6
+P.statBtn.Position = UDim2.new(0, 0, 0, 0)
+P.statBtn.Size = UDim2.new(1, 0, 0, 40)
+
+P.speedStatusLbl.LayoutOrder = 7
+P.speedStatusLbl.Position = UDim2.new(0, 0, 0, 0)
+P.speedStatusLbl.Size = UDim2.new(1, 0, 0, 18)
+
+P.speedBox.LayoutOrder = 8
+P.speedBox.Position = UDim2.new(0, 0, 0, 0)
+P.speedBox.Size = UDim2.new(1, 0, 0, 32)
 
 -- ===== Stats (giữ nguyên) =====
 local statGui = Instance.new("ScreenGui", guiParent)
@@ -1212,7 +1247,7 @@ scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
 scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0, 0, 0, 0), Enum.AutomaticSize.Y
 Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0, 4)
 
--- Icon tròn (giữ nguyên)
+-- Icon tròn
 local iconGui = Instance.new("ScreenGui", guiParent)
 iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
 local iconBtn = Instance.new("ImageButton", iconGui)
@@ -1225,11 +1260,20 @@ style(iconBtn, 28, Color3.fromRGB(255, 215, 0), 2)
 makeDraggable(iconBtn, iconBtn)
 iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play() end)
 iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
+
+-- SỬA: Khi mở lại từ icon → panel Instant ATM tự hiện
 iconBtn.MouseButton1Click:Connect(function()
     TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size = UDim2.new(0, 44, 0, 44)}):Play()
     task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size = UDim2.new(0, 56, 0, 56)}):Play() end)
-    iconBtn.Visible, blackPanel.Visible, topPanel.Visible = false, true, true
+    iconBtn.Visible = false
+    blackPanel.Visible = true
+    topPanel.Visible = true  -- TỰ HIỆN LẠI INSTANT ATM
+    if godBtn then
+        godBtn.Text = "Instant ATM: BẬT"
+        godBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
+    end
 end)
+
 P.minimizeBtn.MouseButton1Click:Connect(function()
     blackPanel.Visible, topPanel.Visible, statFrame.Visible, iconBtn.Visible = false, false, false, true
 end)
@@ -1279,7 +1323,7 @@ _G.UtilityUI = {
     eventsBtn = eventsBtn, eventsPanel = eventsPanel,
     cardEventBtn = cardEventBtn, pvpBtn = pvpBtn, moneyRainBtn = moneyRainBtn,
     iconBtn = iconBtn, minimizeBtn = P.minimizeBtn, blackPanel = blackPanel, statFrame = statFrame,
-    headerFrame = headerFrame, scrollStat = scrollStat
+    headerFrame = headerFrame, scrollStat = scrollStat, mainLayout = mainLayout
 }
 print("Loaded Part 2A-2!")local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -1294,13 +1338,10 @@ local scroll, emptyFrame, speedBox, loadDoorBtn = UI.scroll, UI.emptyFrame, UI.s
 local eventsBtn, eventsPanel = UI.eventsBtn, UI.eventsPanel
 local cardEventBtn, pvpBtn, moneyRainBtn = UI.cardEventBtn, UI.pvpBtn, UI.moneyRainBtn
 
--- ===== Trạng thái 3 toggle =====
 Core.EventStates = { CardEvent = false, PvP = false, MoneyRain = false }
 Core.ActiveEvent = nil
-
 local function anyEventOn() return Core.ActiveEvent ~= nil end
 
--- ===== Khóa chéo =====
 local function refreshAllButtonsLock()
     local busy = Core.IsBusy or anyEventOn()
     local autoBuild = Core.AutoBuild
@@ -1308,7 +1349,6 @@ local function refreshAllButtonsLock()
     godBtn.Active = not busy
     godBtn.BackgroundColor3 = busy and Color3.fromRGB(60, 60, 65)
         or (topPanel.Visible and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(110, 50, 180))
-
     buildBtn.Active = (not busy) or autoBuild
     showNameBtn.Active = not busy
     loadDoorBtn.Active = not busy
@@ -1337,26 +1377,27 @@ local function refreshAllButtonsLock()
         e.btn.TextTransparency = lockedByOther and 0.5 or 0
     end
 end
-
 Core.RefreshAllButtonsLock = refreshAllButtonsLock
 
--- ===== Mở/đóng thanh đen (kéo xuống) =====
+-- ===== Mở/đóng thanh đen, ẨN nút Events khi mở =====
 local eventsOpen = false
 eventsBtn.MouseButton1Click:Connect(function()
     eventsOpen = not eventsOpen
-    eventsBtn.Text = eventsOpen and "Events: BẬT" or "Events: OFF"
-    eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(180, 120, 30)
     if eventsOpen then
+        -- Ẩn nút Events
+        eventsBtn.Visible = false
         eventsPanel.Visible = true
-        TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, -16, 0, 114)}):Play()
+        TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 114)}):Play()
     else
-        local tw = TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, -16, 0, 0)})
+        local tw = TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1, 0, 0, 0)})
         tw:Play()
-        tw.Completed:Once(function() eventsPanel.Visible = false end)
+        tw.Completed:Once(function()
+            eventsPanel.Visible = false
+            eventsBtn.Visible = true  -- Hiện lại nút Events
+        end)
     end
 end)
 
--- ===== Logic toggle =====
 local function toggleEvent(key)
     if Core.IsBusy then return end
     if anyEventOn() and Core.ActiveEvent ~= key then return end
@@ -1366,19 +1407,16 @@ local function toggleEvent(key)
     refreshAllButtonsLock()
     if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
 end
-
 cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
 pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
 moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
 
--- ===== showNameBtn =====
 showNameBtn.MouseButton1Click:Connect(function()
     local isOn = Core.ToggleShowNameTycoon()
     showNameBtn.Text = isOn and "Show name Tycoon: BẬT" or "Show name Tycoon: TẮT"
     showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(45, 45, 58)
 end)
 
--- ===== speedBox =====
 speedBox.FocusLost:Connect(function()
     local raw = speedBox.Text:gsub("%s+", "")
     if raw == "" then speedBox.Text = "" return end
@@ -1396,17 +1434,14 @@ speedBox.FocusLost:Connect(function()
     end
 end)
 
--- ===== loadDoorBtn =====
 loadDoorBtn.MouseButton1Click:Connect(function()
     if not Core.IsBusy then Core.LoadDoorSequence() end
 end)
 
--- ===== updateLockUI =====
 local function updateLockUI(isBusy, targetName)
     local isAutoBuilding = Core.AutoBuild
     loadDoorBtn.Active = not isBusy
     buildBtn.Active = (not isBusy) or isAutoBuilding
-
     if isBusy then
         title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255, 90, 90)
         loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
@@ -1432,16 +1467,13 @@ local function updateLockUI(isBusy, targetName)
     end
     refreshAllButtonsLock()
 end
-
 Core.OnBusyChanged = updateLockUI
 
--- ===== buildBtn =====
 buildBtn.MouseButton1Click:Connect(function()
     if Core.IsBusy and not Core.AutoBuild then return end
     Core.ToggleAutoBuild()
 end)
 
--- ===== refreshPlayers =====
 local function refreshPlayers()
     if Core.IsBusy then return end
     for _, c in ipairs(scroll:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
@@ -1460,13 +1492,11 @@ local function refreshPlayers()
     end
     scroll.Visible, emptyFrame.Visible = (count > 0), (count == 0)
 end
-
 Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
 refreshPlayers()
 
--- ===== godBtn =====
 godBtn.MouseButton1Click:Connect(function()
     topPanel.Visible = not topPanel.Visible
     godBtn.Text = topPanel.Visible and "Instant ATM: BẬT" or "Instant ATM: TẮT"
