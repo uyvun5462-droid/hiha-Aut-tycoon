@@ -1,6 +1,6 @@
 local success, err = pcall(function()
     -- ============================================
-    -- CHỐNG CHẠY TRÙNG LẶP (Xóa bản cũ nếu có)
+    -- CHỐNG CHẠY TRÙNG LẶP
     -- ============================================
     if _G.HihaTycoon_Loaded then
         pcall(function()
@@ -187,7 +187,7 @@ local success, err = pcall(function()
                 bg2.Size, bg2.StudsOffset, bg2.AlwaysOnTop = UDim2.new(0,180,0,34), Vector3.new(0,2.8,0), true
                 local lbl = Instance.new("TextLabel", bg2)
                 lbl.Size, lbl.BackgroundTransparency = UDim2.new(1,0,1,0), 1
-                lbl.Text = prettyTycoonName(p.Name) -- Hiển thị tên người
+                lbl.Text = prettyTycoonName(p.Name)
                 lbl.TextColor3 = (p==player) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,220,0)
                 lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = 0, Enum.Font.GothamBlack, 14
             end
@@ -220,7 +220,7 @@ local success, err = pcall(function()
     print("Loaded Part 1A!")
 
     -- ============================================
-    -- PART 1B: GHOST + SCAN + PARTS (FIXED TỌA ĐỘ X,Z)
+    -- PART 1B: GHOST + SCAN + PARTS
     -- ============================================
     local ghost, conn, runId = nil, nil, 0
 
@@ -343,33 +343,28 @@ local success, err = pcall(function()
                     Core.TreePartCF[p.Name] = treePart and treePart.CFrame or nil
 
                     local insideCF = Core.Inside[p.Name]
+                    if not insideCF then continue end -- 🔧 FIX: Bỏ qua nếu chưa có Tycoon (tránh lỗi nil)
                     
                     -- ===== WHITE PART 1 (500 trên ShowName) =====
                     local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
-                    if insideCF then
-                        local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
-                        Core.WhitePart1[p.Name] = wp1CF
-                        if not wp1 then
-                            wp1 = Instance.new("Part", markerFolder)
-                            wp1.Name = "WhitePart1_" .. p.Name
-                            wp1.Size = Vector3.new(10, 1, 10)
-                            wp1.Anchored = true
-                            wp1.CanCollide = true
-                            wp1.Material = Enum.Material.SmoothPlastic
-                            wp1.Color = Color3.fromRGB(255, 255, 255)
-                            wp1.Transparency = 0.15
-                        end
-                        wp1.CFrame = wp1CF
-                    else
-                        if wp1 then wp1:Destroy() end
-                        Core.WhitePart1[p.Name] = nil
+                    local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
+                    Core.WhitePart1[p.Name] = wp1CF
+                    if not wp1 then
+                        wp1 = Instance.new("Part", markerFolder)
+                        wp1.Name = "WhitePart1_" .. p.Name
+                        wp1.Size = Vector3.new(10, 1, 10)
+                        wp1.Anchored = true
+                        wp1.CanCollide = true
+                        wp1.Material = Enum.Material.SmoothPlastic
+                        wp1.Color = Color3.fromRGB(255, 255, 255)
+                        wp1.Transparency = 0.15
                     end
+                    wp1.CFrame = wp1CF
 
                     -- ===== WHITE PART 2 (Lấy X,Z từ Beanbag, Y = WhitePart1) =====
                     local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
-                    if insideCF and beanbag then
+                    if beanbag then
                         local wp1Y = insideCF.Position.Y + Core.WhitePart1Offset
-                        -- Lấy tọa độ X, Z chuẩn của Beanbag, Y bằng WhitePart1
                         local wp2CF = CFrame.new(beanbag.Position.X, wp1Y, beanbag.Position.Z)
                         Core.WhitePart2[p.Name] = wp2CF
                         if not wp2 then
