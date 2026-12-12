@@ -1,9 +1,24 @@
 local success, err = pcall(function()
     -- ============================================
-    -- PART 1A: CORE + MARKERS
+    -- CHỐNG CHẠY TRÙNG LẶP (Xóa bản cũ nếu có)
     -- ============================================
+    if _G.HihaTycoon_Loaded then
+        pcall(function()
+            for _, guiName in ipairs({"HihaLoadingUI", "FullUtilityUI", "HihaStatsUI", "HihaIconUI", "TycoonSystemNotify"}) do
+                local gui = game:GetService("CoreGui"):FindFirstChild(guiName) or game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild(guiName)
+                if gui then gui:Destroy() end
+            end
+            local marker = workspace:FindFirstChild("HihaTycoonMarkers")
+            if marker then marker:Destroy() end
+        end)
+    end
+    _G.HihaTycoon_Loaded = true
+
     while not game:IsLoaded() do task.wait(0.1) end
 
+    -- ============================================
+    -- PART 1A: CORE + MARKERS
+    -- ============================================
     local ALLOWED_PLACE_ID = 17766213648
     local OWNER_ID         = 11452385792
     local ADMIN_ID_2       = 12152835852
@@ -12,6 +27,10 @@ local success, err = pcall(function()
     local RunService  = game:GetService("RunService")
     local UIS         = game:GetService("UserInputService")
     local TS          = game:GetService("TweenService")
+    local CoreGui     = game:GetService("CoreGui")
+    local HttpService = game:GetService("HttpService")
+    local FirebaseURL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
+    
     local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
     local cam    = workspace.CurrentCamera
     local me     = player
@@ -201,7 +220,7 @@ local success, err = pcall(function()
     print("Loaded Part 1A!")
 
     -- ============================================
-    -- PART 1B: GHOST + SCAN + PARTS (FIXED)
+    -- PART 1B: GHOST + SCAN + PARTS (FIXED TỌA ĐỘ X,Z)
     -- ============================================
     local ghost, conn, runId = nil, nil, 0
 
@@ -807,10 +826,10 @@ local success, err = pcall(function()
     Internal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
 
     -- ============================================
-    -- PART 1E: NOTIFY + RETREAT + INSTANT ATM (FIXED)
+    -- PART 1E: NOTIFY + RETREAT + INSTANT ATM
     -- ============================================
     local function showSystemNotify(msg, duration, isSuccess)
-        local guiParent = pcall(function() return game:GetService("CoreGui").Name end) and game:GetService("CoreGui") or me:WaitForChild("PlayerGui")
+        local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
         local old = guiParent:FindFirstChild("TycoonSystemNotify")
         if old then old:Destroy() end
         local sg = Instance.new("ScreenGui", guiParent)
@@ -1056,8 +1075,8 @@ local success, err = pcall(function()
     -- PART 1U: LOADING UI + FIREBASE TRACKING
     -- ============================================
     local function getGuiParent()
-        local ok, cg = pcall(function() return game:GetService("CoreGui").Name end)
-        if ok and cg then return game:GetService("CoreGui") end
+        local ok, cg = pcall(function() return CoreGui.Name end)
+        if ok and cg then return CoreGui end
         return player:WaitForChild("PlayerGui")
     end
     local function style(obj, r, col, thick)
@@ -1100,8 +1119,6 @@ local success, err = pcall(function()
     end
 
     local guiParent = getGuiParent()
-    local HttpService = game:GetService("HttpService")
-    local FirebaseURL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
 
     if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
     local loadGui = Instance.new("ScreenGui", guiParent)
