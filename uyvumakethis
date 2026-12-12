@@ -923,7 +923,7 @@ _G.UtilityInternal.setPlayerFloat = setPlayerFloat
 _G.UtilityInternal.floatWalkToCF = floatWalkToCF
 _G.UtilityInternal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
 print("Loaded Part 1D! (FULL FIXED)")-- ============================================
--- PART 1E: NOTIFY + RETREAT + INSTANT ATM (CÁCH C)
+-- PART 1E: NOTIFY + RETREAT + INSTANT ATM (FULL FIXED)
 -- Chạy sau Part 1D
 -- ============================================
 local Players     = game:GetService("Players")
@@ -1051,7 +1051,7 @@ local function deleteTargetFloor5(target)
 end
 
 -- ============================================
--- INSTANT ATM SEQUENCE (CÁCH C)
+-- INSTANT ATM SEQUENCE (FIXED: fallback CrowPart)
 -- ============================================
 local function isAnyEventOn()
     return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
@@ -1072,11 +1072,11 @@ function Core.InstantATMSequence(target, cb, onDel)
     local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
     local myPartCF           = Core.PartTycoon1[me.Name]
 
-    -- Part Trắng 1, 2, Beanbag, Tree của target
     local targetWP1     = Core.WhitePart1[target.Name]
     local targetWP2     = Core.WhitePart2[target.Name]
     local targetBeanbag = Core.BeanbagCF[target.Name]
     local targetTree    = Core.TreePartCF[target.Name]
+    local targetCrow    = Core.CrowPart[target.Name]
     local targetMyWP1   = Core.MyWhitePart1
 
     task.spawn(function()
@@ -1104,22 +1104,12 @@ function Core.InstantATMSequence(target, cb, onDel)
                     r.CFrame = cf + Vector3.new(0, 3.5, 0)
                 end
             end
-            local function walk(cf, maxTime)
+            local function glideTo(cf)
                 if not cf then return end
-                local char = me.Character
-                local hum2 = char and char:FindFirstChildOfClass("Humanoid")
-                local root = char and char:FindFirstChild("HumanoidRootPart")
-                if not hum2 or not root then return end
-                hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
-                local deadline = os.clock() + (maxTime or 20)
-                while os.clock() < deadline do
-                    if abort() then break end
-                    local goal = Vector3.new(cf.X, root.Position.Y, cf.Z)
-                    if (goal - root.Position).Magnitude <= 4.5 then break end
-                    hum2:MoveTo(Vector3.new(cf.X, root.Position.Y, cf.Z))
-                    task.wait(0.08)
-                end
-                hum2:MoveTo(root.Position)
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(cf + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(cf); task.wait(0.2); if abort() then return end
             end
 
             -- ===== PHASE 1: ATM target → nhảy 3 lần cướp =====
@@ -1142,63 +1132,36 @@ function Core.InstantATMSequence(target, cb, onDel)
             end
             if abort() then return end
 
-            -- XÓA LastFloorFoundation[5] của target
             deleteTargetFloor5(target)
 
-            -- ===== PHASE 2: ATM → Tree.Part → Beanbag → Trắng 1 → Trắng 2 =====
-            if targetTree then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetTree); task.wait(0.2); if abort() then return end
+            -- ===== PHASE 2: Có part thì đi part, không có thì dùng CrowPart =====
+            local hasAnyPart = targetTree or targetBeanbag or targetWP1 or targetWP2
+
+            if hasAnyPart then
+                if targetTree then glideTo(targetTree) end
+                if abort() then return end
+                if targetBeanbag then glideTo(targetBeanbag) end
+                if abort() then return end
+                if targetWP1 then glideTo(targetWP1) end
+                if abort() then return end
+                if targetWP2 then glideTo(targetWP2) end
+                if abort() then return end
+            else
+                -- Fallback: bay lên CrowPart 300 studs
+                if targetCrow then glideTo(targetCrow) end
+                if abort() then return end
             end
 
-            if targetBeanbag then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
-            end
-
-            if targetWP1 then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetWP1); task.wait(0.2); if abort() then return end
-            end
-
-            if targetWP2 then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetWP2 + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetWP2); task.wait(0.2); if abort() then return end
-            end
-
-            -- ===== PHASE 3: Trắng 2 → bật bóng đáp xuống Beanbag → Tree → ATM =====
-            if targetBeanbag then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
-            end
-
-            if targetTree then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetTree); task.wait(0.2); if abort() then return end
-            end
-
-            if aCF then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(aCF + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(aCF); task.wait(0.2); if abort() then return end
-            end
-
-            -- ===== PHASE 4: Đợi 1s → bật bóng nhảy 3 lần → về Tree → Beanbag → Trắng 2 → Trắng 1 =====
-            task.wait(1)
+            -- ===== PHASE 3: Quay lại Beanbag → Tree → ATM =====
+            if targetBeanbag then glideTo(targetBeanbag) end
             if abort() then return end
+            if targetTree then glideTo(targetTree) end
+            if abort() then return end
+            if aCF then glideTo(aCF) end
+            if abort() then return end
+
+            -- ===== PHASE 4: Đợi 1s → nhảy 3 lần → quay lại Tree → Beanbag → WP2 → WP1 =====
+            task.wait(1); if abort() then return end
 
             for i = 1, 3 do
                 if abort() then return end
@@ -1207,42 +1170,18 @@ function Core.InstantATMSequence(target, cb, onDel)
                 task.wait(1.05)
             end
 
-            if targetTree then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetTree); task.wait(0.2); if abort() then return end
-            end
-
-            if targetBeanbag then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
-            end
-
-            if targetWP2 then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetWP2 + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetWP2); task.wait(0.2); if abort() then return end
-            end
-
-            if targetWP1 then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetWP1); task.wait(0.2); if abort() then return end
-            end
+            if targetTree then glideTo(targetTree) end
+            if abort() then return end
+            if targetBeanbag then glideTo(targetBeanbag) end
+            if abort() then return end
+            if targetWP2 then glideTo(targetWP2) end
+            if abort() then return end
+            if targetWP1 then glideTo(targetWP1) end
+            if abort() then return end
 
             -- ===== PHASE 5: Trắng 1 → Trắng nhà mình → TP ATM mình =====
-            if targetMyWP1 then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetMyWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(targetMyWP1); task.wait(0.2); if abort() then return end
-            end
-
+            if targetMyWP1 then glideTo(targetMyWP1) end
+            if abort() then return end
             if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
 
             if getRunId() == id then nextRunId(); setBusy(false) end
@@ -1255,7 +1194,7 @@ end
 
 Core.showSystemNotify = showSystemNotify
 _G.UtilityInternal.showSystemNotify = showSystemNotify
-print("Loaded Part 1E! (FULL FIXED - CÁCH C)")-- ============================================
+print("Loaded Part 1E! (FULL FIXED - fallback CrowPart)")-- ============================================
 -- PART 2A: UI
 -- Chạy sau Part 1E
 -- ============================================
