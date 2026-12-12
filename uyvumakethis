@@ -1,24 +1,10 @@
-local success, err = pcall(function()
-    -- ============================================
-    -- CHỐNG CHẠY TRÙNG LẶP
-    -- ============================================
-    if _G.HihaTycoon_Loaded then
-        pcall(function()
-            for _, guiName in ipairs({"HihaLoadingUI", "FullUtilityUI", "HihaStatsUI", "HihaIconUI", "TycoonSystemNotify"}) do
-                local gui = game:GetService("CoreGui"):FindFirstChild(guiName) or game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild(guiName)
-                if gui then gui:Destroy() end
-            end
-            local marker = workspace:FindFirstChild("HihaTycoonMarkers")
-            if marker then marker:Destroy() end
-        end)
-    end
-    _G.HihaTycoon_Loaded = true
-
+-- ============================================
+-- PART 1A: CORE (FULL - FIXED)
+-- Chạy đầu tiên
+-- ============================================
+task.spawn(function()
     while not game:IsLoaded() do task.wait(0.1) end
 
-    -- ============================================
-    -- PART 1A: CORE + MARKERS
-    -- ============================================
     local ALLOWED_PLACE_ID = 17766213648
     local OWNER_ID         = 11452385792
     local ADMIN_ID_2       = 12152835852
@@ -27,10 +13,6 @@ local success, err = pcall(function()
     local RunService  = game:GetService("RunService")
     local UIS         = game:GetService("UserInputService")
     local TS          = game:GetService("TweenService")
-    local CoreGui     = game:GetService("CoreGui")
-    local HttpService = game:GetService("HttpService")
-    local FirebaseURL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
-    
     local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
     local cam    = workspace.CurrentCamera
     local me     = player
@@ -43,17 +25,31 @@ local success, err = pcall(function()
         return
     end
 
+    -- ===== CORE =====
     local Core = {
         IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
         SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
         AbilityButtonYOffset   = 800,
-        WhitePart1Offset       = 500,
+        FallbackSkyOffset      = 500,
+        CrowPartOffset         = 300,
+        WhitePart1Offset       = 500,   -- Part Trắng 1 cách ShowName 500 studs
 
-        MyWhitePart1=nil, MyBeanbag=nil, MyTreePart=nil,
+        MyWhitePart1           = nil,
+        MyWhitePart2           = nil,
+        MyBeanbag              = nil,
+        MyTreePart             = nil,
 
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
         PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
-        WhitePart1={}, WhitePart2={}, BeanbagCF={}, TreePartCF={},
+        MyAbilityButton=nil,
+        SpecialPlant = {}, SpecialStairs = {}, ExtraWhitePart = {},
+        MySpecialPlant = nil, MySpecialStairs = nil,
+        CrowPart = {},
+
+        WhitePart1 = {},     -- Part Trắng 1 (500 studs trên ShowName)
+        WhitePart2 = {},     -- Part Trắng 2 (trên Beanbag, Y = WhitePart1)
+        BeanbagCF  = {},     -- CFrame Beanbag
+        TreePartCF = {},     -- CFrame Tree.Part
 
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
@@ -63,6 +59,7 @@ local success, err = pcall(function()
         if type(raw) ~= "string" then return tostring(raw) end
         return (raw:gsub("%-tycoon$", ""))
     end
+
     local function isAnyEventOn()
         return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
     end
@@ -80,6 +77,7 @@ local success, err = pcall(function()
         return t:GetPivot()
     end
 
+    -- ===== GET PLOT FRONT =====
     function Core.GetPlotFrontCF(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -106,6 +104,7 @@ local success, err = pcall(function()
         return frontCF, insideCF
     end
 
+    -- ===== SYNC MARKERS =====
     function Core.SyncMarkersFor(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -116,14 +115,25 @@ local success, err = pcall(function()
         local inPart  = markerFolder:FindFirstChild("Inside_"..p.Name)
 
         if not t then
-            for _, o in ipairs({skyPart,pt1Part,pt2Part,inPart}) do if o then o:Destroy() end end
-            for _, name in ipairs({"WhitePart_","WhitePart1_","WhitePart2_"}) do
-                local o = markerFolder:FindFirstChild(name..p.Name)
+            for _, o in ipairs({skyPart,pt1Part,pt2Part,inPart}) do
                 if o then o:Destroy() end
             end
+            local wp = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
+            if wp then wp:Destroy() end
+            local ew = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
+            if ew then ew:Destroy() end
+            local cp = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
+            if cp then cp:Destroy() end
+            local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
+            if wp1 then wp1:Destroy() end
+            local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
+            if wp2 then wp2:Destroy() end
+
             Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name] = nil,nil,nil
             Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name] = nil,nil
             Core.ATM[p.Name], Core.Fountain[p.Name], Core.AbilityButton[p.Name] = nil,nil,nil
+            Core.WhitePart[p.Name], Core.SpecialPlant[p.Name], Core.SpecialStairs[p.Name] = nil,nil,nil
+            Core.ExtraWhitePart[p.Name], Core.CrowPart[p.Name] = nil,nil
             Core.WhitePart1[p.Name], Core.WhitePart2[p.Name] = nil,nil
             Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name] = nil,nil
             return
@@ -173,7 +183,9 @@ local success, err = pcall(function()
             end
             pt2Part.CFrame = pt2CF
         else
-            for _, o in ipairs({skyPart,pt1Part,pt2Part}) do if o then o:Destroy() end end
+            for _, o in ipairs({skyPart,pt1Part,pt2Part}) do
+                if o then o:Destroy() end
+            end
         end
 
         if Core.ShowNameTycoon and insideCF then
@@ -215,138 +227,203 @@ local success, err = pcall(function()
         for _, p in ipairs(Players:GetPlayers()) do Core.SyncMarkersFor(p) end
         return Core.ShowNameTycoon
     end
+
     _G.UtilityCore = Core
+    _G.UtilityMarkerFolder = markerFolder
     _G.IsHihaAdmin = isAdmin
-    print("Loaded Part 1A!")
+    print("Loaded Part 1A! (FULL FIXED)")
+end)-- ============================================
+-- PART 1B: GHOST + SCAN + WHITE PART 1/2 + BEANBAG + TREE
+-- Chạy sau Part 1A
+-- ============================================
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local UIS         = game:GetService("UserInputService")
+local TS          = game:GetService("TweenService")
+local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local cam    = workspace.CurrentCamera
+local me     = player
+local Core = _G.UtilityCore
+local markerFolder = _G.UtilityMarkerFolder
+if not Core then warn("Chưa chạy Phần 1A!") return end
 
-    -- ============================================
-    -- PART 1B: GHOST + SCAN + PARTS
-    -- ============================================
-    local ghost, conn, runId = nil, nil, 0
+local ghost, conn, runId = nil, nil, 0
 
-    function Core.CanTeleportTo(p)
-        return p and p ~= player and Core.Front[p.Name] ~= nil and Core.ATM[p.Name] ~= nil
-    end
-    function Core.UpdateMarkersFor(p)
-        Core.SyncMarkersFor(p)
-        return Core.Front[p.Name]
-    end
+function Core.CanTeleportTo(p)
+    return p and p ~= player and Core.Front[p.Name] ~= nil and Core.ATM[p.Name] ~= nil
+end
+function Core.UpdateMarkersFor(p)
+    Core.SyncMarkersFor(p)
+    return Core.Front[p.Name]
+end
 
-    function Core.getAbilityButtonCF()
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        if not tycoons then return end
-        Core.MyAbilityButton = nil
-        for _, p in ipairs(Players:GetPlayers()) do
-            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
-            if t then
-                local ab   = t:FindFirstChild("Parts") and t.Parts:FindFirstChild("AbilityButton1")
-                local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
+-- ===== ABILITY BUTTON =====
+function Core.getAbilityButtonCF()
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    if not tycoons then return end
+    Core.MyAbilityButton = nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+        if t then
+            local ab   = t:FindFirstChild("Parts") and t.Parts:FindFirstChild("AbilityButton1")
+            local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
 
-                if p == me then
-                    if rune and rune:IsA("BasePart") then
-                        Core.MyAbilityButton = rune.CFrame
-                    end
-                    continue
-                end
-
-                local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
-                local whiteCF = nil
-
+            if p == me then
                 if rune and rune:IsA("BasePart") then
-                    Core.AbilityButton[p.Name] = rune.CFrame
-                    whiteCF = rune.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
-                else
-                    Core.AbilityButton[p.Name] = nil
-                    local insideCF = Core.Inside[p.Name]
-                    if insideCF then
-                        whiteCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.FallbackSkyOffset, 0))
-                    end
+                    Core.MyAbilityButton = rune.CFrame
                 end
+                continue
+            end
 
-                if whiteCF then
-                    Core.WhitePart[p.Name] = whiteCF
-                    if not whitePart then
-                        whitePart = Instance.new("Part", markerFolder)
-                        whitePart.Name = "WhitePart_" .. p.Name
-                        whitePart.Size = Vector3.new(10, 1, 10)
-                        whitePart.Anchored = true
-                        whitePart.CanCollide = true
-                        whitePart.Material = Enum.Material.SmoothPlastic
-                        whitePart.Color = Color3.fromRGB(255, 255, 255)
-                        whitePart.Transparency = 0.2
-                    end
-                    whitePart.CFrame = whiteCF
-                elseif whitePart then
-                    whitePart:Destroy()
-                    Core.WhitePart[p.Name] = nil
+            local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
+            local whiteCF = nil
+
+            if rune and rune:IsA("BasePart") then
+                Core.AbilityButton[p.Name] = rune.CFrame
+                whiteCF = rune.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
+            else
+                Core.AbilityButton[p.Name] = nil
+                local insideCF = Core.Inside[p.Name]
+                if insideCF then
+                    whiteCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.FallbackSkyOffset, 0))
                 end
+            end
+
+            if whiteCF then
+                Core.WhitePart[p.Name] = whiteCF
+                if not whitePart then
+                    whitePart = Instance.new("Part", markerFolder)
+                    whitePart.Name = "WhitePart_" .. p.Name
+                    whitePart.Size = Vector3.new(10, 1, 10)
+                    whitePart.Anchored = true
+                    whitePart.CanCollide = true
+                    whitePart.Material = Enum.Material.SmoothPlastic
+                    whitePart.Color = Color3.fromRGB(255, 255, 255)
+                    whitePart.Transparency = 0.2
+                end
+                whitePart.CFrame = whiteCF
+            elseif whitePart then
+                whitePart:Destroy()
+                Core.WhitePart[p.Name] = nil
             end
         end
     end
+end
 
-    function Core.getSpecialParts()
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        if not tycoons then return end
-        Core.MySpecialPlant = nil
-        Core.MySpecialStairs = nil
-        Core.MyWhitePart1 = nil
-        Core.MyWhitePart2 = nil
-        Core.MyBeanbag = nil
-        Core.MyTreePart = nil
+-- ===== WHITE PART 1 (500), WHITE PART 2 (Beanbag), BEANBAG, TREE.PART =====
+function Core.getSpecialParts()
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    if not tycoons then return end
+    Core.MySpecialPlant = nil
+    Core.MySpecialStairs = nil
+    Core.MyWhitePart1 = nil
+    Core.MyWhitePart2 = nil
+    Core.MyBeanbag = nil
+    Core.MyTreePart = nil
 
-        for _, p in ipairs(Players:GetPlayers()) do
-            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
-            if t then
-                local parts = t:FindFirstChild("Parts")
-                local plantPart, stairsPart = nil, nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+        if t then
+            local parts = t:FindFirstChild("Parts")
+            local plantPart, stairsPart = nil, nil
 
-                local plantDecor = parts and parts:FindFirstChild("PlantDecor1")
-                local tree = plantDecor and plantDecor:FindFirstChild("Tree")
-                local treeInner = tree and tree:FindFirstChild("Tree")
-                if treeInner then
-                    local ch = treeInner:GetChildren()
-                    if ch[6] and ch[6]:IsA("BasePart") then plantPart = ch[6] end
+            -- Part Plant cũ (Tree.Tree[6])
+            local plantDecor = parts and parts:FindFirstChild("PlantDecor1")
+            local tree = plantDecor and plantDecor:FindFirstChild("Tree")
+            local treeInner = tree and tree:FindFirstChild("Tree")
+            if treeInner then
+                local ch = treeInner:GetChildren()
+                if ch[6] and ch[6]:IsA("BasePart") then
+                    plantPart = ch[6]
                 end
+            end
 
-                local stairs = parts and parts:FindFirstChild("Stairs")
-                local woodenStairs = stairs and stairs:FindFirstChild("Wooden Stairs")
-                if woodenStairs then
-                    local ch = woodenStairs:GetChildren()
-                    if ch[22] and ch[22]:IsA("BasePart") then stairsPart = ch[22] end
+            -- Part Stairs cũ (Wooden Stairs[22])
+            local stairs = parts and parts:FindFirstChild("Stairs")
+            local woodenStairs = stairs and stairs:FindFirstChild("Wooden Stairs")
+            if woodenStairs then
+                local ch = woodenStairs:GetChildren()
+                if ch[22] and ch[22]:IsA("BasePart") then
+                    stairsPart = ch[22]
                 end
+            end
 
-                local beanbag = nil
-                local ffo = parts and parts:FindFirstChild("FirstFloorOperatingRoom")
-                local bbChair = ffo and ffo:FindFirstChild("Beanbag Chair")
-                local bb = bbChair and bbChair:FindFirstChild("Beanbag")
-                if bb and bb:IsA("BasePart") then beanbag = bb end
+            -- ===== MỚI: Beanbag Chair + Tree.Part =====
+            local beanbag = nil
+            local ffo = parts and parts:FindFirstChild("FirstFloorOperatingRoom")
+            local bbChair = ffo and ffo:FindFirstChild("Beanbag Chair")
+            local bb = bbChair and bbChair:FindFirstChild("Beanbag")
+            if bb and bb:IsA("BasePart") then beanbag = bb end
 
-                local treePart = nil
-                if tree then
-                    local tp = tree:FindFirstChild("Part")
-                    if tp and tp:IsA("BasePart") then treePart = tp end
+            local treePart = nil
+            if tree then
+                local tp = tree:FindFirstChild("Part")
+                if tp and tp:IsA("BasePart") then treePart = tp end
+            end
+
+            -- ===== LƯU CHO NHÀ MÌNH =====
+            if p == me then
+                if plantPart then Core.MySpecialPlant = plantPart.CFrame end
+                if stairsPart then Core.MySpecialStairs = stairsPart.CFrame end
+                if beanbag then Core.MyBeanbag = beanbag.CFrame end
+                if treePart then Core.MyTreePart = treePart.CFrame end
+                -- Part Trắng nhà mình: 500 studs trên ShowName, sẽ cập nhật Y khi cướp
+                local myInside = Core.Inside[p.Name]
+                if myInside then
+                    Core.MyWhitePart1 = CFrame.new(myInside.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
                 end
+            else
+                Core.SpecialPlant[p.Name] = plantPart and plantPart.CFrame or nil
+                Core.SpecialStairs[p.Name] = stairsPart and stairsPart.CFrame or nil
+                Core.BeanbagCF[p.Name] = beanbag and beanbag.CFrame or nil
+                Core.TreePartCF[p.Name] = treePart and treePart.CFrame or nil
 
-                if p == me then
-                    if plantPart then Core.MySpecialPlant = plantPart.CFrame end
-                    if stairsPart then Core.MySpecialStairs = stairsPart.CFrame end
-                    if beanbag then Core.MyBeanbag = beanbag.CFrame end
-                    if treePart then Core.MyTreePart = treePart.CFrame end
-                    local myInside = Core.Inside[p.Name]
-                    if myInside then
-                        Core.MyWhitePart1 = CFrame.new(myInside.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
+                -- ExtraWhite (trên Stairs + 800)
+                local extraWhite = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
+                if stairsPart then
+                    local extraCF = stairsPart.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
+                    Core.ExtraWhitePart[p.Name] = extraCF
+                    if not extraWhite then
+                        extraWhite = Instance.new("Part", markerFolder)
+                        extraWhite.Name = "ExtraWhite_" .. p.Name
+                        extraWhite.Size = Vector3.new(10, 1, 10)
+                        extraWhite.Anchored = true
+                        extraWhite.CanCollide = true
+                        extraWhite.Material = Enum.Material.Neon
+                        extraWhite.Color = Color3.fromRGB(255, 255, 100)
+                        extraWhite.Transparency = 0.3
                     end
+                    extraWhite.CFrame = extraCF
                 else
-                    Core.SpecialPlant[p.Name] = plantPart and plantPart.CFrame or nil
-                    Core.SpecialStairs[p.Name] = stairsPart and stairsPart.CFrame or nil
-                    Core.BeanbagCF[p.Name] = beanbag and beanbag.CFrame or nil
-                    Core.TreePartCF[p.Name] = treePart and treePart.CFrame or nil
+                    if extraWhite then extraWhite:Destroy() end
+                    Core.ExtraWhitePart[p.Name] = nil
+                end
 
-                    local insideCF = Core.Inside[p.Name]
-                    if not insideCF then continue end -- 🔧 FIX: Bỏ qua nếu chưa có Tycoon (tránh lỗi nil)
-                    
-                    -- ===== WHITE PART 1 (500 trên ShowName) =====
-                    local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
+                -- CrowPart 300 studs
+                local crowPart = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
+                local insideCF = Core.Inside[p.Name]
+                if insideCF then
+                    local crowCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.CrowPartOffset, 0))
+                    Core.CrowPart[p.Name] = crowCF
+                    if not crowPart then
+                        crowPart = Instance.new("Part", markerFolder)
+                        crowPart.Name = "CrowPart_" .. p.Name
+                        crowPart.Size = Vector3.new(8, 1, 8)
+                        crowPart.Anchored = true
+                        crowPart.CanCollide = true
+                        crowPart.Material = Enum.Material.Neon
+                        crowPart.Color = Color3.fromRGB(255, 150, 50)
+                        crowPart.Transparency = 0.3
+                    end
+                    crowPart.CFrame = crowCF
+                else
+                    if crowPart then crowPart:Destroy() end
+                    Core.CrowPart[p.Name] = nil
+                end
+
+                -- ===== WHITE PART 1 (500 trên ShowName) =====
+                local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
+                if insideCF then
                     local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
                     Core.WhitePart1[p.Name] = wp1CF
                     if not wp1 then
@@ -360,1226 +437,1350 @@ local success, err = pcall(function()
                         wp1.Transparency = 0.15
                     end
                     wp1.CFrame = wp1CF
-
-                    -- ===== WHITE PART 2 (Lấy X,Z từ Beanbag, Y = WhitePart1) =====
-                    local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
-                    if beanbag then
-                        local wp1Y = insideCF.Position.Y + Core.WhitePart1Offset
-                        local wp2CF = CFrame.new(beanbag.Position.X, wp1Y, beanbag.Position.Z)
-                        Core.WhitePart2[p.Name] = wp2CF
-                        if not wp2 then
-                            wp2 = Instance.new("Part", markerFolder)
-                            wp2.Name = "WhitePart2_" .. p.Name
-                            wp2.Size = Vector3.new(10, 1, 10)
-                            wp2.Anchored = true
-                            wp2.CanCollide = true
-                            wp2.Material = Enum.Material.SmoothPlastic
-                            wp2.Color = Color3.fromRGB(200, 255, 200)
-                            wp2.Transparency = 0.15
-                        end
-                        wp2.CFrame = wp2CF
-                    else
-                        if wp2 then wp2:Destroy() end
-                        Core.WhitePart2[p.Name] = nil
-                    end
-                end
-            end
-        end
-    end
-
-    function Core.Scan()
-        local world   = workspace:FindFirstChild("World")
-        local tycoons = world and world:FindFirstChild("Tycoons")
-        if not tycoons then return end
-        for _, p in ipairs(Players:GetPlayers()) do
-            Core.SyncMarkersFor(p)
-            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
-            if t then
-                local parts = t:FindFirstChild("Parts")
-                if parts then
-                    local cyl = parts:FindFirstChild("FountainDecor1")
-                        and parts.FountainDecor1:FindFirstChild("Fountain")
-                        and parts.FountainDecor1.Fountain:FindFirstChild("Meshes/IceysAssetPack_Cylinder.023 (2)")
-                    if cyl then
-                        Core.Fountain[p.Name] = cyl:IsA("BasePart") and cyl.CFrame or cyl:GetPivot()
-                    end
-                end
-                local cc  = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
-                local atm = cc and cc:FindFirstChild("CollectorPart")
-                if atm then
-                    Core.ATM[p.Name] = atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()
-                elseif cc then
-                    Core.ATM[p.Name] = cc:GetPivot()
-                end
-            end
-        end
-        Core.getAbilityButtonCF()
-        Core.getSpecialParts()
-        if Core.OnListUpdated then Core.OnListUpdated() end
-    end
-
-    Core.Scan()
-    task.spawn(function()
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:WaitForChild("Tycoons", 10)
-        if tycoons then
-            tycoons.ChildAdded:Connect(function() task.wait(0.3); Core.Scan() end)
-            tycoons.ChildRemoved:Connect(function() task.wait(0.2); Core.Scan() end)
-        end
-        while task.wait(1.5) do if not Core.IsBusy then Core.Scan() end end
-    end)
-
-    function Core.DisableGhostMode(tp, cb)
-        Core.IsGhostMode = false
-        if cb then cb(false) end
-        if conn then conn:Disconnect() conn = nil end
-        local gCF = ghost and ghost:FindFirstChild("HumanoidRootPart") and ghost.HumanoidRootPart.CFrame
-        if ghost then ghost:Destroy() ghost = nil end
-        local char = player.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        local hum  = char and char:FindFirstChildOfClass("Humanoid")
-        if hum then cam.CameraSubject = hum end
-        if root then
-            root.Anchored, root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = false, Vector3.zero, Vector3.zero
-            if tp and gCF then root.CFrame = gCF end
-        end
-    end
-
-    function Core.EnableGhostMode(cb)
-        if Core.IsGhostMode and ghost then return end
-        local char = player.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        local hum  = char and char:FindFirstChildOfClass("Humanoid")
-        if not root or not hum then return end
-        Core.IsGhostMode = true
-        if cb then cb(true) end
-        root.Anchored, root.AssemblyLinearVelocity = true, Vector3.zero
-        char.Archivable = true; ghost = char:Clone(); char.Archivable = false
-        for _, v in ipairs(ghost:GetDescendants()) do
-            if v:IsA("Script") or v:IsA("LocalScript") or v:IsA("ModuleScript") or v:IsA("Animator") then
-                v:Destroy()
-            elseif v:IsA("BasePart") then
-                v.CanCollide = false
-                if v.Name ~= "HumanoidRootPart" then v.Transparency = 0.45 end
-            end
-        end
-        local gRoot = ghost:FindFirstChild("HumanoidRootPart")
-        local gHum  = ghost:FindFirstChildOfClass("Humanoid")
-        if gRoot and gHum then
-            gRoot.Anchored, gRoot.CFrame, gHum.WalkSpeed, gHum.JumpPower = false, root.CFrame, Core.Speed, 50
-            ghost.Parent, cam.CameraSubject = workspace, gHum
-            conn = RunService.Stepped:Connect(function()
-                if not Core.IsGhostMode or not ghost then return end
-                for _, p in ipairs(ghost:GetDescendants()) do
-                    if p:IsA("BasePart") then p.CanCollide = false end
-                end
-                gHum:Move(hum.MoveDirection, false)
-                if UIS:IsKeyDown(Enum.KeyCode.Space) then gHum.Jump = true end
-            end)
-        end
-        hum.Died:Once(function() Core.DisableGhostMode(false, cb) end)
-    end
-
-    local function glideSpeed(cf, id)
-        local gRoot = ghost and ghost:FindFirstChild("HumanoidRootPart")
-        if not gRoot or not cf or runId ~= id then return end
-        pcall(function()
-            gRoot.Anchored = true
-            local lastSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
-            local tw = TS:Create(gRoot,
-                TweenInfo.new(math.max((cf.Position - gRoot.Position).Magnitude/lastSpd,1), Enum.EasingStyle.Linear),
-                { CFrame = cf })
-            tw:Play()
-            while tw.PlaybackState == Enum.PlaybackState.Playing do
-                if runId ~= id then tw:Cancel() break end
-                local curSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
-                if curSpd ~= lastSpd then
-                    lastSpd = curSpd; tw:Cancel()
-                    local dist = (cf.Position - gRoot.Position).Magnitude
-                    if dist <= 0.2 then break end
-                    tw = TS:Create(gRoot, TweenInfo.new(math.max(dist/curSpd,1), Enum.EasingStyle.Linear), { CFrame = cf })
-                    tw:Play()
-                end
-                task.wait(0.05)
-            end
-            if gRoot and gRoot.Parent then gRoot.Anchored = false end
-        end)
-    end
-
-    local function walkToCF(targetCF, id, maxSteps)
-        local char = me.Character
-        local hum  = char and char:FindFirstChildOfClass("Humanoid")
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        local reached = false
-        if hum and root and targetCF then
-            for i = 1, (maxSteps or 120) do
-                if runId ~= id then break end
-                local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
-                if (goal - root.Position).Magnitude <= 3.5 then reached = true break end
-                hum:MoveTo(targetCF.Position)
-                if i % 15 == 0 then hum.Jump = true end
-                task.wait(0.1)
-            end
-            if hum and root then hum:MoveTo(root.Position) end
-        end
-        return reached
-    end
-
-    local Internal = { glideSpeed = glideSpeed, walkToCF = walkToCF, getGhost = function() return ghost end, getRunId = function() return runId end, nextRunId = function() runId += 1 return runId end }
-    _G.UtilityInternal = Internal
-
-    -- ============================================
-    -- PART 1C: HELPERS + AUTO BUILD
-    -- ============================================
-    local function setBusy(state, name)
-        Core.IsBusy = state
-        if Core.OnBusyChanged then Core.OnBusyChanged(state, name) end
-    end
-    local function setGhostCF(cf)
-        local g = Internal.getGhost()
-        if cf and g and g:FindFirstChild("HumanoidRootPart") then
-            g.HumanoidRootPart.CFrame = cf + Vector3.new(0,2,0)
-        end
-    end
-    local function jumpTwice(id, checkBuild, waitSecond)
-        for i = 1, 2 do
-            if Internal.getRunId() ~= id or (checkBuild and not Core.AutoBuild) then return false end
-            local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-            if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-            task.wait(i == 1 and 1.5 or (waitSecond or 0.5))
-        end
-        return true
-    end
-
-    local noclipConn = nil
-    local function setNoclip(enabled)
-        if noclipConn then noclipConn:Disconnect() noclipConn = nil end
-        if not enabled then return end
-        noclipConn = RunService.Stepped:Connect(function()
-            local char = me.Character
-            if not char then return end
-            for _, part in ipairs(char:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide then
-                    part.CanCollide = false
-                end
-            end
-        end)
-    end
-
-    function Core.DeleteAllOwnerDoors()
-        Core.Scan()
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        if not tycoons then return 0 end
-        local n = 0
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= me then
-                local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
-                local parts = t and t:FindFirstChild("Parts")
-                local dObj  = parts and parts:FindFirstChild("OwnerOnlyDoor")
-                if dObj then
-                    for _, c in ipairs(dObj:GetDescendants()) do
-                        if c:IsA("TouchTransmitter") or c.Name == "Door" then c:Destroy() end
-                    end
-                    n += 1
-                end
-            end
-        end
-        return n
-    end
-
-    function Core.CancelAll(cb)
-        Core.AutoBuild = false
-        Internal.nextRunId()
-        Core.DisableGhostMode(false, cb)
-        setNoclip(false)
-        setBusy(false)
-    end
-
-    local function bindDeathReset(char)
-        local hum = char and char:WaitForChild("Humanoid", 5)
-        if hum then hum.Died:Once(function() Core.CancelAll() end) end
-    end
-    if me.Character then bindDeathReset(me.Character) end
-    me.CharacterAdded:Connect(function(char)
-        Core.CancelAll()
-        bindDeathReset(char)
-        task.wait(0.5)
-        Core.Scan()
-    end)
-
-    function Core.ToggleAutoBuild(cb)
-        Core.AutoBuild = not Core.AutoBuild
-        if not Core.AutoBuild then
-            Internal.nextRunId()
-            Core.DisableGhostMode(true, cb)
-            setBusy(false)
-            return
-        end
-        if Core.IsBusy then Core.AutoBuild = false return end
-        local id = Internal.nextRunId()
-        setBusy(true, "Auto Build")
-        task.spawn(function()
-            local function abort() return Internal.getRunId() ~= id or not Core.AutoBuild end
-            local function getButtonsState()
-                local t = workspace:FindFirstChild("World")
-                    and workspace.World:FindFirstChild("Tycoons")
-                    and workspace.World.Tycoons:FindFirstChild(me.Name.."-tycoon")
-                local btns = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("PartButtons")
-                if not btns then return "", nil end
-                local names, fallback, priority = {}, nil, nil
-                for _, item in ipairs(btns:GetChildren()) do
-                    table.insert(names, item.Name)
-                    local part = item:IsA("BasePart") and item or item:FindFirstChild("Button") or item:FindFirstChildWhichIsA("BasePart", true)
-                    if part and part:IsA("BasePart") and part.Transparency < 1 then
-                        local low = item.Name:lower()
-                        if not priority and (low:find("forest") or low:find("plant")) then priority = part end
-                        if not fallback then fallback = part end
-                    end
-                end
-                table.sort(names)
-                return table.concat(names, "|"), (priority or fallback)
-            end
-            local function collectMyATM()
-                Core.Scan()
-                local myFCF = Core.UpdateMarkersFor(me)
-                local myATM = Core.ATM[me.Name]
-                if not myATM then return end
-                Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
-                if myFCF then setGhostCF(myFCF); task.wait(0.2); if abort() then return end end
-                glideSpeed(myATM + Vector3.new(0,2.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb); task.wait(0.15); if abort() then return end
-                for i = 1, 2 do
-                    if abort() then return end
-                    local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                    if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-                    task.wait(1)
-                end
-            end
-            local lastState, _ = getButtonsState()
-            local lastChangeTime = os.clock()
-            while not abort() do
-                local curState, targetPart = getButtonsState()
-                if curState ~= lastState then lastState, lastChangeTime = curState, os.clock() end
-                if os.clock() - lastChangeTime >= 3 then
-                    collectMyATM()
-                    if abort() then break end
-                    lastState, _ = getButtonsState()
-                    lastChangeTime = os.clock()
-                elseif targetPart and targetPart.Parent then
-                    local myFCF = Core.UpdateMarkersFor(me)
-                    Core.EnableGhostMode(cb); task.wait(0.15); if abort() then break end
-                    if myFCF then setGhostCF(myFCF); task.wait(0.15); if abort() then break end end
-                    glideSpeed(targetPart.CFrame + Vector3.new(0,2.5,0), id); if abort() then break end
-                    Core.DisableGhostMode(true, cb); task.wait(0.15); if abort() then break end
-                    if not jumpTwice(id, true, 0.5) then break end
                 else
-                    task.wait(0.25)
+                    if wp1 then wp1:Destroy() end
+                    Core.WhitePart1[p.Name] = nil
+                end
+
+                -- ===== WHITE PART 2 (trên Beanbag, Y = WhitePart1) =====
+                local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
+                if insideCF and beanbag then
+                    local wp1Y = insideCF.Position.Y + Core.WhitePart1Offset
+                    local wp2CF = CFrame.new(beanbag.Position.X, wp1Y, beanbag.Position.Z)
+                    Core.WhitePart2[p.Name] = wp2CF
+                    if not wp2 then
+                        wp2 = Instance.new("Part", markerFolder)
+                        wp2.Name = "WhitePart2_" .. p.Name
+                        wp2.Size = Vector3.new(10, 1, 10)
+                        wp2.Anchored = true
+                        wp2.CanCollide = true
+                        wp2.Material = Enum.Material.SmoothPlastic
+                        wp2.Color = Color3.fromRGB(200, 255, 200)
+                        wp2.Transparency = 0.15
+                    end
+                    wp2.CFrame = wp2CF
+                else
+                    if wp2 then wp2:Destroy() end
+                    Core.WhitePart2[p.Name] = nil
                 end
             end
-            if Internal.getRunId() == id then Core.DisableGhostMode(true, cb); Internal.nextRunId(); setBusy(false) end
-        end)
-    end
-
-    Internal.setBusy = setBusy
-    Internal.setGhostCF = setGhostCF
-    Internal.setNoclip = setNoclip
-
-    -- ============================================
-    -- PART 1D: FLOAT + LOAD DOOR
-    -- ============================================
-    local function setPlayerFloat(enable, targetY)
-        local char = me.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        if not root then return nil end
-        local oldBV = root:FindFirstChild("SkyFloatBV")
-        if oldBV then oldBV:Destroy() end
-        if not enable then return nil end
-        local bv = Instance.new("BodyVelocity")
-        bv.Name = "SkyFloatBV"
-        bv.MaxForce = Vector3.new(0, math.huge, 0)
-        bv.Velocity = Vector3.zero
-        bv.Parent = root
-        local c
-        c = RunService.Heartbeat:Connect(function()
-            if not bv.Parent or not root.Parent then
-                if c then c:Disconnect() end
-                return
-            end
-            if targetY then
-                local diffY = targetY - root.Position.Y
-                bv.Velocity = Vector3.new(0, math.clamp(diffY*15, -35, 35), 0)
-            else
-                bv.Velocity = Vector3.zero
-            end
-        end)
-        return function()
-            if c then c:Disconnect() end
-            if bv and bv.Parent then bv:Destroy() end
         end
     end
+end
 
-    local function floatWalkToCF(targetCF, id, maxTime)
-        local char = me.Character
-        local hum  = char and char:FindFirstChildOfClass("Humanoid")
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        if not hum or not root or not targetCF then return false end
-        local oldSpeed = hum.WalkSpeed
-        hum.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
-        local reached = false
-        local deadline = os.clock() + (maxTime or 30)
-        while os.clock() < deadline do
-            if Internal.getRunId() ~= id then break end
-            hum.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
-            local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
-            if (goal - root.Position).Magnitude <= 4.5 then reached = true break end
-            hum:MoveTo(Vector3.new(targetCF.X, root.Position.Y, targetCF.Z))
-            task.wait(0.08)
-        end
-        if hum and root then
-            hum:MoveTo(root.Position)
-            hum.WalkSpeed = oldSpeed
-        end
-        return reached
-    end
-
-    local function getTargetATMPart(target)
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        local t = tycoons and tycoons:FindFirstChild(target.Name.."-tycoon")
-        local cc = t and t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
-        local atm = cc and cc:FindFirstChild("CollectorPart")
-        if atm and atm:IsA("BasePart") then return atm end
-        if cc and cc:IsA("BasePart") then return cc end
-        if cc then return cc:FindFirstChildWhichIsA("BasePart", true) end
-        return nil
-    end
-
-    local function waitUntilSteppedOnATM(target, atmCF, id, timeout)
-        local deadline = os.clock() + (timeout or 6)
-        local atmPart  = getTargetATMPart(target)
-        local touched  = false
-        local touchConn
-        if atmPart then
-            touchConn = atmPart.Touched:Connect(function(hit)
-                if me.Character and hit:IsDescendantOf(me.Character) then touched = true end
-            end)
-        end
-        local stepped = false
-        while os.clock() < deadline do
-            if Internal.getRunId() ~= id then break end
-            local char = me.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum  = char and char:FindFirstChildOfClass("Humanoid")
-            if root and hum and atmCF then
-                local targetPos = atmPart and atmPart.Position or atmCF.Position
-                local flatDist  = (Vector3.new(root.Position.X,0,root.Position.Z) - Vector3.new(targetPos.X,0,targetPos.Z)).Magnitude
-                local diffY     = root.Position.Y - targetPos.Y
-                if flatDist > 1.5 then hum:MoveTo(targetPos) end
-                if touched or (flatDist <= 3.5 and diffY >= -1 and diffY <= 5.5 and hum.FloorMaterial ~= Enum.Material.Air) then
-                    stepped = true; break
+function Core.Scan()
+    local world   = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    if not tycoons then return end
+    for _, p in ipairs(Players:GetPlayers()) do
+        Core.SyncMarkersFor(p)
+        local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+        if t then
+            local parts = t:FindFirstChild("Parts")
+            if parts then
+                local cyl = parts:FindFirstChild("FountainDecor1")
+                    and parts.FountainDecor1:FindFirstChild("Fountain")
+                    and parts.FountainDecor1.Fountain:FindFirstChild("Meshes/IceysAssetPack_Cylinder.023 (2)")
+                if cyl then
+                    Core.Fountain[p.Name] = cyl:IsA("BasePart") and cyl.CFrame or cyl:GetPivot()
                 end
+            end
+            local cc  = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
+            local atm = cc and cc:FindFirstChild("CollectorPart")
+            if atm then
+                Core.ATM[p.Name] = atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()
+            elseif cc then
+                Core.ATM[p.Name] = cc:GetPivot()
+            end
+        end
+    end
+    Core.getAbilityButtonCF()
+    Core.getSpecialParts()
+    if Core.OnListUpdated then Core.OnListUpdated() end
+end
+
+Core.Scan()
+task.spawn(function()
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:WaitForChild("Tycoons", 10)
+    if tycoons then
+        tycoons.ChildAdded:Connect(function() task.wait(0.3); Core.Scan() end)
+        tycoons.ChildRemoved:Connect(function() task.wait(0.2); Core.Scan() end)
+    end
+    while task.wait(1.5) do if not Core.IsBusy then Core.Scan() end end
+end)
+
+function Core.DisableGhostMode(tp, cb)
+    Core.IsGhostMode = false
+    if cb then cb(false) end
+    if conn then conn:Disconnect() conn = nil end
+    local gCF = ghost and ghost:FindFirstChild("HumanoidRootPart") and ghost.HumanoidRootPart.CFrame
+    if ghost then ghost:Destroy() ghost = nil end
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then cam.CameraSubject = hum end
+    if root then
+        root.Anchored, root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = false, Vector3.zero, Vector3.zero
+        if tp and gCF then root.CFrame = gCF end
+    end
+end
+
+function Core.EnableGhostMode(cb)
+    if Core.IsGhostMode and ghost then return end
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    Core.IsGhostMode = true
+    if cb then cb(true) end
+    root.Anchored, root.AssemblyLinearVelocity = true, Vector3.zero
+    char.Archivable = true; ghost = char:Clone(); char.Archivable = false
+    for _, v in ipairs(ghost:GetDescendants()) do
+        if v:IsA("Script") or v:IsA("LocalScript") or v:IsA("ModuleScript") or v:IsA("Animator") then
+            v:Destroy()
+        elseif v:IsA("BasePart") then
+            v.CanCollide = false
+            if v.Name ~= "HumanoidRootPart" then v.Transparency = 0.45 end
+        end
+    end
+    local gRoot = ghost:FindFirstChild("HumanoidRootPart")
+    local gHum  = ghost:FindFirstChildOfClass("Humanoid")
+    if gRoot and gHum then
+        gRoot.Anchored, gRoot.CFrame, gHum.WalkSpeed, gHum.JumpPower = false, root.CFrame, Core.Speed, 50
+        ghost.Parent, cam.CameraSubject = workspace, gHum
+        conn = RunService.Stepped:Connect(function()
+            if not Core.IsGhostMode or not ghost then return end
+            for _, p in ipairs(ghost:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+            gHum:Move(hum.MoveDirection, false)
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then gHum.Jump = true end
+        end)
+    end
+    hum.Died:Once(function() Core.DisableGhostMode(false, cb) end)
+end
+
+local function glideSpeed(cf, id)
+    local gRoot = ghost and ghost:FindFirstChild("HumanoidRootPart")
+    if not gRoot or not cf or runId ~= id then return end
+    pcall(function()
+        gRoot.Anchored = true
+        local lastSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
+        local tw = TS:Create(gRoot,
+            TweenInfo.new(math.max((cf.Position - gRoot.Position).Magnitude/lastSpd,1), Enum.EasingStyle.Linear),
+            { CFrame = cf })
+        tw:Play()
+        while tw.PlaybackState == Enum.PlaybackState.Playing do
+            if runId ~= id then tw:Cancel() break end
+            local curSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
+            if curSpd ~= lastSpd then
+                lastSpd = curSpd; tw:Cancel()
+                local dist = (cf.Position - gRoot.Position).Magnitude
+                if dist <= 0.2 then break end
+                tw = TS:Create(gRoot, TweenInfo.new(math.max(dist/curSpd,1), Enum.EasingStyle.Linear), { CFrame = cf })
+                tw:Play()
             end
             task.wait(0.05)
         end
-        if touchConn then touchConn:Disconnect() end
-        return stepped
-    end
-
-    function Core.LoadDoorSequence(cb)
-        if Core.IsBusy then return end
-        local id = Internal.nextRunId(); setBusy(true, "Load Tycoon"); Core.Scan()
-        task.spawn(function()
-            local ok = pcall(function()
-                local function abort() return Internal.getRunId() ~= id end
-                Core.EnableGhostMode(cb); task.wait(0.3); if abort() then return end
-                local myWhite = Core.PartTycoon1[me.Name] or Core.UpdateMarkersFor(me)
-                setGhostCF(myWhite); task.wait(0.5); if abort() then return end
-                for _, p in ipairs(Players:GetPlayers()) do
-                    if abort() then return end
-                    if p ~= me then
-                        Core.UpdateMarkersFor(p)
-                        local tarWhite = Core.PartTycoon1[p.Name] or Core.Front[p.Name]
-                        if tarWhite then
-                            setBusy(true, "Scan: "..p.Name:gsub("%-tycoon$", ""))
-                            glideSpeed(tarWhite + Vector3.new(0,3,0), id)
-                            if abort() then return end
-                            task.wait(0.25); Core.Scan()
-                        end
-                    end
-                end
-                myWhite = Core.PartTycoon1[me.Name] or Core.UpdateMarkersFor(me)
-                if myWhite then glideSpeed(myWhite + Vector3.new(0,3,0), id); if abort() then return end end
-                setGhostCF(Core.ATM[me.Name] or myWhite)
-                task.wait(0.3); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                if Internal.getRunId() == id then Internal.nextRunId(); setBusy(false); Core.Scan() end
-            end)
-            if not ok and Internal.getRunId() == id then Core.CancelAll(cb) end
-        end)
-    end
-
-    Internal.setPlayerFloat = setPlayerFloat
-    Internal.floatWalkToCF = floatWalkToCF
-    Internal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
-
-    -- ============================================
-    -- PART 1E: NOTIFY + RETREAT + INSTANT ATM
-    -- ============================================
-    local function showSystemNotify(msg, duration, isSuccess)
-        local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
-        local old = guiParent:FindFirstChild("TycoonSystemNotify")
-        if old then old:Destroy() end
-        local sg = Instance.new("ScreenGui", guiParent)
-        sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "TycoonSystemNotify", false, Enum.ZIndexBehavior.Sibling
-        local box = Instance.new("Frame", sg)
-        box.Size, box.AnchorPoint, box.Position = UDim2.new(0,310,0,74), Vector2.new(1,1), UDim2.new(1,320,1,-18)
-        box.BackgroundColor3, box.BackgroundTransparency = Color3.fromRGB(16,16,22), 0.06
-        Instance.new("UICorner", box).CornerRadius = UDim.new(0,8)
-        local stroke = Instance.new("UIStroke", box)
-        stroke.Color = isSuccess and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80)
-        stroke.Thickness = 1.5
-        local titleLbl = Instance.new("TextLabel", box)
-        titleLbl.Size, titleLbl.Position, titleLbl.BackgroundTransparency = UDim2.new(1,-20,0,22), UDim2.new(0,10,0,6), 1
-        titleLbl.Text = isSuccess and "System Success" or "System Warning"
-        titleLbl.TextColor3 = isSuccess and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0)
-        titleLbl.Font, titleLbl.TextSize, titleLbl.TextXAlignment = Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
-        local msgLbl = Instance.new("TextLabel", box)
-        msgLbl.Size, msgLbl.Position, msgLbl.BackgroundTransparency = UDim2.new(1,-20,0,40), UDim2.new(0,10,0,28), 1
-        msgLbl.Text, msgLbl.TextColor3 = msg, isSuccess and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110)
-        msgLbl.Font, msgLbl.TextSize, msgLbl.TextWrapped = Enum.Font.GothamSemibold, 12, true
-        msgLbl.TextXAlignment, msgLbl.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
-        TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(1,-14,1,-18)}):Play()
-        task.delay(duration or 3, function()
-            if box and box.Parent then
-                local outTw = TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Position = UDim2.new(1,320,1,-18)})
-                outTw:Play(); outTw.Completed:Wait()
-            end
-            if sg and sg.Parent then sg:Destroy() end
-        end)
-    end
-
-    local function skyRetreat(target, cb)
-        local id = Internal.nextRunId()
-        Core.AutoBuild = false
-        setBusy(true, "Retreat")
-        task.spawn(function()
-            local stopFloat = nil
-            pcall(function()
-                local function abort() return Internal.getRunId() ~= id end
-                if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.1) end
-                if abort() then return end
-                local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
-                local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if root then
-                    root.Anchored = false
-                    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                    if tarWhite and root.Position.Y < (tarWhite.Position.Y-30) then
-                        root.CFrame = tarWhite + Vector3.new(0,3.5,0)
-                    elseif myWhite and root.Position.Y < (myWhite.Position.Y-30) then
-                        root.CFrame = myWhite + Vector3.new(0,3.5,0)
-                    end
-                end
-                task.wait(0.15); if abort() then return end
-                local floatY = (tarWhite and (tarWhite.Position.Y+3.5)) or (myWhite and (myWhite.Position.Y+3.5))
-                stopFloat = setPlayerFloat(true, floatY)
-                if myWhite then floatWalkToCF(myWhite + Vector3.new(0,3.5,0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
-                if stopFloat then stopFloat(); stopFloat = nil end
-                task.wait(0.15); if abort() then return end
-                local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                local baseATM = Core.ATM[me.Name]
-                if curRoot and baseATM then
-                    curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                    curRoot.CFrame = baseATM + Vector3.new(0,3,0)
-                end
-            end)
-            if stopFloat then stopFloat() end
-            if Internal.getRunId() == id then setBusy(false) end
-        end)
-    end
-
-    local function autoDeleteParts()
-        local world   = workspace:FindFirstChild("World")
-        local tycoons = world and world:FindFirstChild("Tycoons")
-        if not tycoons then return 0 end
-        local total = 0
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= me then
-                local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
-                local parts = t and t:FindFirstChild("Parts")
-                if parts then
-                    local function del(obj) if obj and obj.Parent then obj:Destroy(); total += 1 end end
-                    local f5 = parts:FindFirstChild("FifthFloor")
-                    if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
-                    local lf = parts:FindFirstChild("LastFloorFoundation")
-                    if lf then del(lf:FindFirstChild("Foundation")) end
-                end
-            end
-        end
-        return total
-    end
-
-    task.spawn(function()
-        while task.wait(10) do pcall(function() autoDeleteParts() end) end
+        if gRoot and gRoot.Parent then gRoot.Anchored = false end
     end)
+end
 
-    local function deleteTargetFloor5(target)
-        if not target or target == me then return 0 end
-        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
-        local parts = t and t:FindFirstChild("Parts")
-        local lf = parts and parts:FindFirstChild("LastFloorFoundation")
-        if not lf then return 0 end
-        local ch = lf:GetChildren()
-        if ch[5] then
-            ch[5]:Destroy()
-            return 1
+local function walkToCF(targetCF, id, maxSteps)
+    local char = me.Character
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local reached = false
+    if hum and root and targetCF then
+        for i = 1, (maxSteps or 120) do
+            if runId ~= id then break end
+            local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
+            if (goal - root.Position).Magnitude <= 3.5 then reached = true break end
+            hum:MoveTo(targetCF.Position)
+            if i % 15 == 0 then hum.Jump = true end
+            task.wait(0.1)
         end
-        return 0
+        if hum and root then hum:MoveTo(root.Position) end
     end
+    return reached
+end
 
-    function Core.InstantATMSequence(target, cb, onDel)
-        if isAnyEventOn() then
-            pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
-            return
-        end
-        if Core.IsBusy then return end
+_G.UtilityInternal = {
+    glideSpeed = glideSpeed, walkToCF = walkToCF,
+    getGhost = function() return ghost end,
+    getRunId = function() return runId end,
+    nextRunId = function() runId += 1 return runId end
+}
+print("Loaded Part 1B! (FULL FIXED)")-- ============================================
+-- PART 1C: AUTO BUILD + CANCEL + NOCLIP
+-- Chạy sau Part 1B
+-- ============================================
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local Core, Internal = _G.UtilityCore, _G.UtilityInternal
+if not Core or not Internal then warn("Chưa chạy Phần 1B!") return end
 
-        local id = Internal.nextRunId()
-        setBusy(true, prettyTycoonName(target.Name))
-        Core.Scan()
+local glideSpeed, getGhost, getRunId, nextRunId = Internal.glideSpeed, Internal.getGhost, Internal.getRunId, Internal.nextRunId
 
-        local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
-        local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
-        local myPartCF           = Core.PartTycoon1[me.Name]
+local function setBusy(state, name)
+    Core.IsBusy = state
+    if Core.OnBusyChanged then Core.OnBusyChanged(state, name) end
+end
+local function setGhostCF(cf)
+    local g = getGhost()
+    if cf and g and g:FindFirstChild("HumanoidRootPart") then
+        g.HumanoidRootPart.CFrame = cf + Vector3.new(0,2,0)
+    end
+end
+local function jumpTwice(id, checkBuild, waitSecond)
+    for i = 1, 2 do
+        if getRunId() ~= id or (checkBuild and not Core.AutoBuild) then return false end
+        local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+        task.wait(i == 1 and 1.5 or (waitSecond or 0.5))
+    end
+    return true
+end
 
-        local targetWP1     = Core.WhitePart1[target.Name]
-        local targetWP2     = Core.WhitePart2[target.Name]
-        local targetBeanbag = Core.BeanbagCF[target.Name]
-        local targetTree    = Core.TreePartCF[target.Name]
-        local targetMyWP1   = Core.MyWhitePart1
-
-        task.spawn(function()
-            local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-            local lastHP = hum and hum.Health or 100
-            while Internal.getRunId() == id and Core.IsBusy do
-                hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if not hum or hum.Health <= 0 then
-                    if Internal.getRunId() == id then Core.CancelAll(cb) end
-                    return
-                end
-                if hum.Health < lastHP then skyRetreat(target, cb); return end
-                lastHP = hum.Health
-                task.wait(0.05)
+-- NOCLIP
+local noclipConn = nil
+local function setNoclip(enabled)
+    if noclipConn then noclipConn:Disconnect() noclipConn = nil end
+    if not enabled then return end
+    noclipConn = RunService.Stepped:Connect(function()
+        local char = me.Character
+        if not char then return end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
             end
-        end)
+        end
+    end)
+end
 
-        task.spawn(function()
-            local ok = pcall(function()
-                local function abort() return Internal.getRunId() ~= id end
-                local function tpTo(cf)
-                    local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                    if r and cf then
-                        r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                        r.CFrame = cf + Vector3.new(0, 3.5, 0)
-                    end
+function Core.DeleteAllOwnerDoors()
+    Core.Scan()
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    if not tycoons then return 0 end
+    local n = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= me then
+            local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
+            local parts = t and t:FindFirstChild("Parts")
+            local dObj  = parts and parts:FindFirstChild("OwnerOnlyDoor")
+            if dObj then
+                for _, c in ipairs(dObj:GetDescendants()) do
+                    if c:IsA("TouchTransmitter") or c.Name == "Door" then c:Destroy() end
                 end
-                local function glideTo(cf)
-                    if not cf then return end
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(cf + Vector3.new(0,3.5,0), id); if abort() then return end
-                    Core.DisableGhostMode(true, cb)
-                    tpTo(cf); task.wait(0.2); if abort() then return end
-                end
-
-                if aCF then
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(aCF, id); if abort() then return end
-                    Core.DisableGhostMode(true, cb)
-                    tpTo(aCF)
-                    task.wait(0.5); if abort() then return end
-                    local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
-                    if abort() then return end
-                    if not stepped then skyRetreat(target, cb); return end
-
-                    for i = 1, 3 do
-                        if abort() then return end
-                        local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                        if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                        task.wait(1.05)
-                    end
-                end
-                if abort() then return end
-
-                deleteTargetFloor5(target)
-
-                if targetWP1 then glideTo(targetWP1) end
-                if abort() then return end
-                if targetWP2 then glideTo(targetWP2) end
-                if abort() then return end
-                if targetBeanbag then
-                    local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                    if r and targetBeanbag then
-                        local dropTw = TweenService:Create(r, TweenInfo.new(1.2, Enum.EasingStyle.Linear), { CFrame = targetBeanbag + Vector3.new(0, 3.5, 0) })
-                        dropTw:Play()
-                        while dropTw.PlaybackState == Enum.PlaybackState.Playing do
-                            if abort() then dropTw:Cancel() break end
-                            task.wait(0.05)
-                        end
-                    end
-                end
-                if abort() then return end
-                if targetTree then glideTo(targetTree) end
-                if abort() then return end
-
-                if aCF then
-                    glideTo(aCF)
-                    task.wait(1); if abort() then return end
-                    for i = 1, 3 do
-                        if abort() then return end
-                        local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                        if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                        task.wait(1.05)
-                    end
-                end
-                if abort() then return end
-
-                if targetTree then glideTo(targetTree) end
-                if abort() then return end
-                if targetBeanbag then glideTo(targetBeanbag) end
-                if abort() then return end
-                if targetWP2 then glideTo(targetWP2) end
-                if abort() then return end
-                if targetWP1 then glideTo(targetWP1) end
-                if abort() then return end
-
-                if targetMyWP1 then glideTo(targetMyWP1) end
-                if abort() then return end
-                if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
-
-                if Internal.getRunId() == id then Internal.nextRunId(); setBusy(false) end
-            end)
-            local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            if safeRoot then safeRoot.Anchored = false end
-            if not ok and Internal.getRunId() == id then Core.CancelAll(cb) end
-        end)
-    end
-
-    Core.showSystemNotify = showSystemNotify
-    Internal.showSystemNotify = showSystemNotify
-    print("Loaded Part 1E!")
-
-    -- ============================================
-    -- PART 1U: LOADING UI + FIREBASE TRACKING
-    -- ============================================
-    local function getGuiParent()
-        local ok, cg = pcall(function() return CoreGui.Name end)
-        if ok and cg then return CoreGui end
-        return player:WaitForChild("PlayerGui")
-    end
-    local function style(obj, r, col, thick)
-        Instance.new("UICorner", obj).CornerRadius = UDim.new(0,r)
-        if col then
-            local s = Instance.new("UIStroke", obj)
-            s.Color, s.Thickness = col, thick or 1.5
+                n += 1
+            end
         end
     end
-    local function makeLbl(parent, size, pos, txt, col, font, ts, align)
-        local l = Instance.new("TextLabel", parent)
-        l.Size, l.Position, l.BackgroundTransparency = size, pos, 1
-        l.Text, l.TextColor3, l.Font, l.TextSize = txt, col, font, ts
-        if align then l.TextXAlignment = align end
-        return l
-    end
-    local function makeBtn(parent, size, pos, txt, col, ts, r)
-        local b = Instance.new("TextButton", parent)
-        b.Size, b.Position, b.BackgroundColor3, b.TextColor3 = size, pos, col, Color3.new(1,1,1)
-        b.Font, b.TextSize, b.Text = Enum.Font.GothamBold, ts or 13, txt
-        style(b, r or 8)
-        return b
-    end
-    local function makeDraggable(frame, dragFrame)
-        local dragging, dragStart, startPos
-        dragFrame.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                dragging, dragStart, startPos = true, input.Position, frame.Position
-                input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End then dragging = false end
-                end)
-            end
-        end)
-        UIS.InputChanged:Connect(function(input)
-            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                local delta = input.Position - dragStart
-                frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-            end
-        end)
-    end
+    return n
+end
 
-    local guiParent = getGuiParent()
+function Core.CancelAll(cb)
+    Core.AutoBuild = false
+    nextRunId()
+    Core.DisableGhostMode(false, cb)
+    setNoclip(false)
+    setBusy(false)
+end
 
-    if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
-    local loadGui = Instance.new("ScreenGui", guiParent)
-    loadGui.Name, loadGui.ResetOnSpawn, loadGui.DisplayOrder, loadGui.IgnoreGuiInset = "HihaLoadingUI", false, 999, true
-    local bg = Instance.new("Frame", loadGui)
-    bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel = UDim2.new(1,0,1,0), Color3.fromRGB(0,0,0), 1, 0
-    local box = Instance.new("Frame", bg)
-    box.Size, box.Position, box.AnchorPoint, box.BackgroundTransparency = UDim2.new(0,300,0,200), UDim2.new(0.5,0,0.5,0), Vector2.new(0.5,0.5), 1
-    local avatar = Instance.new("ImageLabel", box)
-    avatar.Size, avatar.Position, avatar.AnchorPoint, avatar.BackgroundTransparency = UDim2.new(0,100,0,100), UDim2.new(0.5,0,0,0), Vector2.new(0.5,0), 1
-    avatar.Image = "https://www.roblox.com/headshot-thumbnail/image?userId="..player.UserId.."&width=420&height=420&format=png"
-    local welcomeLbl = Instance.new("TextLabel", box)
-    welcomeLbl.Size, welcomeLbl.Position, welcomeLbl.BackgroundTransparency = UDim2.new(1,0,0,40), UDim2.new(0,0,0,110), 1
-    welcomeLbl.Text = "Welcome, "..player.Name
-    welcomeLbl.TextColor3, welcomeLbl.Font, welcomeLbl.TextSize, welcomeLbl.TextTransparency = Color3.fromRGB(255,255,255), Enum.Font.GothamBlack, 22, 1
-    local spinner = Instance.new("ImageLabel", box)
-    spinner.Size, spinner.Position, spinner.AnchorPoint, spinner.BackgroundTransparency = UDim2.new(0,40,0,40), UDim2.new(0.5,0,0,160), Vector2.new(0.5,0), 1
-    spinner.Image = "rbxassetid://4965945816"
-    spinner.ImageColor3 = Color3.fromRGB(0,255,0)
-    TweenService:Create(bg, TweenInfo.new(0.5), {BackgroundTransparency=0}):Play()
+local function bindDeathReset(char)
+    local hum = char and char:WaitForChild("Humanoid", 5)
+    if hum then hum.Died:Once(function() Core.CancelAll() end) end
+end
+if me.Character then bindDeathReset(me.Character) end
+me.CharacterAdded:Connect(function(char)
+    Core.CancelAll()
+    bindDeathReset(char)
     task.wait(0.5)
-    TweenService:Create(welcomeLbl, TweenInfo.new(0.5), {TextTransparency=0}):Play()
-    local spinConn = RunService.RenderStepped:Connect(function()
-        if spinner and spinner.Parent then spinner.Rotation = spinner.Rotation + 5 end
-    end)
-    local waitTime = isAdmin() and 2 or math.random(6,8)
-    task.wait(waitTime)
-    spinConn:Disconnect()
-    local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency=1})
-    fadeOut:Play(); fadeOut.Completed:Wait(); loadGui:Destroy()
-
-    task.spawn(function()
-        pcall(function()
-            local UserURL = FirebaseURL.."Players/"..player.Name..".json"
-            local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
-            if not req then return end
-            local getRes = req({ Url = UserURL, Method = "GET" })
-            local count = 0
-            if getRes and getRes.Body and getRes.Body ~= "null" then
-                local data = HttpService:JSONDecode(getRes.Body)
-                if type(data) == "table" and data.Loads then count = tonumber(data.Loads) or 0 end
-            end
-            req({ Url = UserURL, Method = "PUT", Headers = {["Content-Type"] = "application/json"},
-                Body = HttpService:JSONEncode({ Loads = count + 1, UserId = player.UserId, LastLoaded = os.date("%d/%m/%Y %H:%M:%S") }) })
-        end)
-    end)
-
-    if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
-    if guiParent:FindFirstChild("HihaStatsUI")   then guiParent.HihaStatsUI:Destroy() end
-    if guiParent:FindFirstChild("HihaIconUI")    then guiParent.HihaIconUI:Destroy() end
-
-    local sg = Instance.new("ScreenGui", guiParent)
-    sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
-
-    -- ============================================
-    -- PART 2A: MAIN UI
-    -- ============================================
-    local rightW, openH, closedH = 220, 350, 46
-    local blackPanel = Instance.new("Frame", sg)
-    blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0,rightW,0,openH), Vector2.new(1,0.5), UDim2.new(1,-6,0.5,0)
-    blackPanel.BackgroundColor3, blackPanel.BackgroundTransparency, blackPanel.ClipsDescendants = Color3.fromRGB(12,12,15), 0.05, true
-    style(blackPanel, 10, Color3.fromRGB(80,80,100), 1.5)
-
-    local dragHeader = Instance.new("Frame", blackPanel)
-    dragHeader.Size, dragHeader.Position, dragHeader.BackgroundTransparency = UDim2.new(1,0,0,46), UDim2.new(0,0,0,0), 1
-    makeDraggable(blackPanel, dragHeader)
-
-    local toggleSideBtn = makeBtn(dragHeader, UDim2.new(0,28,0,28), UDim2.new(0,8,0,9), "v", Color3.fromRGB(28,28,36), 13, 6)
-    local headerLbl = makeLbl(dragHeader, UDim2.new(1,-90,0,34), UDim2.new(0,40,0,6), "Hiha Aut Tycoon\n(Beta Test)", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 12, Enum.TextXAlignment.Left)
-    headerLbl.TextWrapped = true
-    local minimizeBtn = makeBtn(dragHeader, UDim2.new(0,28,0,28), UDim2.new(1,-36,0,9), "-", Color3.fromRGB(200,50,50), 16, 6)
-
-    local tabFrame = Instance.new("Frame", blackPanel)
-    tabFrame.Size, tabFrame.Position, tabFrame.BackgroundTransparency = UDim2.new(1,-16,0,25), UDim2.new(0,8,0,46), 1
-    local tabLayout = Instance.new("UIListLayout", tabFrame)
-    tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0,5)
-    local mainTabBtn = makeBtn(tabFrame, UDim2.new(0.5,-2.5,1,0), UDim2.new(0,0,0,0), "Main Tycoon", Color3.fromRGB(30,110,180), 11, 4)
-    local bossTabBtn = makeBtn(tabFrame, UDim2.new(0.5,-2.5,1,0), UDim2.new(0,0,0,0), "Boss Attack", Color3.fromRGB(45,45,58), 11, 4)
-
-    local line = Instance.new("Frame", blackPanel)
-    line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1,-16,0,1), UDim2.new(0,8,0,76), Color3.fromRGB(60,60,75), 0
-
-    local mainContainer = Instance.new("Frame", blackPanel)
-    mainContainer.Size, mainContainer.Position, mainContainer.BackgroundTransparency = UDim2.new(1,0,0,260), UDim2.new(0,0,0,80), 1
-    mainContainer.ClipsDescendants = true
-
-    local bossContainer = Instance.new("Frame", blackPanel)
-    bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1,0,0,260), UDim2.new(0,0,0,80), 1
-    bossContainer.Visible = false
-    local bossLbl = makeLbl(bossContainer, UDim2.new(1,-16,0,40), UDim2.new(0,8,0,0), "Chuc nang Boss Attack\n(Dang phat trien...)", Color3.fromRGB(255,80,80), Enum.Font.GothamBold, 12)
-    bossLbl.TextWrapped = true
-
-    local function switchTab(isMain)
-        local tV = isMain and mainContainer or bossContainer
-        local hV = isMain and bossContainer or mainContainer
-        TweenService:Create(mainTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
-        TweenService:Create(bossTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(45,45,58) or Color3.fromRGB(30,110,180)}):Play()
-        tV.Visible = true; tV.Position = UDim2.new(0,0,0,80); tV.BackgroundTransparency = 1; hV.Visible = false
-    end
-    mainTabBtn.MouseButton1Click:Connect(function() switchTab(true) end)
-    bossTabBtn.MouseButton1Click:Connect(function() switchTab(false) end)
-
-    local isSideOpen = true
-    toggleSideBtn.MouseButton1Click:Connect(function()
-        isSideOpen = not isSideOpen
-        toggleSideBtn.Text = isSideOpen and "v" or "^"
-        TweenService:Create(blackPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,rightW,0,isSideOpen and openH or closedH)}):Play()
-    end)
-
-    local vp = cam and cam.ViewportSize or Vector2.new(1000,700)
-    local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
-    local hubW = isMobile and math.clamp(vp.X-70,260,320) or 430
-    local hubH = isMobile and 134 or 146
-
-    local topPanel = Instance.new("Frame", sg)
-    topPanel.Size, topPanel.AnchorPoint, topPanel.Position, topPanel.Visible = UDim2.new(0,hubW,0,hubH), Vector2.new(0.5,0), UDim2.new(0.5,0,0.03,0), false
-    topPanel.BackgroundColor3, topPanel.BackgroundTransparency = Color3.fromRGB(22,22,28), 0.08
-    style(topPanel, 10, Color3.fromRGB(110,50,180), 2)
-
-    local topDrag = Instance.new("Frame", topPanel)
-    topDrag.Size, topDrag.Position, topDrag.BackgroundTransparency = UDim2.new(1,0,0,24), UDim2.new(0,0,0,0), 1
-    makeDraggable(topPanel, topDrag)
-    local title = makeLbl(topPanel, UDim2.new(1,-20,0,24), UDim2.new(0,10,0,5), "Instant ATM", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, isMobile and 14 or 16, Enum.TextXAlignment.Center)
-
-    local scroll = Instance.new("ScrollingFrame", topPanel)
-    scroll.Size, scroll.Position, scroll.BackgroundColor3 = UDim2.new(1,-20,0,48), UDim2.new(0,10,0,36), Color3.fromRGB(32,32,40)
-    scroll.BorderSizePixel, scroll.ScrollBarThickness, scroll.ScrollingDirection, scroll.CanvasSize, scroll.AutomaticCanvasSize = 0, 4, Enum.ScrollingDirection.X, UDim2.new(0,0,0,0), Enum.AutomaticSize.X
-    style(scroll, 6)
-    local layout = Instance.new("UIListLayout", scroll)
-    layout.FillDirection, layout.VerticalAlignment, layout.Padding = Enum.FillDirection.Horizontal, Enum.VerticalAlignment.Center, UDim.new(0,8)
-    local pad = Instance.new("UIPadding", scroll)
-    pad.PaddingLeft, pad.PaddingRight = UDim.new(0,8), UDim.new(0,8)
-
-    local emptyFrame = Instance.new("Frame", topPanel)
-    emptyFrame.Size, emptyFrame.Position, emptyFrame.BackgroundColor3, emptyFrame.Visible = UDim2.new(1,-20,0,48), UDim2.new(0,10,0,36), Color3.fromRGB(32,32,40), false
-    style(emptyFrame, 6)
-    makeLbl(emptyFrame, UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), "Not Found Player Tycoon", Color3.fromRGB(220,120,120), Enum.Font.GothamBold, isMobile and 12 or 13)
-
-    local loadDoorBtn = makeBtn(topPanel, UDim2.new(1,-20,0,isMobile and 34 or 38), UDim2.new(0,10,0,isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40,130,210), isMobile and 12 or 13, 6)
-
-    local mainScroll = Instance.new("ScrollingFrame", mainContainer)
-    mainScroll.Size, mainScroll.Position, mainScroll.BackgroundTransparency = UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), 1
-    mainScroll.BorderSizePixel, mainScroll.ScrollBarThickness, mainScroll.ScrollBarImageColor3 = 0, 4, Color3.fromRGB(100,100,120)
-    mainScroll.CanvasSize, mainScroll.AutomaticCanvasSize, mainScroll.ScrollingDirection = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y, Enum.ScrollingDirection.Y
-    local mainLayout = Instance.new("UIListLayout", mainScroll)
-    mainLayout.Padding, mainLayout.SortOrder = UDim.new(0,6), Enum.SortOrder.LayoutOrder
-    local mainPad = Instance.new("UIPadding", mainScroll)
-    mainPad.PaddingTop, mainPad.PaddingBottom = UDim.new(0,4), UDim.new(0,8)
-    mainPad.PaddingLeft, mainPad.PaddingRight = UDim.new(0,8), UDim.new(0,8)
-
-    local godBtn     = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Instant ATM: TAT", Color3.fromRGB(110,50,180), 13, 8)
-    godBtn.LayoutOrder = 1
-    local buildBtn   = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Auto Build: TAT", Color3.fromRGB(30,110,180), 13, 8)
-    buildBtn.LayoutOrder = 2
-    local showNameBtn= makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Show name Tycoon: TAT", Color3.fromRGB(45,45,58), 12, 8)
-    showNameBtn.LayoutOrder = 3
-
-    local eventsBtn  = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Events: OFF", Color3.fromRGB(180,120,30), 13, 8)
-    eventsBtn.LayoutOrder = 4
-
-    local eventsPanel = Instance.new("Frame", mainScroll)
-    eventsPanel.Size, eventsPanel.BackgroundColor3, eventsPanel.BorderSizePixel = UDim2.new(1,0,0,0), Color3.fromRGB(8,8,10), 0
-    eventsPanel.ClipsDescendants, eventsPanel.Visible = true, false
-    eventsPanel.LayoutOrder = 5
-    style(eventsPanel, 8, Color3.fromRGB(180,120,30), 1.5)
-    local evLayout = Instance.new("UIListLayout", eventsPanel)
-    evLayout.Padding, evLayout.SortOrder = UDim.new(0,6), Enum.SortOrder.LayoutOrder
-    local evPad = Instance.new("UIPadding", eventsPanel)
-    evPad.PaddingTop, evPad.PaddingBottom = UDim.new(0,6), UDim.new(0,6)
-    evPad.PaddingLeft, evPad.PaddingRight = UDim.new(0,6), UDim.new(0,6)
-    local cardEventBtn  = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "Card Event: OFF", Color3.fromRGB(60,60,70), 12, 6)
-    cardEventBtn.LayoutOrder = 1
-    local pvpBtn        = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "PvP: OFF", Color3.fromRGB(60,60,70), 12, 6)
-    pvpBtn.LayoutOrder = 2
-    local moneyRainBtn  = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "Money Rain: OFF", Color3.fromRGB(60,60,70), 12, 6)
-    moneyRainBtn.LayoutOrder = 3
-
-    local statBtn = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "All Player Used", Color3.fromRGB(150,50,200), 13, 8)
-    statBtn.LayoutOrder = 6
-    local speedStatusLbl = makeLbl(mainScroll, UDim2.new(1,0,0,18), UDim2.new(0,0,0,0), "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
-    speedStatusLbl.LayoutOrder = 7
-    local speedBox = Instance.new("TextBox", mainScroll)
-    speedBox.Size, speedBox.Position = UDim2.new(1,0,0,32), UDim2.new(0,0,0,0)
-    speedBox.BackgroundColor3, speedBox.TextColor3, speedBox.PlaceholderColor3 = Color3.fromRGB(28,28,36), Color3.new(1,1,1), Color3.fromRGB(160,160,180)
-    speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speedBox.ClearTextOnFocus = Enum.Font.GothamSemibold, 12, "Speed:... (max 100)", "", true
-    style(speedBox, 6, Color3.fromRGB(70,70,90), 1)
-    speedBox.LayoutOrder = 8
-
-    local statGui = Instance.new("ScreenGui", guiParent)
-    statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
-    local statFrame = Instance.new("Frame", statGui)
-    statFrame.Size, statFrame.Position = UDim2.new(0,300,0,250), UDim2.new(0.5,-150,0.5,-125)
-    statFrame.BackgroundColor3, statFrame.BorderSizePixel, statFrame.Visible = Color3.fromRGB(15,15,18), 0, false
-    style(statFrame, 6, Color3.fromRGB(150,50,200), 1.5)
-    makeDraggable(statFrame, statFrame)
-    makeLbl(statFrame, UDim2.new(1,0,0,25), UDim2.new(0,0,0,5), "ALL PLAYER USED", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 14)
-    local closeStatBtn = makeBtn(statFrame, UDim2.new(0,20,0,20), UDim2.new(1,-25,0,5), "X", Color3.fromRGB(200,50,50), 12, 4)
-    closeStatBtn.MouseButton1Click:Connect(function() statFrame.Visible = false end)
-    local headerFrame = Instance.new("Frame", statFrame)
-    headerFrame.Size, headerFrame.Position, headerFrame.BackgroundTransparency = UDim2.new(1,-10,0,25), UDim2.new(0,5,0,35), 1
-    makeLbl(headerFrame, UDim2.new(0.6,0,1,0), UDim2.new(0,0,0,0), "Player Name", Color3.fromRGB(255,255,255), Enum.Font.GothamBold, 12, Enum.TextXAlignment.Left)
-    local col2 = makeLbl(headerFrame, UDim2.new(0.4,0,1,0), UDim2.new(0.6,0,0,0), "Many time", Color3.fromRGB(255,255,255), Enum.Font.GothamBold, 12)
-    col2.TextXAlignment = Enum.TextXAlignment.Center
-    local scrollStat = Instance.new("ScrollingFrame", statFrame)
-    scrollStat.Size, scrollStat.Position, scrollStat.BackgroundTransparency = UDim2.new(1,-10,1,-70), UDim2.new(0,5,0,60), 1
-    scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
-    scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y
-    Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0,4)
-
-    local iconGui = Instance.new("ScreenGui", guiParent)
-    iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
-    local iconBtn = Instance.new("ImageButton", iconGui)
-    iconBtn.Size, iconBtn.Position = UDim2.new(0,56,0,56), UDim2.new(0,20,0,20)
-    iconBtn.BackgroundColor3 = Color3.fromRGB(12,12,15)
-    iconBtn.Image = "rbxassetid://6031090990"
-    iconBtn.ImageColor3 = Color3.fromRGB(255,215,0)
-    iconBtn.Visible = false
-    style(iconBtn, 28, Color3.fromRGB(255,215,0), 2)
-    makeDraggable(iconBtn, iconBtn)
-    iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,64,0,64)}):Play() end)
-    iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
-
-    -- ============================================
-    -- PART 2B: UI LOGIC
-    -- ============================================
-    local function isAnyEventOnLocal()
-        return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
-    end
-
-    local function forceDisableInstantATM()
-        topPanel.Visible = false
-        godBtn.Text = "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)
-    end
-
-    local function refreshAllButtonsLock()
-        local busy = Core.IsBusy or isAnyEventOnLocal()
-        godBtn.Active = not busy
-        godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
-
-        buildBtn.Active    = (not busy) or Core.AutoBuild
-        showNameBtn.Active = not busy
-        loadDoorBtn.Active = not busy
-        loadDoorBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210)
-        for _, b in ipairs(scroll:GetChildren()) do
-            if b:IsA("TextButton") then
-                b.Active = not busy
-                b.BackgroundColor3 = busy and Color3.fromRGB(35,35,40) or Color3.fromRGB(50,50,65)
-                b.TextTransparency = busy and 0.5 or 0
-            end
-        end
-        local evBtns = {
-            {btn=cardEventBtn, key="CardEvent", label="Card Event"},
-            {btn=pvpBtn,       key="PvP",       label="PvP"},
-            {btn=moneyRainBtn, key="MoneyRain", label="Money Rain"},
-        }
-        for _, e in ipairs(evBtns) do
-            local on = Core.EventStates[e.key]
-            e.btn.Active = not (Core.IsBusy and not Core.AutoBuild)
-            e.btn.Text = e.label .. (on and ": ON" or ": OFF")
-            e.btn.BackgroundColor3 = on and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
-            e.btn.TextTransparency = 0
-        end
-    end
-    Core.RefreshAllButtonsLock = refreshAllButtonsLock
-
-    minimizeBtn.MouseButton1Click:Connect(function()
-        blackPanel.Visible = false
-        topPanel.Visible = false
-        statFrame.Visible = false
-        iconBtn.Visible = true
-    end)
-
-    iconBtn.MouseButton1Click:Connect(function()
-        TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size=UDim2.new(0,44,0,44)}):Play()
-        task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
-        blackPanel.Visible = true
-        iconBtn.Visible = false
-        refreshAllButtonsLock()
-    end)
-
-    godBtn.MouseButton1Click:Connect(function()
-        if isAnyEventOnLocal() then
-            pcall(function() showSystemNotify("Dang bat Event - khong the bat Instant ATM!", 2.5, false) end)
-            return
-        end
-        topPanel.Visible = not topPanel.Visible
-        godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
-        godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
-        if topPanel.Visible and not Core.IsBusy then Core.Scan() end
-        refreshAllButtonsLock()
-    end)
-
-    local eventsOpen = false
-    eventsBtn.MouseButton1Click:Connect(function()
-        eventsOpen = not eventsOpen
-        eventsBtn.Text = eventsOpen and "Events: ON" or "Events: OFF"
-        eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
-        if eventsOpen then
-            forceDisableInstantATM()
-            eventsPanel.Visible = true
-            TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,114)}):Play()
-        else
-            local tw = TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,0)})
-            tw:Play()
-            tw.Completed:Once(function() eventsPanel.Visible = false end)
-        end
-        refreshAllButtonsLock()
-    end)
-
-    local function toggleEvent(key)
-        if Core.IsBusy and not Core.AutoBuild then return end
-        Core.EventStates[key] = not Core.EventStates[key]
-        if Core.EventStates[key] then
-            forceDisableInstantATM()
-            if Core.IsBusy and not Core.AutoBuild then Core.CancelAll() end
-        end
-        refreshAllButtonsLock()
-        if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
-    end
-    cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
-    pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
-    moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
-
-    showNameBtn.MouseButton1Click:Connect(function()
-        local isOn = Core.ToggleShowNameTycoon()
-        showNameBtn.Text = isOn and "Show name Tycoon: BAT" or "Show name Tycoon: TAT"
-        showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
-    end)
-
-    speedBox.FocusLost:Connect(function()
-        local raw = speedBox.Text:gsub("%s+","")
-        if raw == "" then speedBox.Text = "" return end
-        local num = tonumber(raw)
-        if not num or num > 100 or num <= 0 then
-            speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Error Speed", Color3.fromRGB(255,80,80), ""
-            task.delay(2, function()
-                if speedStatusLbl.Text == "Error Speed" then
-                    speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110)
-                end
-            end)
-        else
-            Core.Speed = num
-            speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), ""
-        end
-    end)
-
-    loadDoorBtn.MouseButton1Click:Connect(function()
-        if not Core.IsBusy then Core.LoadDoorSequence() end
-    end)
-
-    local function updateLockUI(isBusy, targetName)
-        local isAutoBuilding = Core.AutoBuild
-        loadDoorBtn.Active = not isBusy
-        buildBtn.Active = (not isBusy) or isAutoBuilding
-        if isBusy then
-            title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255,90,90)
-            loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
-            if isAutoBuilding then
-                buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BAT", Color3.fromRGB(46,160,67)
-            else
-                buildBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
-            end
-            for _, b in ipairs(scroll:GetChildren()) do
-                if b:IsA("TextButton") then
-                    b.Active = false
-                    b.BackgroundColor3 = (b.Text == targetName) and Color3.fromRGB(46,160,67) or Color3.fromRGB(35,35,40)
-                    b.TextTransparency = (b.Text == targetName) and 0 or 0.5
-                end
-            end
-        else
-            title.Text, title.TextColor3 = "Instant ATM", Color3.fromRGB(255,215,0)
-            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TAT", Color3.fromRGB(30,110,180)
-            loadDoorBtn.BackgroundColor3 = Color3.fromRGB(40,130,210)
-            for _, b in ipairs(scroll:GetChildren()) do
-                if b:IsA("TextButton") then
-                    b.Active, b.BackgroundColor3, b.TextTransparency = true, Color3.fromRGB(50,50,65), 0
-                end
-            end
-        end
-        refreshAllButtonsLock()
-    end
-    Core.OnBusyChanged = updateLockUI
-
-    buildBtn.MouseButton1Click:Connect(function()
-        if Core.IsBusy and not Core.AutoBuild then return end
-        Core.ToggleAutoBuild()
-    end)
-
-    local function prettyName(raw)
-        if type(raw) ~= "string" then return tostring(raw) end
-        return (raw:gsub("%-tycoon$", ""))
-    end
-
-    local function refreshPlayers()
-        if Core.IsBusy then return end
-        for _, c in ipairs(scroll:GetChildren()) do
-            if c:IsA("TextButton") then c:Destroy() end
-        end
-        local count = 0
-        for _, p in ipairs(Players:GetPlayers()) do
-            if Core.CanTeleportTo(p) then
-                count += 1
-                local b = Instance.new("TextButton", scroll)
-                b.Size, b.BackgroundColor3, b.TextColor3 = UDim2.new(0,105,0,34), Color3.fromRGB(50,50,65), Color3.new(1,1,1)
-                b.Font, b.TextSize = Enum.Font.GothamSemibold, 12
-                b.Text = prettyName(p.Name)
-                style(b, 6)
-                b.MouseButton1Click:Connect(function()
-                    if isAnyEventOnLocal() then
-                        pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
-                        return
-                    end
-                    if not Core.IsBusy then Core.InstantATMSequence(p) end
-                end)
-            end
-        end
-        scroll.Visible, emptyFrame.Visible = (count > 0), (count == 0)
-    end
-
-    -- Stats click
-    statBtn.MouseButton1Click:Connect(function()
-        statFrame.Visible = not statFrame.Visible
-        if not statFrame.Visible then return end
-        for _, child in ipairs(scrollStat:GetChildren()) do
-            if child:IsA("Frame") then child:Destroy() end
-        end
-        local loadingLbl = makeLbl(scrollStat, UDim2.new(1,0,0,20), UDim2.new(0,0,0,0), "Dang tai du lieu...", Color3.fromRGB(150,150,150), Enum.Font.Gotham, 12)
-        loadingLbl.BackgroundTransparency = 1
-        task.spawn(function()
-            local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
-            if not req then loadingLbl.Text = "Loi Executor!" return end
-            local success2 = pcall(function()
-                local response = req({Url = FirebaseURL.."Players.json", Method = "GET"})
-                if not response or not response.Body or response.Body == "null" then
-                    loadingLbl.Text = "Chua co ai su dung" return
-                end
-                local data = HttpService:JSONDecode(response.Body)
-                loadingLbl:Destroy()
-                for name, info in pairs(data) do
-                    local row = Instance.new("Frame", scrollStat)
-                    row.Size, row.BackgroundColor3, row.BorderSizePixel = UDim2.new(1,0,0,22), Color3.fromRGB(25,25,30), 0
-                    style(row, 4)
-                    local nameLbl = makeLbl(row, UDim2.new(0.6,0,1,0), UDim2.new(0,5,0,0), name, Color3.fromRGB(255,255,255), Enum.Font.Gotham, 11, Enum.TextXAlignment.Left)
-                    local countLbl = makeLbl(row, UDim2.new(0.4,0,1,0), UDim2.new(0.6,0,0,0), tostring(info.Loads or 0), Color3.fromRGB(100,255,100), Enum.Font.GothamBold, 12)
-                    countLbl.TextXAlignment = Enum.TextXAlignment.Center
-                    if info.UserId == 11452385792 then
-                        nameLbl.Text = "phanxic_9 (Owner)"; nameLbl.TextColor3 = Color3.fromRGB(255,215,0)
-                    elseif info.UserId == 12152835852 then
-                        nameLbl.Text = name.." (Admin)"; nameLbl.TextColor3 = Color3.fromRGB(255,50,50)
-                    end
-                end
-            end)
-            if not success2 and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Loi khi tai du lieu" end
-        end)
-    end)
-
-    Core.OnListUpdated = refreshPlayers
-    Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
-    Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
-    refreshPlayers()
-
-    print("Loaded Part 2B! (FULL FIXED)")
+    Core.Scan()
 end)
 
-if not success then
-    warn("Da xay ra loi: " .. tostring(err))
+function Core.ToggleAutoBuild(cb)
+    Core.AutoBuild = not Core.AutoBuild
+    if not Core.AutoBuild then
+        nextRunId()
+        Core.DisableGhostMode(true, cb)
+        setBusy(false)
+        return
+    end
+    if Core.IsBusy then Core.AutoBuild = false return end
+    local id = nextRunId()
+    setBusy(true, "Auto Build")
+    task.spawn(function()
+        local function abort() return getRunId() ~= id or not Core.AutoBuild end
+        local function getButtonsState()
+            local t = workspace:FindFirstChild("World")
+                and workspace.World:FindFirstChild("Tycoons")
+                and workspace.World.Tycoons:FindFirstChild(me.Name.."-tycoon")
+            local btns = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("PartButtons")
+            if not btns then return "", nil end
+            local names, fallback, priority = {}, nil, nil
+            for _, item in ipairs(btns:GetChildren()) do
+                table.insert(names, item.Name)
+                local part = item:IsA("BasePart") and item or item:FindFirstChild("Button") or item:FindFirstChildWhichIsA("BasePart", true)
+                if part and part:IsA("BasePart") and part.Transparency < 1 then
+                    local low = item.Name:lower()
+                    if not priority and (low:find("forest") or low:find("plant")) then priority = part end
+                    if not fallback then fallback = part end
+                end
+            end
+            table.sort(names)
+            return table.concat(names, "|"), (priority or fallback)
+        end
+        local function collectMyATM()
+            Core.Scan()
+            local myFCF = Core.UpdateMarkersFor(me)
+            local myATM = Core.ATM[me.Name]
+            if not myATM then return end
+            Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
+            if myFCF then setGhostCF(myFCF); task.wait(0.2); if abort() then return end end
+            glideSpeed(myATM + Vector3.new(0,2.5,0), id); if abort() then return end
+            Core.DisableGhostMode(true, cb); task.wait(0.15); if abort() then return end
+            for i = 1, 2 do
+                if abort() then return end
+                local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                if hum then hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+                task.wait(1)
+            end
+        end
+        local lastState, _ = getButtonsState()
+        local lastChangeTime = os.clock()
+        while not abort() do
+            local curState, targetPart = getButtonsState()
+            if curState ~= lastState then lastState, lastChangeTime = curState, os.clock() end
+            if os.clock() - lastChangeTime >= 3 then
+                collectMyATM()
+                if abort() then break end
+                lastState, _ = getButtonsState()
+                lastChangeTime = os.clock()
+            elseif targetPart and targetPart.Parent then
+                local myFCF = Core.UpdateMarkersFor(me)
+                Core.EnableGhostMode(cb); task.wait(0.15); if abort() then break end
+                if myFCF then setGhostCF(myFCF); task.wait(0.15); if abort() then break end end
+                glideSpeed(targetPart.CFrame + Vector3.new(0,2.5,0), id); if abort() then break end
+                Core.DisableGhostMode(true, cb); task.wait(0.15); if abort() then break end
+                if not jumpTwice(id, true, 0.5) then break end
+            else
+                task.wait(0.25)
+            end
+        end
+        if getRunId() == id then Core.DisableGhostMode(true, cb); nextRunId(); setBusy(false) end
+    end)
 end
+
+_G.UtilityInternal.setBusy = setBusy
+_G.UtilityInternal.setGhostCF = setGhostCF
+_G.UtilityInternal.setNoclip = setNoclip
+print("Loaded Part 1C! (FULL FIXED)")-- ============================================
+-- PART 1D: FLOAT + LOAD DOOR
+-- Chạy sau Part 1C
+-- ============================================
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local Core, Internal = _G.UtilityCore, _G.UtilityInternal
+if not Core or not Internal or not Internal.setBusy then warn("Chưa chạy Phần 1C!") return end
+
+local glideSpeed, getRunId, nextRunId = Internal.glideSpeed, Internal.getRunId, Internal.nextRunId
+local setBusy, setGhostCF = Internal.setBusy, Internal.setGhostCF
+
+local function setPlayerFloat(enable, targetY)
+    local char = me.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+    local oldBV = root:FindFirstChild("SkyFloatBV")
+    if oldBV then oldBV:Destroy() end
+    if not enable then return nil end
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "SkyFloatBV"
+    bv.MaxForce = Vector3.new(0, math.huge, 0)
+    bv.Velocity = Vector3.zero
+    bv.Parent = root
+    local c
+    c = RunService.Heartbeat:Connect(function()
+        if not bv.Parent or not root.Parent then
+            if c then c:Disconnect() end
+            return
+        end
+        if targetY then
+            local diffY = targetY - root.Position.Y
+            bv.Velocity = Vector3.new(0, math.clamp(diffY*15, -35, 35), 0)
+        else
+            bv.Velocity = Vector3.zero
+        end
+    end)
+    return function()
+        if c then c:Disconnect() end
+        if bv and bv.Parent then bv:Destroy() end
+    end
+end
+
+local function floatWalkToCF(targetCF, id, maxTime)
+    local char = me.Character
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not hum or not root or not targetCF then return false end
+    local oldSpeed = hum.WalkSpeed
+    hum.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
+    local reached = false
+    local deadline = os.clock() + (maxTime or 30)
+    while os.clock() < deadline do
+        if getRunId() ~= id then break end
+        hum.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
+        local goal = Vector3.new(targetCF.X, root.Position.Y, targetCF.Z)
+        if (goal - root.Position).Magnitude <= 4.5 then reached = true break end
+        hum:MoveTo(Vector3.new(targetCF.X, root.Position.Y, targetCF.Z))
+        task.wait(0.08)
+    end
+    if hum and root then
+        hum:MoveTo(root.Position)
+        hum.WalkSpeed = oldSpeed
+    end
+    return reached
+end
+
+local function getTargetATMPart(target)
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    local t = tycoons and tycoons:FindFirstChild(target.Name.."-tycoon")
+    local cc = t and t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
+    local atm = cc and cc:FindFirstChild("CollectorPart")
+    if atm and atm:IsA("BasePart") then return atm end
+    if cc and cc:IsA("BasePart") then return cc end
+    if cc then return cc:FindFirstChildWhichIsA("BasePart", true) end
+    return nil
+end
+
+local function waitUntilSteppedOnATM(target, atmCF, id, timeout)
+    local deadline = os.clock() + (timeout or 6)
+    local atmPart  = getTargetATMPart(target)
+    local touched  = false
+    local touchConn
+    if atmPart then
+        touchConn = atmPart.Touched:Connect(function(hit)
+            if me.Character and hit:IsDescendantOf(me.Character) then touched = true end
+        end)
+    end
+    local stepped = false
+    while os.clock() < deadline do
+        if getRunId() ~= id then break end
+        local char = me.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        if root and hum and atmCF then
+            local targetPos = atmPart and atmPart.Position or atmCF.Position
+            local flatDist  = (Vector3.new(root.Position.X,0,root.Position.Z) - Vector3.new(targetPos.X,0,targetPos.Z)).Magnitude
+            local diffY     = root.Position.Y - targetPos.Y
+            if flatDist > 1.5 then hum:MoveTo(targetPos) end
+            if touched or (flatDist <= 3.5 and diffY >= -1 and diffY <= 5.5 and hum.FloorMaterial ~= Enum.Material.Air) then
+                stepped = true; break
+            end
+        end
+        task.wait(0.05)
+    end
+    if touchConn then touchConn:Disconnect() end
+    return stepped
+end
+
+function Core.LoadDoorSequence(cb)
+    if Core.IsBusy then return end
+    local id = nextRunId(); setBusy(true, "Load Tycoon"); Core.Scan()
+    task.spawn(function()
+        local ok = pcall(function()
+            local function abort() return getRunId() ~= id end
+            Core.EnableGhostMode(cb); task.wait(0.3); if abort() then return end
+            local myWhite = Core.PartTycoon1[me.Name] or Core.UpdateMarkersFor(me)
+            setGhostCF(myWhite); task.wait(0.5); if abort() then return end
+            for _, p in ipairs(Players:GetPlayers()) do
+                if abort() then return end
+                if p ~= me then
+                    Core.UpdateMarkersFor(p)
+                    local tarWhite = Core.PartTycoon1[p.Name] or Core.Front[p.Name]
+                    if tarWhite then
+                        setBusy(true, "Scan: "..p.Name:gsub("%-tycoon$", ""))
+                        glideSpeed(tarWhite + Vector3.new(0,3,0), id)
+                        if abort() then return end
+                        task.wait(0.25); Core.Scan()
+                    end
+                end
+            end
+            myWhite = Core.PartTycoon1[me.Name] or Core.UpdateMarkersFor(me)
+            if myWhite then glideSpeed(myWhite + Vector3.new(0,3,0), id); if abort() then return end end
+            setGhostCF(Core.ATM[me.Name] or myWhite)
+            task.wait(0.3); if abort() then return end
+            Core.DisableGhostMode(true, cb)
+            if getRunId() == id then nextRunId(); setBusy(false); Core.Scan() end
+        end)
+        if not ok and getRunId() == id then Core.CancelAll(cb) end
+    end)
+end
+
+_G.UtilityInternal.setPlayerFloat = setPlayerFloat
+_G.UtilityInternal.floatWalkToCF = floatWalkToCF
+_G.UtilityInternal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
+print("Loaded Part 1D! (FULL FIXED)")-- ============================================
+-- PART 1E: NOTIFY + RETREAT + INSTANT ATM (CÁCH C CHÍNH THỨC)
+-- Chạy sau Part 1D
+-- ============================================
+local Players     = game:GetService("Players")
+local TweenService= game:GetService("TweenService")
+local CoreGui     = game:GetService("CoreGui")
+local RunService  = game:GetService("RunService")
+local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local Core, Internal = _G.UtilityCore, _G.UtilityInternal
+if not Core or not Internal or not Internal.waitUntilSteppedOnATM then warn("Chưa chạy Phần 1D!") return end
+
+local getRunId, nextRunId, setBusy = Internal.getRunId, Internal.nextRunId, Internal.setBusy
+local setPlayerFloat, floatWalkToCF, waitUntilSteppedOnATM = Internal.setPlayerFloat, Internal.floatWalkToCF, Internal.waitUntilSteppedOnATM
+local glideSpeed, setNoclip = Internal.glideSpeed, Internal.setNoclip
+
+local function showSystemNotify(msg, duration, isSuccess)
+    local guiParent = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
+    local old = guiParent:FindFirstChild("TycoonSystemNotify")
+    if old then old:Destroy() end
+    local sg = Instance.new("ScreenGui", guiParent)
+    sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "TycoonSystemNotify", false, Enum.ZIndexBehavior.Sibling
+    local box = Instance.new("Frame", sg)
+    box.Size, box.AnchorPoint, box.Position = UDim2.new(0,310,0,74), Vector2.new(1,1), UDim2.new(1,320,1,-18)
+    box.BackgroundColor3, box.BackgroundTransparency = Color3.fromRGB(16,16,22), 0.06
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0,8)
+    local stroke = Instance.new("UIStroke", box)
+    stroke.Color = isSuccess and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80)
+    stroke.Thickness = 1.5
+    local titleLbl = Instance.new("TextLabel", box)
+    titleLbl.Size, titleLbl.Position, titleLbl.BackgroundTransparency = UDim2.new(1,-20,0,22), UDim2.new(0,10,0,6), 1
+    titleLbl.Text = isSuccess and "System Success" or "System Warning"
+    titleLbl.TextColor3 = isSuccess and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0)
+    titleLbl.Font, titleLbl.TextSize, titleLbl.TextXAlignment = Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
+    local msgLbl = Instance.new("TextLabel", box)
+    msgLbl.Size, msgLbl.Position, msgLbl.BackgroundTransparency = UDim2.new(1,-20,0,40), UDim2.new(0,10,0,28), 1
+    msgLbl.Text, msgLbl.TextColor3 = msg, isSuccess and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110)
+    msgLbl.Font, msgLbl.TextSize, msgLbl.TextWrapped = Enum.Font.GothamSemibold, 12, true
+    msgLbl.TextXAlignment, msgLbl.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
+    TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(1,-14,1,-18)}):Play()
+    task.delay(duration or 3, function()
+        if box and box.Parent then
+            local outTw = TweenService:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Position = UDim2.new(1,320,1,-18)})
+            outTw:Play(); outTw.Completed:Wait()
+        end
+        if sg and sg.Parent then sg:Destroy() end
+    end)
+end
+
+local function skyRetreat(target, cb)
+    local id = nextRunId()
+    Core.AutoBuild = false
+    setBusy(true, "Retreat")
+    task.spawn(function()
+        local stopFloat = nil
+        pcall(function()
+            local function abort() return getRunId() ~= id end
+            if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.1) end
+            if abort() then return end
+            local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
+            local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                root.Anchored = false
+                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                if tarWhite and root.Position.Y < (tarWhite.Position.Y-30) then
+                    root.CFrame = tarWhite + Vector3.new(0,3.5,0)
+                elseif myWhite and root.Position.Y < (myWhite.Position.Y-30) then
+                    root.CFrame = myWhite + Vector3.new(0,3.5,0)
+                end
+            end
+            task.wait(0.15); if abort() then return end
+            local floatY = (tarWhite and (tarWhite.Position.Y+3.5)) or (myWhite and (myWhite.Position.Y+3.5))
+            stopFloat = setPlayerFloat(true, floatY)
+            if myWhite then floatWalkToCF(myWhite + Vector3.new(0,3.5,0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
+            if stopFloat then stopFloat(); stopFloat = nil end
+            task.wait(0.15); if abort() then return end
+            local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            local baseATM = Core.ATM[me.Name]
+            if curRoot and baseATM then
+                curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                curRoot.CFrame = baseATM + Vector3.new(0,3,0)
+            end
+        end)
+        if stopFloat then stopFloat() end
+        if getRunId() == id then setBusy(false) end
+    end)
+end
+
+local function autoDeleteParts()
+    local world   = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    if not tycoons then return 0 end
+    local total = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= me then
+            local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
+            local parts = t and t:FindFirstChild("Parts")
+            if parts then
+                local function del(obj) if obj and obj.Parent then obj:Destroy(); total += 1 end end
+                local f5 = parts:FindFirstChild("FifthFloor")
+                if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
+                local lf = parts:FindFirstChild("LastFloorFoundation")
+                if lf then del(lf:FindFirstChild("Foundation")) end
+            end
+        end
+    end
+    return total
+end
+
+task.spawn(function()
+    while task.wait(10) do pcall(function() autoDeleteParts() end) end
+end)
+
+local function deleteTargetFloor5(target)
+    if not target or target == me then return 0 end
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
+    local parts = t and t:FindFirstChild("Parts")
+    local lf = parts and parts:FindFirstChild("LastFloorFoundation")
+    if not lf then return 0 end
+    local ch = lf:GetChildren()
+    if ch[5] then
+        ch[5]:Destroy()
+        return 1
+    end
+    return 0
+end
+
+-- ============================================
+-- INSTANT ATM SEQUENCE (CÁCH C CHÍNH THỨC)
+-- ============================================
+local function isAnyEventOn()
+    return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
+end
+
+function Core.InstantATMSequence(target, cb, onDel)
+    if isAnyEventOn() then
+        pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
+        return
+    end
+    if Core.IsBusy then return end
+
+    local id = nextRunId()
+    setBusy(true, target.Name:gsub("%-tycoon$", ""))
+    Core.Scan()
+
+    -- Lấy tất cả part cần thiết
+    local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
+    local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
+    local targetWP1     = Core.WhitePart1[target.Name]     -- Part Trắng 1 target (500 studs trên ShowName)
+    local targetWP2     = Core.WhitePart2[target.Name]     -- Part Trắng 2 target (trên Beanbag, Y = WP1)
+    local targetBeanbag = Core.BeanbagCF[target.Name]      -- Ghế sofa
+    local targetTree    = Core.TreePartCF[target.Name]     -- Bồn cây (Tree.Part)
+    local targetCrow    = Core.CrowPart[target.Name]       -- Fallback
+    local myWP1         = Core.MyWhitePart1                -- Part Trắng nhà mình
+
+    task.spawn(function()
+        local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+        local lastHP = hum and hum.Health or 100
+        while getRunId() == id and Core.IsBusy do
+            hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                if getRunId() == id then Core.CancelAll(cb) end
+                return
+            end
+            if hum.Health < lastHP then skyRetreat(target, cb); return end
+            lastHP = hum.Health
+            task.wait(0.05)
+        end
+    end)
+
+    task.spawn(function()
+        local ok = pcall(function()
+            local function abort() return getRunId() ~= id end
+
+            -- TP thẳng (dùng ghost)
+            local function tpTo(cf)
+                if not cf then return end
+                Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
+                glideSpeed(cf + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                task.wait(0.2); if abort() then return end
+            end
+
+            -- Float + chạy bộ (dùng cho phần chạy trên không trung)
+            local function floatWalk(cf, maxTime)
+                if not cf then return end
+                local char = me.Character
+                local hum2 = char and char:FindFirstChildOfClass("Humanoid")
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if not hum2 or not root then return end
+                local stopFloat = setPlayerFloat(true, cf.Y + 3.5)
+                task.wait(0.15); if abort() then if stopFloat then stopFloat() end return end
+                hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
+                local deadline = os.clock() + (maxTime or 25)
+                while os.clock() < deadline do
+                    if abort() then break end
+                    local goal = Vector3.new(cf.X, root.Position.Y, cf.Z)
+                    if (goal - root.Position).Magnitude <= 4.5 then break end
+                    hum2:MoveTo(Vector3.new(cf.X, root.Position.Y, cf.Z))
+                    task.wait(0.08)
+                end
+                hum2:MoveTo(root.Position)
+                if stopFloat then stopFloat() end
+                task.wait(0.15); if abort() then return end
+            end
+
+            -- ===== BƯỚC 1: TP lên Part Trắng nhà mình =====
+            if myWP1 then
+                Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
+                glideSpeed(myWP1 + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                task.wait(0.2); if abort() then return end
+            end
+
+            -- ===== BƯỚC 2: Float (đi trên không trung) chạy tới Part Trắng 1 nhà target =====
+            if targetWP1 then floatWalk(targetWP1, 25) end
+            if abort() then return end
+
+            -- ===== BƯỚC 3: Chạy qua Part Trắng 2 nhà target =====
+            if targetWP2 then floatWalk(targetWP2, 15) end
+            if abort() then return end
+
+            -- ===== BƯỚC 4: Bật bóng + TP xuống ghế sofa (Beanbag) =====
+            if targetBeanbag then tpTo(targetBeanbag) end
+            if abort() then return end
+
+            -- ===== BƯỚC 5: TP qua bồn cây (Tree.Part) =====
+            if targetTree then tpTo(targetTree) end
+            if abort() then return end
+
+            -- ===== BƯỚC 6: TP ra ATM nhà target =====
+            if aCF then tpTo(aCF) end
+            if abort() then return end
+
+            -- ===== BƯỚC 7: Đợi 1 giây =====
+            task.wait(1); if abort() then return end
+
+            -- ===== BƯỚC 8: Tắt bóng → nhảy (3 lần) =====
+            if aCF then
+                local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
+                if abort() then return end
+                if not stepped then
+                    skyRetreat(target, cb)
+                    return
+                end
+            end
+
+            for i = 1, 3 do
+                if abort() then return end
+                local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                task.wait(1.05)
+            end
+
+            -- Xóa LastFloorFoundation[5]
+            deleteTargetFloor5(target)
+            if abort() then return end
+
+            -- ===== BƯỚC 9: Bật bóng + TP ra bồn cây (Tree.Part) =====
+            if targetTree then tpTo(targetTree) end
+            if abort() then return end
+
+            -- ===== BƯỚC 10: TP ra ghế sofa (Beanbag) =====
+            if targetBeanbag then tpTo(targetBeanbag) end
+            if abort() then return end
+
+            -- ===== BƯỚC 11: TP lên Part Trắng 2 =====
+            if targetWP2 then tpTo(targetWP2) end
+            if abort() then return end
+
+            -- ===== BƯỚC 12: Tắt bóng → chạy qua Part Trắng 1 nhà target =====
+            if targetWP1 then floatWalk(targetWP1, 15) end
+            if abort() then return end
+
+            -- ===== BƯỚC 13: Chạy về Part Trắng 1 nhà mình =====
+            if myWP1 then floatWalk(myWP1, 25) end
+            if abort() then return end
+
+            -- ===== BƯỚC 14: TP về ATM nhà mình =====
+            if myCF then
+                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r then
+                    r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                    r.CFrame = myCF + Vector3.new(0, 3.5, 0)
+                end
+                task.wait(0.2); if abort() then return end
+            end
+
+            if getRunId() == id then nextRunId(); setBusy(false) end
+        end)
+        local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if safeRoot then safeRoot.Anchored = false end
+        if not ok and getRunId() == id then Core.CancelAll(cb) end
+    end)
+end
+
+Core.showSystemNotify = showSystemNotify
+_G.UtilityInternal.showSystemNotify = showSystemNotify
+print("Loaded Part 1E! (CÁCH C CHÍNH THỨC)")-- ============================================
+-- PART 2A: UI
+-- Chạy sau Part 1E
+-- ============================================
+local Players     = game:GetService("Players")
+local CoreGui     = game:GetService("CoreGui")
+local TweenService= game:GetService("TweenService")
+local UIS         = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local RunService  = game:GetService("RunService")
+local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local FirebaseURL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
+
+local t = 0
+while not _G.UtilityCore and t < 50 do t += task.wait(0.1) end
+local Core = _G.UtilityCore
+if not Core then warn("Chưa chạy Phần 1!") return end
+
+local function getGuiParent()
+    local ok, cg = pcall(function() return CoreGui.Name end)
+    if ok and cg then return CoreGui end
+    return player:WaitForChild("PlayerGui")
+end
+
+local function style(obj, r, col, thick)
+    Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r)
+    if col then
+        local s = Instance.new("UIStroke", obj)
+        s.Color, s.Thickness = col, thick or 1.5
+    end
+end
+
+local function makeLbl(parent, size, pos, txt, col, font, ts, align)
+    local l = Instance.new("TextLabel", parent)
+    l.Size, l.Position, l.BackgroundTransparency = size, pos, 1
+    l.Text, l.TextColor3, l.Font, l.TextSize = txt, col, font, ts
+    if align then l.TextXAlignment = align end
+    return l
+end
+
+local function makeBtn(parent, size, pos, txt, col, ts, r)
+    local b = Instance.new("TextButton", parent)
+    b.Size, b.Position, b.BackgroundColor3, b.TextColor3 = size, pos, col, Color3.new(1,1,1)
+    b.Font, b.TextSize, b.Text = Enum.Font.GothamBold, ts or 13, txt
+    style(b, r or 8)
+    return b
+end
+
+local function makeDraggable(frame, dragFrame)
+    local dragging, dragStart, startPos
+    dragFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging, dragStart, startPos = true, input.Position, frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+local guiParent = getGuiParent()
+
+-- ===== LOADING UI =====
+if guiParent:FindFirstChild("HihaLoadingUI") then guiParent.HihaLoadingUI:Destroy() end
+local loadGui = Instance.new("ScreenGui", guiParent)
+loadGui.Name, loadGui.ResetOnSpawn, loadGui.DisplayOrder, loadGui.IgnoreGuiInset = "HihaLoadingUI", false, 999, true
+local bg = Instance.new("Frame", loadGui)
+bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel = UDim2.new(1,0,1,0), Color3.fromRGB(0,0,0), 1, 0
+local box = Instance.new("Frame", bg)
+box.Size, box.Position, box.AnchorPoint, box.BackgroundTransparency = UDim2.new(0,300,0,200), UDim2.new(0.5,0,0.5,0), Vector2.new(0.5,0.5), 1
+local avatar = Instance.new("ImageLabel", box)
+avatar.Size, avatar.Position, avatar.AnchorPoint, avatar.BackgroundTransparency = UDim2.new(0,100,0,100), UDim2.new(0.5,0,0,0), Vector2.new(0.5,0), 1
+avatar.Image = "https://www.roblox.com/headshot-thumbnail/image?userId="..player.UserId.."&width=420&height=420&format=png"
+local welcomeLbl = Instance.new("TextLabel", box)
+welcomeLbl.Size, welcomeLbl.Position, welcomeLbl.BackgroundTransparency = UDim2.new(1,0,0,40), UDim2.new(0,0,0,110), 1
+welcomeLbl.Text = "Welcome, "..player.Name
+welcomeLbl.TextColor3, welcomeLbl.Font, welcomeLbl.TextSize, welcomeLbl.TextTransparency = Color3.fromRGB(255,255,255), Enum.Font.GothamBlack, 22, 1
+local spinner = Instance.new("ImageLabel", box)
+spinner.Size, spinner.Position, spinner.AnchorPoint, spinner.BackgroundTransparency = UDim2.new(0,40,0,40), UDim2.new(0.5,0,0,160), Vector2.new(0.5,0), 1
+spinner.Image = "rbxassetid://4965945816"
+spinner.ImageColor3 = Color3.fromRGB(0,255,0)
+TweenService:Create(bg, TweenInfo.new(0.5), {BackgroundTransparency=0}):Play()
+task.wait(0.5)
+TweenService:Create(welcomeLbl, TweenInfo.new(0.5), {TextTransparency=0}):Play()
+local spinConn = RunService.RenderStepped:Connect(function()
+    if spinner and spinner.Parent then spinner.Rotation = spinner.Rotation + 5 end
+end)
+local waitTime = (_G.IsHihaAdmin and _G.IsHihaAdmin()) and 2 or math.random(6,8)
+task.wait(waitTime)
+spinConn:Disconnect()
+local fadeOut = TweenService:Create(bg, TweenInfo.new(0.8), {BackgroundTransparency=1})
+fadeOut:Play(); fadeOut.Completed:Wait(); loadGui:Destroy()
+
+-- Firebase tracking
+task.spawn(function()
+    pcall(function()
+        local UserURL = FirebaseURL.."Players/"..player.Name..".json"
+        local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
+        if not req then return end
+        local getRes = req({ Url = UserURL, Method = "GET" })
+        local count = 0
+        if getRes and getRes.Body and getRes.Body ~= "null" then
+            local data = HttpService:JSONDecode(getRes.Body)
+            if type(data) == "table" and data.Loads then count = tonumber(data.Loads) or 0 end
+        end
+        req({ Url = UserURL, Method = "PUT", Headers = {["Content-Type"] = "application/json"},
+            Body = HttpService:JSONEncode({ Loads = count + 1, UserId = player.UserId, LastLoaded = os.date("%d/%m/%Y %H:%M:%S") }) })
+    end)
+end)
+
+if guiParent:FindFirstChild("FullUtilityUI") then guiParent.FullUtilityUI:Destroy() end
+if guiParent:FindFirstChild("HihaStatsUI")   then guiParent.HihaStatsUI:Destroy() end
+if guiParent:FindFirstChild("HihaIconUI")    then guiParent.HihaIconUI:Destroy() end
+
+local sg = Instance.new("ScreenGui", guiParent)
+sg.Name, sg.ResetOnSpawn, sg.ZIndexBehavior = "FullUtilityUI", false, Enum.ZIndexBehavior.Sibling
+
+-- MAIN PANEL
+local rightW, openH, closedH = 220, 350, 46
+local blackPanel = Instance.new("Frame", sg)
+blackPanel.Size, blackPanel.AnchorPoint, blackPanel.Position = UDim2.new(0,rightW,0,openH), Vector2.new(1,0.5), UDim2.new(1,-6,0.5,0)
+blackPanel.BackgroundColor3, blackPanel.BackgroundTransparency, blackPanel.ClipsDescendants = Color3.fromRGB(12,12,15), 0.05, true
+style(blackPanel, 10, Color3.fromRGB(80,80,100), 1.5)
+
+local dragHeader = Instance.new("Frame", blackPanel)
+dragHeader.Size, dragHeader.Position, dragHeader.BackgroundTransparency = UDim2.new(1,0,0,46), UDim2.new(0,0,0,0), 1
+makeDraggable(blackPanel, dragHeader)
+
+local toggleSideBtn = makeBtn(dragHeader, UDim2.new(0,28,0,28), UDim2.new(0,8,0,9), "v", Color3.fromRGB(28,28,36), 13, 6)
+local headerLbl = makeLbl(dragHeader, UDim2.new(1,-90,0,34), UDim2.new(0,40,0,6), "Hiha Aut Tycoon\n(Beta Test)", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 12, Enum.TextXAlignment.Left)
+headerLbl.TextWrapped = true
+local minimizeBtn = makeBtn(dragHeader, UDim2.new(0,28,0,28), UDim2.new(1,-36,0,9), "-", Color3.fromRGB(200,50,50), 16, 6)
+
+local tabFrame = Instance.new("Frame", blackPanel)
+tabFrame.Size, tabFrame.Position, tabFrame.BackgroundTransparency = UDim2.new(1,-16,0,25), UDim2.new(0,8,0,46), 1
+local tabLayout = Instance.new("UIListLayout", tabFrame)
+tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0,5)
+local mainTabBtn = makeBtn(tabFrame, UDim2.new(0.5,-2.5,1,0), UDim2.new(0,0,0,0), "Main Tycoon", Color3.fromRGB(30,110,180), 11, 4)
+local bossTabBtn = makeBtn(tabFrame, UDim2.new(0.5,-2.5,1,0), UDim2.new(0,0,0,0), "Boss Attack", Color3.fromRGB(45,45,58), 11, 4)
+
+local line = Instance.new("Frame", blackPanel)
+line.Size, line.Position, line.BackgroundColor3, line.BorderSizePixel = UDim2.new(1,-16,0,1), UDim2.new(0,8,0,76), Color3.fromRGB(60,60,75), 0
+
+local mainContainer = Instance.new("Frame", blackPanel)
+mainContainer.Size, mainContainer.Position, mainContainer.BackgroundTransparency = UDim2.new(1,0,0,260), UDim2.new(0,0,0,80), 1
+mainContainer.ClipsDescendants = true
+
+local bossContainer = Instance.new("Frame", blackPanel)
+bossContainer.Size, bossContainer.Position, bossContainer.BackgroundTransparency = UDim2.new(1,0,0,260), UDim2.new(0,0,0,80), 1
+bossContainer.Visible = false
+local bossLbl = makeLbl(bossContainer, UDim2.new(1,-16,0,40), UDim2.new(0,8,0,0), "Chuc nang Boss Attack\n(Dang phat trien...)", Color3.fromRGB(255,80,80), Enum.Font.GothamBold, 12)
+bossLbl.TextWrapped = true
+
+local function switchTab(isMain)
+    local tV = isMain and mainContainer or bossContainer
+    local hV = isMain and bossContainer or mainContainer
+    TweenService:Create(mainTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
+    TweenService:Create(bossTabBtn, TweenInfo.new(0.2), {BackgroundColor3 = isMain and Color3.fromRGB(45,45,58) or Color3.fromRGB(30,110,180)}):Play()
+    tV.Visible = true; tV.Position = UDim2.new(0,0,0,80); tV.BackgroundTransparency = 1; hV.Visible = false
+end
+mainTabBtn.MouseButton1Click:Connect(function() switchTab(true) end)
+bossTabBtn.MouseButton1Click:Connect(function() switchTab(false) end)
+
+local isSideOpen = true
+toggleSideBtn.MouseButton1Click:Connect(function()
+    isSideOpen = not isSideOpen
+    toggleSideBtn.Text = isSideOpen and "v" or "^"
+    TweenService:Create(blackPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,rightW,0,isSideOpen and openH or closedH)}):Play()
+end)
+
+-- INSTANT ATM PANEL
+local cam = workspace.CurrentCamera
+local vp = cam and cam.ViewportSize or Vector2.new(1000,700)
+local isMobile = (UIS.TouchEnabled and not UIS.KeyboardEnabled) or (vp.X < 750)
+local hubW = isMobile and math.clamp(vp.X-70,260,320) or 430
+local hubH = isMobile and 134 or 146
+
+local topPanel = Instance.new("Frame", sg)
+topPanel.Size, topPanel.AnchorPoint, topPanel.Position, topPanel.Visible = UDim2.new(0,hubW,0,hubH), Vector2.new(0.5,0), UDim2.new(0.5,0,0.03,0), false
+topPanel.BackgroundColor3, topPanel.BackgroundTransparency = Color3.fromRGB(22,22,28), 0.08
+style(topPanel, 10, Color3.fromRGB(110,50,180), 2)
+
+local topDrag = Instance.new("Frame", topPanel)
+topDrag.Size, topDrag.Position, topDrag.BackgroundTransparency = UDim2.new(1,0,0,24), UDim2.new(0,0,0,0), 1
+makeDraggable(topPanel, topDrag)
+local title = makeLbl(topPanel, UDim2.new(1,-20,0,24), UDim2.new(0,10,0,5), "Instant ATM", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, isMobile and 14 or 16, Enum.TextXAlignment.Center)
+
+local scroll = Instance.new("ScrollingFrame", topPanel)
+scroll.Size, scroll.Position, scroll.BackgroundColor3 = UDim2.new(1,-20,0,48), UDim2.new(0,10,0,36), Color3.fromRGB(32,32,40)
+scroll.BorderSizePixel, scroll.ScrollBarThickness, scroll.ScrollingDirection, scroll.CanvasSize, scroll.AutomaticCanvasSize = 0, 4, Enum.ScrollingDirection.X, UDim2.new(0,0,0,0), Enum.AutomaticSize.X
+style(scroll, 6)
+local layout = Instance.new("UIListLayout", scroll)
+layout.FillDirection, layout.VerticalAlignment, layout.Padding = Enum.FillDirection.Horizontal, Enum.VerticalAlignment.Center, UDim.new(0,8)
+local pad = Instance.new("UIPadding", scroll)
+pad.PaddingLeft, pad.PaddingRight = UDim.new(0,8), UDim.new(0,8)
+
+local emptyFrame = Instance.new("Frame", topPanel)
+emptyFrame.Size, emptyFrame.Position, emptyFrame.BackgroundColor3, emptyFrame.Visible = UDim2.new(1,-20,0,48), UDim2.new(0,10,0,36), Color3.fromRGB(32,32,40), false
+style(emptyFrame, 6)
+makeLbl(emptyFrame, UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), "Not Found Player Tycoon", Color3.fromRGB(220,120,120), Enum.Font.GothamBold, isMobile and 12 or 13)
+
+local loadDoorBtn = makeBtn(topPanel, UDim2.new(1,-20,0,isMobile and 34 or 38), UDim2.new(0,10,0,isMobile and 92 or 96), "Load Tycoon", Color3.fromRGB(40,130,210), isMobile and 12 or 13, 6)
+
+-- MAIN SCROLL
+local mainScroll = Instance.new("ScrollingFrame", mainContainer)
+mainScroll.Size, mainScroll.Position, mainScroll.BackgroundTransparency = UDim2.new(1,0,1,0), UDim2.new(0,0,0,0), 1
+mainScroll.BorderSizePixel, mainScroll.ScrollBarThickness, mainScroll.ScrollBarImageColor3 = 0, 4, Color3.fromRGB(100,100,120)
+mainScroll.CanvasSize, mainScroll.AutomaticCanvasSize, mainScroll.ScrollingDirection = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y, Enum.ScrollingDirection.Y
+local mainLayout = Instance.new("UIListLayout", mainScroll)
+mainLayout.Padding, mainLayout.SortOrder = UDim.new(0,6), Enum.SortOrder.LayoutOrder
+local mainPad = Instance.new("UIPadding", mainScroll)
+mainPad.PaddingTop, mainPad.PaddingBottom = UDim.new(0,4), UDim.new(0,8)
+mainPad.PaddingLeft, mainPad.PaddingRight = UDim.new(0,8), UDim.new(0,8)
+
+local godBtn     = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Instant ATM: TAT", Color3.fromRGB(110,50,180), 13, 8)
+godBtn.LayoutOrder = 1
+local buildBtn   = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Auto Build: TAT", Color3.fromRGB(30,110,180), 13, 8)
+buildBtn.LayoutOrder = 2
+local showNameBtn= makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Show name Tycoon: TAT", Color3.fromRGB(45,45,58), 12, 8)
+showNameBtn.LayoutOrder = 3
+
+local eventsBtn  = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "Events: OFF", Color3.fromRGB(180,120,30), 13, 8)
+eventsBtn.LayoutOrder = 4
+
+local eventsPanel = Instance.new("Frame", mainScroll)
+eventsPanel.Size, eventsPanel.BackgroundColor3, eventsPanel.BorderSizePixel = UDim2.new(1,0,0,0), Color3.fromRGB(8,8,10), 0
+eventsPanel.ClipsDescendants, eventsPanel.Visible = true, false
+eventsPanel.LayoutOrder = 5
+style(eventsPanel, 8, Color3.fromRGB(180,120,30), 1.5)
+local evLayout = Instance.new("UIListLayout", eventsPanel)
+evLayout.Padding, evLayout.SortOrder = UDim.new(0,6), Enum.SortOrder.LayoutOrder
+local evPad = Instance.new("UIPadding", eventsPanel)
+evPad.PaddingTop, evPad.PaddingBottom = UDim.new(0,6), UDim.new(0,6)
+evPad.PaddingLeft, evPad.PaddingRight = UDim.new(0,6), UDim.new(0,6)
+local cardEventBtn  = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "Card Event: OFF", Color3.fromRGB(60,60,70), 12, 6)
+cardEventBtn.LayoutOrder = 1
+local pvpBtn        = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "PvP: OFF", Color3.fromRGB(60,60,70), 12, 6)
+pvpBtn.LayoutOrder = 2
+local moneyRainBtn  = makeBtn(eventsPanel, UDim2.new(1,0,0,30), UDim2.new(0,0,0,0), "Money Rain: OFF", Color3.fromRGB(60,60,70), 12, 6)
+moneyRainBtn.LayoutOrder = 3
+
+local statBtn = makeBtn(mainScroll, UDim2.new(1,0,0,40), UDim2.new(0,0,0,0), "All Player Used", Color3.fromRGB(150,50,200), 13, 8)
+statBtn.LayoutOrder = 6
+local speedStatusLbl = makeLbl(mainScroll, UDim2.new(1,0,0,18), UDim2.new(0,0,0,0), "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
+speedStatusLbl.LayoutOrder = 7
+local speedBox = Instance.new("TextBox", mainScroll)
+speedBox.Size, speedBox.Position = UDim2.new(1,0,0,32), UDim2.new(0,0,0,0)
+speedBox.BackgroundColor3, speedBox.TextColor3, speedBox.PlaceholderColor3 = Color3.fromRGB(28,28,36), Color3.new(1,1,1), Color3.fromRGB(160,160,180)
+speedBox.Font, speedBox.TextSize, speedBox.PlaceholderText, speedBox.Text, speedBox.ClearTextOnFocus = Enum.Font.GothamSemibold, 12, "Speed:... (max 100)", "", true
+style(speedBox, 6, Color3.fromRGB(70,70,90), 1)
+speedBox.LayoutOrder = 8
+
+-- STATS UI
+local statGui = Instance.new("ScreenGui", guiParent)
+statGui.Name, statGui.ResetOnSpawn = "HihaStatsUI", false
+local statFrame = Instance.new("Frame", statGui)
+statFrame.Size, statFrame.Position = UDim2.new(0,300,0,250), UDim2.new(0.5,-150,0.5,-125)
+statFrame.BackgroundColor3, statFrame.BorderSizePixel, statFrame.Visible = Color3.fromRGB(15,15,18), 0, false
+style(statFrame, 6, Color3.fromRGB(150,50,200), 1.5)
+makeDraggable(statFrame, statFrame)
+makeLbl(statFrame, UDim2.new(1,0,0,25), UDim2.new(0,0,0,5), "ALL PLAYER USED", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 14)
+local closeStatBtn = makeBtn(statFrame, UDim2.new(0,20,0,20), UDim2.new(1,-25,0,5), "X", Color3.fromRGB(200,50,50), 12, 4)
+closeStatBtn.MouseButton1Click:Connect(function() statFrame.Visible = false end)
+local headerFrame = Instance.new("Frame", statFrame)
+headerFrame.Size, headerFrame.Position, headerFrame.BackgroundTransparency = UDim2.new(1,-10,0,25), UDim2.new(0,5,0,35), 1
+makeLbl(headerFrame, UDim2.new(0.6,0,1,0), UDim2.new(0,0,0,0), "Player Name", Color3.fromRGB(255,255,255), Enum.Font.GothamBold, 12, Enum.TextXAlignment.Left)
+local col2 = makeLbl(headerFrame, UDim2.new(0.4,0,1,0), UDim2.new(0.6,0,0,0), "Many time", Color3.fromRGB(255,255,255), Enum.Font.GothamBold, 12)
+col2.TextXAlignment = Enum.TextXAlignment.Center
+local scrollStat = Instance.new("ScrollingFrame", statFrame)
+scrollStat.Size, scrollStat.Position, scrollStat.BackgroundTransparency = UDim2.new(1,-10,1,-70), UDim2.new(0,5,0,60), 1
+scrollStat.BorderSizePixel, scrollStat.ScrollBarThickness = 0, 4
+scrollStat.CanvasSize, scrollStat.AutomaticCanvasSize = UDim2.new(0,0,0,0), Enum.AutomaticSize.Y
+Instance.new("UIListLayout", scrollStat).Padding = UDim.new(0,4)
+
+-- ICON
+local iconGui = Instance.new("ScreenGui", guiParent)
+iconGui.Name, iconGui.ResetOnSpawn, iconGui.DisplayOrder = "HihaIconUI", false, 998
+local iconBtn = Instance.new("ImageButton", iconGui)
+iconBtn.Size, iconBtn.Position = UDim2.new(0,56,0,56), UDim2.new(0,20,0,20)
+iconBtn.BackgroundColor3 = Color3.fromRGB(12,12,15)
+iconBtn.Image = "rbxassetid://6031090990"
+iconBtn.ImageColor3 = Color3.fromRGB(255,215,0)
+iconBtn.Visible = false
+style(iconBtn, 28, Color3.fromRGB(255,215,0), 2)
+makeDraggable(iconBtn, iconBtn)
+iconBtn.MouseEnter:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,64,0,64)}):Play() end)
+iconBtn.MouseLeave:Connect(function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
+
+_G.UtilityUI = {
+    style = style, makeLbl = makeLbl, makeBtn = makeBtn, makeDraggable = makeDraggable,
+    guiParent = guiParent, sg = sg, blackPanel = blackPanel, dragHeader = dragHeader,
+    minimizeBtn = minimizeBtn, godBtn = godBtn, buildBtn = buildBtn, showNameBtn = showNameBtn,
+    statBtn = statBtn, speedStatusLbl = speedStatusLbl, speedBox = speedBox,
+    mainContainer = mainContainer, bossContainer = bossContainer,
+    topPanel = topPanel, title = title, scroll = scroll, emptyFrame = emptyFrame,
+    loadDoorBtn = loadDoorBtn, eventsBtn = eventsBtn, eventsPanel = eventsPanel,
+    cardEventBtn = cardEventBtn, pvpBtn = pvpBtn, moneyRainBtn = moneyRainBtn,
+    iconBtn = iconBtn, statFrame = statFrame, scrollStat = scrollStat,
+    FirebaseURL = FirebaseURL, HttpService = HttpService
+}
+print("Loaded Part 2A! (FULL FIXED)")-- ============================================
+-- PART 2B: UI LOGIC
+-- Chạy sau Part 2A
+-- ============================================
+local Players     = game:GetService("Players")
+local TweenService= game:GetService("TweenService")
+local Core, UI = _G.UtilityCore, _G.UtilityUI
+if not Core or not UI then warn("Chưa chạy Phần 1 hoặc 2A!") return end
+
+local style = UI.style
+local godBtn, buildBtn, showNameBtn = UI.godBtn, UI.buildBtn, UI.showNameBtn
+local topPanel, speedStatusLbl, title = UI.topPanel, UI.speedStatusLbl, UI.title
+local scroll, emptyFrame, speedBox, loadDoorBtn = UI.scroll, UI.emptyFrame, UI.speedBox, UI.loadDoorBtn
+local eventsBtn, eventsPanel = UI.eventsBtn, UI.eventsPanel
+local cardEventBtn, pvpBtn, moneyRainBtn = UI.cardEventBtn, UI.pvpBtn, UI.moneyRainBtn
+local iconBtn, minimizeBtn, blackPanel, statFrame = UI.iconBtn, UI.minimizeBtn, UI.blackPanel, UI.statFrame
+local FirebaseURL, HttpService = UI.FirebaseURL, UI.HttpService
+
+local function isAnyEventOnLocal()
+    return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
+end
+
+local function forceDisableInstantATM()
+    topPanel.Visible = false
+    godBtn.Text = "Instant ATM: TAT"
+    godBtn.BackgroundColor3 = Color3.fromRGB(110,50,180)
+end
+
+local function refreshAllButtonsLock()
+    local busy = Core.IsBusy or isAnyEventOnLocal()
+    godBtn.Active = not busy
+    godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
+    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
+
+    buildBtn.Active    = (not busy) or Core.AutoBuild
+    showNameBtn.Active = not busy
+    loadDoorBtn.Active = not busy
+    loadDoorBtn.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210)
+    for _, b in ipairs(scroll:GetChildren()) do
+        if b:IsA("TextButton") then
+            b.Active = not busy
+            b.BackgroundColor3 = busy and Color3.fromRGB(35,35,40) or Color3.fromRGB(50,50,65)
+            b.TextTransparency = busy and 0.5 or 0
+        end
+    end
+    local evBtns = {
+        {btn=cardEventBtn, key="CardEvent", label="Card Event"},
+        {btn=pvpBtn,       key="PvP",       label="PvP"},
+        {btn=moneyRainBtn, key="MoneyRain", label="Money Rain"},
+    }
+    for _, e in ipairs(evBtns) do
+        local on = Core.EventStates[e.key]
+        e.btn.Active = not (Core.IsBusy and not Core.AutoBuild)
+        e.btn.Text = e.label .. (on and ": ON" or ": OFF")
+        e.btn.BackgroundColor3 = on and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
+        e.btn.TextTransparency = 0
+    end
+end
+Core.RefreshAllButtonsLock = refreshAllButtonsLock
+
+minimizeBtn.MouseButton1Click:Connect(function()
+    blackPanel.Visible = false
+    topPanel.Visible = false
+    statFrame.Visible = false
+    iconBtn.Visible = true
+end)
+
+iconBtn.MouseButton1Click:Connect(function()
+    TweenService:Create(iconBtn, TweenInfo.new(0.1), {Size=UDim2.new(0,44,0,44)}):Play()
+    task.delay(0.12, function() TweenService:Create(iconBtn, TweenInfo.new(0.15), {Size=UDim2.new(0,56,0,56)}):Play() end)
+    blackPanel.Visible = true
+    iconBtn.Visible = false
+    refreshAllButtonsLock()
+end)
+
+godBtn.MouseButton1Click:Connect(function()
+    if isAnyEventOnLocal() then
+        pcall(function() Core.showSystemNotify("Dang bat Event - khong the bat Instant ATM!", 2.5, false) end)
+        return
+    end
+    topPanel.Visible = not topPanel.Visible
+    godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
+    godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
+    if topPanel.Visible and not Core.IsBusy then Core.Scan() end
+    refreshAllButtonsLock()
+end)
+
+local eventsOpen = false
+eventsBtn.MouseButton1Click:Connect(function()
+    eventsOpen = not eventsOpen
+    eventsBtn.Text = eventsOpen and "Events: ON" or "Events: OFF"
+    eventsBtn.BackgroundColor3 = eventsOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
+    if eventsOpen then
+        forceDisableInstantATM()
+        eventsPanel.Visible = true
+        TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,114)}):Play()
+    else
+        local tw = TweenService:Create(eventsPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,0)})
+        tw:Play()
+        tw.Completed:Once(function() eventsPanel.Visible = false end)
+    end
+    refreshAllButtonsLock()
+end)
+
+local function toggleEvent(key)
+    if Core.IsBusy and not Core.AutoBuild then return end
+    Core.EventStates[key] = not Core.EventStates[key]
+    if Core.EventStates[key] then
+        forceDisableInstantATM()
+        if Core.IsBusy and not Core.AutoBuild then Core.CancelAll() end
+    end
+    refreshAllButtonsLock()
+    if Core.OnBusyChanged then Core.OnBusyChanged(Core.IsBusy, title.Text) end
+end
+cardEventBtn.MouseButton1Click:Connect(function() toggleEvent("CardEvent") end)
+pvpBtn.MouseButton1Click:Connect(function() toggleEvent("PvP") end)
+moneyRainBtn.MouseButton1Click:Connect(function() toggleEvent("MoneyRain") end)
+
+showNameBtn.MouseButton1Click:Connect(function()
+    local isOn = Core.ToggleShowNameTycoon()
+    showNameBtn.Text = isOn and "Show name Tycoon: BAT" or "Show name Tycoon: TAT"
+    showNameBtn.BackgroundColor3 = isOn and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
+end)
+
+speedBox.FocusLost:Connect(function()
+    local raw = speedBox.Text:gsub("%s+","")
+    if raw == "" then speedBox.Text = "" return end
+    local num = tonumber(raw)
+    if not num or num > 100 or num <= 0 then
+        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Error Speed", Color3.fromRGB(255,80,80), ""
+        task.delay(2, function()
+            if speedStatusLbl.Text == "Error Speed" then
+                speedStatusLbl.Text, speedStatusLbl.TextColor3 = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110)
+            end
+        end)
+    else
+        Core.Speed = num
+        speedStatusLbl.Text, speedStatusLbl.TextColor3, speedBox.Text = "Speed cua ban la : "..tostring(Core.Speed), Color3.fromRGB(70,230,110), ""
+    end
+end)
+
+loadDoorBtn.MouseButton1Click:Connect(function()
+    if not Core.IsBusy then Core.LoadDoorSequence() end
+end)
+
+local function updateLockUI(isBusy, targetName)
+    local isAutoBuilding = Core.AutoBuild
+    loadDoorBtn.Active = not isBusy
+    buildBtn.Active = (not isBusy) or isAutoBuilding
+    if isBusy then
+        title.Text, title.TextColor3 = tostring(targetName), Color3.fromRGB(255,90,90)
+        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
+        if isAutoBuilding then
+            buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: BAT", Color3.fromRGB(46,160,67)
+        else
+            buildBtn.BackgroundColor3 = Color3.fromRGB(60,60,65)
+        end
+        for _, b in ipairs(scroll:GetChildren()) do
+            if b:IsA("TextButton") then
+                b.Active = false
+                b.BackgroundColor3 = (b.Text == targetName) and Color3.fromRGB(46,160,67) or Color3.fromRGB(35,35,40)
+                b.TextTransparency = (b.Text == targetName) and 0 or 0.5
+            end
+        end
+    else
+        title.Text, title.TextColor3 = "Instant ATM", Color3.fromRGB(255,215,0)
+        buildBtn.Text, buildBtn.BackgroundColor3 = "Auto Build: TAT", Color3.fromRGB(30,110,180)
+        loadDoorBtn.BackgroundColor3 = Color3.fromRGB(40,130,210)
+        for _, b in ipairs(scroll:GetChildren()) do
+            if b:IsA("TextButton") then
+                b.Active, b.BackgroundColor3, b.TextTransparency = true, Color3.fromRGB(50,50,65), 0
+            end
+        end
+    end
+    refreshAllButtonsLock()
+end
+Core.OnBusyChanged = updateLockUI
+
+buildBtn.MouseButton1Click:Connect(function()
+    if Core.IsBusy and not Core.AutoBuild then return end
+    Core.ToggleAutoBuild()
+end)
+
+local function prettyName(raw)
+    if type(raw) ~= "string" then return tostring(raw) end
+    return (raw:gsub("%-tycoon$", ""))
+end
+
+local function refreshPlayers()
+    if Core.IsBusy then return end
+    for _, c in ipairs(scroll:GetChildren()) do
+        if c:IsA("TextButton") then c:Destroy() end
+    end
+    local count = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if Core.CanTeleportTo(p) then
+            count += 1
+            local b = Instance.new("TextButton", scroll)
+            b.Size, b.BackgroundColor3, b.TextColor3 = UDim2.new(0,105,0,34), Color3.fromRGB(50,50,65), Color3.new(1,1,1)
+            b.Font, b.TextSize = Enum.Font.GothamSemibold, 12
+            b.Text = prettyName(p.Name)
+            style(b, 6)
+            b.MouseButton1Click:Connect(function()
+                if isAnyEventOnLocal() then
+                    pcall(function() Core.showSystemNotify("Tat het Event truoc!", 2.5, false) end)
+                    return
+                end
+                if not Core.IsBusy then Core.InstantATMSequence(p) end
+            end)
+        end
+    end
+    scroll.Visible, emptyFrame.Visible = (count > 0), (count == 0)
+end
+
+-- Stats click
+UI.statBtn.MouseButton1Click:Connect(function()
+    statFrame.Visible = not statFrame.Visible
+    if not statFrame.Visible then return end
+    for _, child in ipairs(UI.scrollStat:GetChildren()) do
+        if child:IsA("Frame") then child:Destroy() end
+    end
+    local loadingLbl = UI.makeLbl(UI.scrollStat, UDim2.new(1,0,0,20), UDim2.new(0,0,0,0), "Dang tai du lieu...", Color3.fromRGB(150,150,150), Enum.Font.Gotham, 12)
+    loadingLbl.BackgroundTransparency = 1
+    task.spawn(function()
+        local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
+        if not req then loadingLbl.Text = "Loi Executor!" return end
+        local success2 = pcall(function()
+            local response = req({Url = FirebaseURL.."Players.json", Method = "GET"})
+            if not response or not response.Body or response.Body == "null" then
+                loadingLbl.Text = "Chua co ai su dung" return
+            end
+            local data = HttpService:JSONDecode(response.Body)
+            loadingLbl:Destroy()
+            for name, info in pairs(data) do
+                local row = Instance.new("Frame", UI.scrollStat)
+                row.Size, row.BackgroundColor3, row.BorderSizePixel = UDim2.new(1,0,0,22), Color3.fromRGB(25,25,30), 0
+                style(row, 4)
+                local nameLbl = UI.makeLbl(row, UDim2.new(0.6,0,1,0), UDim2.new(0,5,0,0), name, Color3.fromRGB(255,255,255), Enum.Font.Gotham, 11, Enum.TextXAlignment.Left)
+                local countLbl = UI.makeLbl(row, UDim2.new(0.4,0,1,0), UDim2.new(0.6,0,0,0), tostring(info.Loads or 0), Color3.fromRGB(100,255,100), Enum.Font.GothamBold, 12)
+                countLbl.TextXAlignment = Enum.TextXAlignment.Center
+                if info.UserId == 11452385792 then
+                    nameLbl.Text = "phanxic_9 (Owner)"; nameLbl.TextColor3 = Color3.fromRGB(255,215,0)
+                elseif info.UserId == 12152835852 then
+                    nameLbl.Text = name.." (Admin)"; nameLbl.TextColor3 = Color3.fromRGB(255,50,50)
+                end
+            end
+        end)
+        if not success2 and loadingLbl and loadingLbl.Parent then loadingLbl.Text = "Loi khi tai du lieu" end
+    end)
+end)
+
+Core.OnListUpdated = refreshPlayers
+Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end end)
+Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
+refreshPlayers()
+
+print("Loaded Part 2B! (FULL FIXED) ✅ ALL PARTS READY")
