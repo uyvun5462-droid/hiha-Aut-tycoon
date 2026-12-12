@@ -904,7 +904,211 @@ local function skyRetreat(target, cb)
                 if tarWhite and root.Position.Y < (tarWhite.Position.Y-30) then
                     root.CFrame = tarWhite + Vector3.new(0,3.5,0)
                 elseif myWhite and root.Position.Y < (myWhite.Position.Y-30) then
-                    root-- ============================================
+                    root.CFrame = myWhite + Vector3.new(0,3.5,0)
+                end
+            end
+            task.wait(0.15); if abort() then return end
+            local floatY = (tarWhite and (tarWhite.Position.Y+3.5)) or (myWhite and (myWhite.Position.Y+3.5))
+            stopFloat = setPlayerFloat(true, floatY)
+            if myWhite then floatWalkToCF(myWhite + Vector3.new(0,3.5,0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
+            if stopFloat then stopFloat(); stopFloat = nil end
+            task.wait(0.15); if abort() then return end
+            local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            local baseATM = Core.ATM[me.Name]
+            if curRoot and baseATM then
+                curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                curRoot.CFrame = baseATM + Vector3.new(0,3,0)
+            end
+        end)
+        if stopFloat then stopFloat() end
+        if getRunId() == id then setBusy(false) end
+    end)
+end
+
+local function autoDeleteParts()
+    local world   = workspace:FindFirstChild("World")
+    local tycoons = world and world:FindFirstChild("Tycoons")
+    if not tycoons then return 0 end
+    local total = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= me then
+            local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
+            local parts = t and t:FindFirstChild("Parts")
+            if parts then
+                local function del(obj) if obj and obj.Parent then obj:Destroy(); total += 1 end end
+                local f5 = parts:FindFirstChild("FifthFloor")
+                if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
+                local lf = parts:FindFirstChild("LastFloorFoundation")
+                if lf then del(lf:FindFirstChild("Foundation")) end
+            end
+        end
+    end
+    return total
+end
+
+task.spawn(function()
+    while task.wait(10) do pcall(function() autoDeleteParts() end) end
+end)
+
+local function deleteTargetFloor5(target)
+    if not target or target == me then return 0 end
+    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+    local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
+    local parts = t and t:FindFirstChild("Parts")
+    local lf = parts and parts:FindFirstChild("LastFloorFoundation")
+    if not lf then return 0 end
+    local ch = lf:GetChildren()
+    if ch[5] then
+        ch[5]:Destroy()
+        return 1
+    end
+    return 0
+end
+
+-- ============================================
+-- INSTANT ATM SEQUENCE (FIXED LUỒNG ĐI CHUẨN)
+-- ============================================
+local function isAnyEventOn()
+    return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
+end
+
+function Core.InstantATMSequence(target, cb, onDel)
+    if isAnyEventOn() then
+        pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
+        return
+    end
+    if Core.IsBusy then return end
+
+    local id = nextRunId()
+    setBusy(true, target.Name:gsub("%-tycoon$", ""))
+    Core.Scan()
+
+    local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
+    local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
+    local myPartCF           = Core.PartTycoon1[me.Name]
+
+    local targetWP1     = Core.WhitePart1[target.Name]
+    local targetWP2     = Core.WhitePart2[target.Name]
+    local targetBeanbag = Core.BeanbagCF[target.Name]
+    local targetTree    = Core.TreePartCF[target.Name]
+    local targetMyWP1   = Core.MyWhitePart1
+
+    task.spawn(function()
+        local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+        local lastHP = hum and hum.Health or 100
+        while getRunId() == id and Core.IsBusy do
+            hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                if getRunId() == id then Core.CancelAll(cb) end
+                return
+            end
+            if hum.Health < lastHP then skyRetreat(target, cb); return end
+            lastHP = hum.Health
+            task.wait(0.05)
+        end
+    end)
+
+    task.spawn(function()
+        local ok = pcall(function()
+            local function abort() return getRunId() ~= id end
+            local function tpTo(cf)
+                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r and cf then
+                    r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                    r.CFrame = cf + Vector3.new(0, 3.5, 0)
+                end
+            end
+            local function glideTo(cf)
+                if not cf then return end
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(cf + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(cf); task.wait(0.2); if abort() then return end
+            end
+
+            -- ===== BƯỚC 1: ATM target → nhảy 3 lần cướp =====
+            if aCF then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(aCF, id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(aCF)
+                task.wait(0.5); if abort() then return end
+                local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
+                if abort() then return end
+                if not stepped then skyRetreat(target, cb); return end
+
+                for i = 1, 3 do
+                    if abort() then return end
+                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                    task.wait(1.05)
+                end
+            end
+            if abort() then return end
+
+            deleteTargetFloor5(target)
+
+            -- ===== BƯỚC 2: Chạy tới Part Trắng 1 -> Part Trắng 2 -> Đáp xuống Beanbag -> Cây -> ATM =====
+            -- Theo đúng yêu cầu: chạy tới WP1, chạy qua WP2, đáp xuống Beanbag, chạy qua Cây, tới ATM
+            if targetWP1 then glideTo(targetWP1) end
+            if abort() then return end
+            if targetWP2 then glideTo(targetWP2) end
+            if abort() then return end
+            if targetBeanbag then
+                -- Đáp xuống Beanbag
+                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r and targetBeanbag then
+                    local dropTw = TweenService:Create(r, TweenInfo.new(1.2, Enum.EasingStyle.Linear), { CFrame = targetBeanbag + Vector3.new(0, 3.5, 0) })
+                    dropTw:Play()
+                    while dropTw.PlaybackState == Enum.PlaybackState.Playing do
+                        if abort() then dropTw:Cancel() break end
+                        task.wait(0.05)
+                    end
+                end
+            end
+            if abort() then return end
+            if targetTree then glideTo(targetTree) end
+            if abort() then return end
+
+            -- Tới ATM thì đợi 1s, nhảy 3 lần
+            if aCF then
+                glideTo(aCF)
+                task.wait(1); if abort() then return end
+                for i = 1, 3 do
+                    if abort() then return end
+                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                    task.wait(1.05)
+                end
+            end
+            if abort() then return end
+
+            -- ===== BƯỚC 3: Quay lại Cây -> Beanbag -> WP2 -> WP1 =====
+            if targetTree then glideTo(targetTree) end
+            if abort() then return end
+            if targetBeanbag then glideTo(targetBeanbag) end
+            if abort() then return end
+            if targetWP2 then glideTo(targetWP2) end
+            if abort() then return end
+            if targetWP1 then glideTo(targetWP1) end
+            if abort() then return end
+
+            -- ===== BƯỚC 4: Chạy về Part Trắng nhà mình -> TP về ATM mình =====
+            if targetMyWP1 then glideTo(targetMyWP1) end
+            if abort() then return end
+            if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
+
+            if getRunId() == id then nextRunId(); setBusy(false) end
+        end)
+        local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if safeRoot then safeRoot.Anchored = false end
+        if not ok and getRunId() == id then Core.CancelAll(cb) end
+    end)
+end
+
+Core.showSystemNotify = showSystemNotify
+_G.UtilityInternal.showSystemNotify = showSystemNotify
+print("Loaded Part 1E! (FULL FIXED - Luồng di chuyển mới)")-- ============================================
 -- PART 2A: UI
 -- Chạy sau Part 1E
 -- ============================================
