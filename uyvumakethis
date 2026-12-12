@@ -1,6 +1,5 @@
 -- ============================================
--- PART 1A: CORE (FULL - FIXED)
--- Chạy đầu tiên
+-- PART 1A: CORE + MARKERS (FULL FIXED)
 -- ============================================
 task.spawn(function()
     while not game:IsLoaded() do task.wait(0.1) end
@@ -25,31 +24,17 @@ task.spawn(function()
         return
     end
 
-    -- ===== CORE =====
     local Core = {
         IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
         SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
         AbilityButtonYOffset   = 800,
-        FallbackSkyOffset      = 500,
-        CrowPartOffset         = 300,
-        WhitePart1Offset       = 500,   -- Part Trắng 1 cách ShowName 500 studs
+        WhitePart1Offset       = 500, -- Part Trắng 1 cách ShowName 500 studs
 
-        MyWhitePart1           = nil,
-        MyWhitePart2           = nil,
-        MyBeanbag              = nil,
-        MyTreePart             = nil,
+        MyWhitePart1=nil, MyBeanbag=nil, MyTreePart=nil,
 
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
         PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
-        MyAbilityButton=nil,
-        SpecialPlant = {}, SpecialStairs = {}, ExtraWhitePart = {},
-        MySpecialPlant = nil, MySpecialStairs = nil,
-        CrowPart = {},
-
-        WhitePart1 = {},     -- Part Trắng 1 (500 studs trên ShowName)
-        WhitePart2 = {},     -- Part Trắng 2 (trên Beanbag, Y = WhitePart1)
-        BeanbagCF  = {},     -- CFrame Beanbag
-        TreePartCF = {},     -- CFrame Tree.Part
+        WhitePart1={}, WhitePart2={}, BeanbagCF={}, TreePartCF={},
 
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
@@ -59,7 +44,6 @@ task.spawn(function()
         if type(raw) ~= "string" then return tostring(raw) end
         return (raw:gsub("%-tycoon$", ""))
     end
-
     local function isAnyEventOn()
         return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
     end
@@ -77,7 +61,6 @@ task.spawn(function()
         return t:GetPivot()
     end
 
-    -- ===== GET PLOT FRONT =====
     function Core.GetPlotFrontCF(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -104,7 +87,6 @@ task.spawn(function()
         return frontCF, insideCF
     end
 
-    -- ===== SYNC MARKERS =====
     function Core.SyncMarkersFor(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -115,25 +97,14 @@ task.spawn(function()
         local inPart  = markerFolder:FindFirstChild("Inside_"..p.Name)
 
         if not t then
-            for _, o in ipairs({skyPart,pt1Part,pt2Part,inPart}) do
+            for _, o in ipairs({skyPart,pt1Part,pt2Part,inPart}) do if o then o:Destroy() end end
+            for _, name in ipairs({"WhitePart_","WhitePart1_","WhitePart2_"}) do
+                local o = markerFolder:FindFirstChild(name..p.Name)
                 if o then o:Destroy() end
             end
-            local wp = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
-            if wp then wp:Destroy() end
-            local ew = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
-            if ew then ew:Destroy() end
-            local cp = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
-            if cp then cp:Destroy() end
-            local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
-            if wp1 then wp1:Destroy() end
-            local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
-            if wp2 then wp2:Destroy() end
-
             Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name] = nil,nil,nil
             Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name] = nil,nil
             Core.ATM[p.Name], Core.Fountain[p.Name], Core.AbilityButton[p.Name] = nil,nil,nil
-            Core.WhitePart[p.Name], Core.SpecialPlant[p.Name], Core.SpecialStairs[p.Name] = nil,nil,nil
-            Core.ExtraWhitePart[p.Name], Core.CrowPart[p.Name] = nil,nil
             Core.WhitePart1[p.Name], Core.WhitePart2[p.Name] = nil,nil
             Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name] = nil,nil
             return
@@ -183,9 +154,7 @@ task.spawn(function()
             end
             pt2Part.CFrame = pt2CF
         else
-            for _, o in ipairs({skyPart,pt1Part,pt2Part}) do
-                if o then o:Destroy() end
-            end
+            for _, o in ipairs({skyPart,pt1Part,pt2Part}) do if o then o:Destroy() end end
         end
 
         if Core.ShowNameTycoon and insideCF then
@@ -199,7 +168,8 @@ task.spawn(function()
                 bg2.Size, bg2.StudsOffset, bg2.AlwaysOnTop = UDim2.new(0,180,0,34), Vector3.new(0,2.8,0), true
                 local lbl = Instance.new("TextLabel", bg2)
                 lbl.Size, lbl.BackgroundTransparency = UDim2.new(1,0,1,0), 1
-                lbl.Text = prettyTycoonName(p.Name)
+                -- ĐÃ SỬA: Hiển thị đúng tên người
+                lbl.Text = p.Name
                 lbl.TextColor3 = (p==player) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,220,0)
                 lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = 0, Enum.Font.GothamBlack, 14
             end
@@ -227,14 +197,11 @@ task.spawn(function()
         for _, p in ipairs(Players:GetPlayers()) do Core.SyncMarkersFor(p) end
         return Core.ShowNameTycoon
     end
-
     _G.UtilityCore = Core
-    _G.UtilityMarkerFolder = markerFolder
     _G.IsHihaAdmin = isAdmin
-    print("Loaded Part 1A! (FULL FIXED)")
+    print("Loaded Part 1A!")
 end)-- ============================================
--- PART 1B: GHOST + SCAN + WHITE PART 1/2 + BEANBAG + TREE
--- Chạy sau Part 1A
+-- PART 1B: GHOST + SCAN + PARTS (FULL FIXED)
 -- ============================================
 local Players     = game:GetService("Players")
 local RunService  = game:GetService("RunService")
@@ -257,7 +224,6 @@ function Core.UpdateMarkersFor(p)
     return Core.Front[p.Name]
 end
 
--- ===== ABILITY BUTTON =====
 function Core.getAbilityButtonCF()
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     if not tycoons then return end
@@ -310,7 +276,6 @@ function Core.getAbilityButtonCF()
     end
 end
 
--- ===== WHITE PART 1 (500), WHITE PART 2 (Beanbag), BEANBAG, TREE.PART =====
 function Core.getSpecialParts()
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     if not tycoons then return end
@@ -327,28 +292,21 @@ function Core.getSpecialParts()
             local parts = t:FindFirstChild("Parts")
             local plantPart, stairsPart = nil, nil
 
-            -- Part Plant cũ (Tree.Tree[6])
             local plantDecor = parts and parts:FindFirstChild("PlantDecor1")
             local tree = plantDecor and plantDecor:FindFirstChild("Tree")
             local treeInner = tree and tree:FindFirstChild("Tree")
             if treeInner then
                 local ch = treeInner:GetChildren()
-                if ch[6] and ch[6]:IsA("BasePart") then
-                    plantPart = ch[6]
-                end
+                if ch[6] and ch[6]:IsA("BasePart") then plantPart = ch[6] end
             end
 
-            -- Part Stairs cũ (Wooden Stairs[22])
             local stairs = parts and parts:FindFirstChild("Stairs")
             local woodenStairs = stairs and stairs:FindFirstChild("Wooden Stairs")
             if woodenStairs then
                 local ch = woodenStairs:GetChildren()
-                if ch[22] and ch[22]:IsA("BasePart") then
-                    stairsPart = ch[22]
-                end
+                if ch[22] and ch[22]:IsA("BasePart") then stairsPart = ch[22] end
             end
 
-            -- ===== MỚI: Beanbag Chair + Tree.Part =====
             local beanbag = nil
             local ffo = parts and parts:FindFirstChild("FirstFloorOperatingRoom")
             local bbChair = ffo and ffo:FindFirstChild("Beanbag Chair")
@@ -361,13 +319,11 @@ function Core.getSpecialParts()
                 if tp and tp:IsA("BasePart") then treePart = tp end
             end
 
-            -- ===== LƯU CHO NHÀ MÌNH =====
             if p == me then
                 if plantPart then Core.MySpecialPlant = plantPart.CFrame end
                 if stairsPart then Core.MySpecialStairs = stairsPart.CFrame end
                 if beanbag then Core.MyBeanbag = beanbag.CFrame end
                 if treePart then Core.MyTreePart = treePart.CFrame end
-                -- Part Trắng nhà mình: 500 studs trên ShowName, sẽ cập nhật Y khi cướp
                 local myInside = Core.Inside[p.Name]
                 if myInside then
                     Core.MyWhitePart1 = CFrame.new(myInside.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
@@ -378,49 +334,8 @@ function Core.getSpecialParts()
                 Core.BeanbagCF[p.Name] = beanbag and beanbag.CFrame or nil
                 Core.TreePartCF[p.Name] = treePart and treePart.CFrame or nil
 
-                -- ExtraWhite (trên Stairs + 800)
-                local extraWhite = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
-                if stairsPart then
-                    local extraCF = stairsPart.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
-                    Core.ExtraWhitePart[p.Name] = extraCF
-                    if not extraWhite then
-                        extraWhite = Instance.new("Part", markerFolder)
-                        extraWhite.Name = "ExtraWhite_" .. p.Name
-                        extraWhite.Size = Vector3.new(10, 1, 10)
-                        extraWhite.Anchored = true
-                        extraWhite.CanCollide = true
-                        extraWhite.Material = Enum.Material.Neon
-                        extraWhite.Color = Color3.fromRGB(255, 255, 100)
-                        extraWhite.Transparency = 0.3
-                    end
-                    extraWhite.CFrame = extraCF
-                else
-                    if extraWhite then extraWhite:Destroy() end
-                    Core.ExtraWhitePart[p.Name] = nil
-                end
-
-                -- CrowPart 300 studs
-                local crowPart = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
                 local insideCF = Core.Inside[p.Name]
-                if insideCF then
-                    local crowCF = CFrame.new(insideCF.Position + Vector3.new(0, Core.CrowPartOffset, 0))
-                    Core.CrowPart[p.Name] = crowCF
-                    if not crowPart then
-                        crowPart = Instance.new("Part", markerFolder)
-                        crowPart.Name = "CrowPart_" .. p.Name
-                        crowPart.Size = Vector3.new(8, 1, 8)
-                        crowPart.Anchored = true
-                        crowPart.CanCollide = true
-                        crowPart.Material = Enum.Material.Neon
-                        crowPart.Color = Color3.fromRGB(255, 150, 50)
-                        crowPart.Transparency = 0.3
-                    end
-                    crowPart.CFrame = crowCF
-                else
-                    if crowPart then crowPart:Destroy() end
-                    Core.CrowPart[p.Name] = nil
-                end
-
+                
                 -- ===== WHITE PART 1 (500 trên ShowName) =====
                 local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
                 if insideCF then
@@ -442,10 +357,11 @@ function Core.getSpecialParts()
                     Core.WhitePart1[p.Name] = nil
                 end
 
-                -- ===== WHITE PART 2 (trên Beanbag, Y = WhitePart1) =====
+                -- ===== WHITE PART 2 (Lấy X,Z từ Beanbag, Y = WhitePart1) =====
                 local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
                 if insideCF and beanbag then
                     local wp1Y = insideCF.Position.Y + Core.WhitePart1Offset
+                    -- Lấy tọa độ X, Z chuẩn của Beanbag, Y bằng WhitePart1
                     local wp2CF = CFrame.new(beanbag.Position.X, wp1Y, beanbag.Position.Z)
                     Core.WhitePart2[p.Name] = wp2CF
                     if not wp2 then
@@ -611,7 +527,7 @@ _G.UtilityInternal = {
     getRunId = function() return runId end,
     nextRunId = function() runId += 1 return runId end
 }
-print("Loaded Part 1B! (FULL FIXED)")-- ============================================
+print("Loaded Part 1B!")-- ============================================
 -- PART 1C: AUTO BUILD + CANCEL + NOCLIP
 -- Chạy sau Part 1B
 -- ============================================
@@ -924,7 +840,6 @@ _G.UtilityInternal.floatWalkToCF = floatWalkToCF
 _G.UtilityInternal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
 print("Loaded Part 1D! (FULL FIXED)")-- ============================================
 -- PART 1E: NOTIFY + RETREAT + INSTANT ATM (FULL FIXED)
--- Chạy sau Part 1D
 -- ============================================
 local Players     = game:GetService("Players")
 local TweenService= game:GetService("TweenService")
@@ -989,212 +904,7 @@ local function skyRetreat(target, cb)
                 if tarWhite and root.Position.Y < (tarWhite.Position.Y-30) then
                     root.CFrame = tarWhite + Vector3.new(0,3.5,0)
                 elseif myWhite and root.Position.Y < (myWhite.Position.Y-30) then
-                    root.CFrame = myWhite + Vector3.new(0,3.5,0)
-                end
-            end
-            task.wait(0.15); if abort() then return end
-            local floatY = (tarWhite and (tarWhite.Position.Y+3.5)) or (myWhite and (myWhite.Position.Y+3.5))
-            stopFloat = setPlayerFloat(true, floatY)
-            if myWhite then floatWalkToCF(myWhite + Vector3.new(0,3.5,0), id, 30); if abort() then if stopFloat then stopFloat() end return end end
-            if stopFloat then stopFloat(); stopFloat = nil end
-            task.wait(0.15); if abort() then return end
-            local curRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            local baseATM = Core.ATM[me.Name]
-            if curRoot and baseATM then
-                curRoot.AssemblyLinearVelocity, curRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                curRoot.CFrame = baseATM + Vector3.new(0,3,0)
-            end
-        end)
-        if stopFloat then stopFloat() end
-        if getRunId() == id then setBusy(false) end
-    end)
-end
-
-local function autoDeleteParts()
-    local world   = workspace:FindFirstChild("World")
-    local tycoons = world and world:FindFirstChild("Tycoons")
-    if not tycoons then return 0 end
-    local total = 0
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= me then
-            local t     = tycoons:FindFirstChild(p.Name.."-tycoon")
-            local parts = t and t:FindFirstChild("Parts")
-            if parts then
-                local function del(obj) if obj and obj.Parent then obj:Destroy(); total += 1 end end
-                local f5 = parts:FindFirstChild("FifthFloor")
-                if f5 then local ch = f5:GetChildren(); if ch[3] then del(ch[3]) end end
-                local lf = parts:FindFirstChild("LastFloorFoundation")
-                if lf then del(lf:FindFirstChild("Foundation")) end
-            end
-        end
-    end
-    return total
-end
-
-task.spawn(function()
-    while task.wait(10) do pcall(function() autoDeleteParts() end) end
-end)
-
-local function deleteTargetFloor5(target)
-    if not target or target == me then return 0 end
-    local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-    local t = tycoons and tycoons:FindFirstChild(target.Name .. "-tycoon")
-    local parts = t and t:FindFirstChild("Parts")
-    local lf = parts and parts:FindFirstChild("LastFloorFoundation")
-    if not lf then return 0 end
-    local ch = lf:GetChildren()
-    if ch[5] then
-        ch[5]:Destroy()
-        return 1
-    end
-    return 0
-end
-
--- ============================================
--- INSTANT ATM SEQUENCE (FIXED: fallback CrowPart)
--- ============================================
-local function isAnyEventOn()
-    return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
-end
-
-function Core.InstantATMSequence(target, cb, onDel)
-    if isAnyEventOn() then
-        pcall(function() showSystemNotify("Tat het Event truoc!", 2.5, false) end)
-        return
-    end
-    if Core.IsBusy then return end
-
-    local id = nextRunId()
-    setBusy(true, target.Name:gsub("%-tycoon$", ""))
-    Core.Scan()
-
-    local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
-    local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
-    local myPartCF           = Core.PartTycoon1[me.Name]
-
-    local targetWP1     = Core.WhitePart1[target.Name]
-    local targetWP2     = Core.WhitePart2[target.Name]
-    local targetBeanbag = Core.BeanbagCF[target.Name]
-    local targetTree    = Core.TreePartCF[target.Name]
-    local targetCrow    = Core.CrowPart[target.Name]
-    local targetMyWP1   = Core.MyWhitePart1
-
-    task.spawn(function()
-        local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-        local lastHP = hum and hum.Health or 100
-        while getRunId() == id and Core.IsBusy do
-            hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-            if not hum or hum.Health <= 0 then
-                if getRunId() == id then Core.CancelAll(cb) end
-                return
-            end
-            if hum.Health < lastHP then skyRetreat(target, cb); return end
-            lastHP = hum.Health
-            task.wait(0.05)
-        end
-    end)
-
-    task.spawn(function()
-        local ok = pcall(function()
-            local function abort() return getRunId() ~= id end
-            local function tpTo(cf)
-                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if r and cf then
-                    r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-                    r.CFrame = cf + Vector3.new(0, 3.5, 0)
-                end
-            end
-            local function glideTo(cf)
-                if not cf then return end
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(cf + Vector3.new(0,3.5,0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(cf); task.wait(0.2); if abort() then return end
-            end
-
-            -- ===== PHASE 1: ATM target → nhảy 3 lần cướp =====
-            if aCF then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(aCF, id); if abort() then return end
-                Core.DisableGhostMode(true, cb)
-                tpTo(aCF)
-                task.wait(0.5); if abort() then return end
-                local stepped = waitUntilSteppedOnATM(target, aCF, id, 6)
-                if abort() then return end
-                if not stepped then skyRetreat(target, cb); return end
-
-                for i = 1, 3 do
-                    if abort() then return end
-                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                    if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                    task.wait(1.05)
-                end
-            end
-            if abort() then return end
-
-            deleteTargetFloor5(target)
-
-            -- ===== PHASE 2: Có part thì đi part, không có thì dùng CrowPart =====
-            local hasAnyPart = targetTree or targetBeanbag or targetWP1 or targetWP2
-
-            if hasAnyPart then
-                if targetTree then glideTo(targetTree) end
-                if abort() then return end
-                if targetBeanbag then glideTo(targetBeanbag) end
-                if abort() then return end
-                if targetWP1 then glideTo(targetWP1) end
-                if abort() then return end
-                if targetWP2 then glideTo(targetWP2) end
-                if abort() then return end
-            else
-                -- Fallback: bay lên CrowPart 300 studs
-                if targetCrow then glideTo(targetCrow) end
-                if abort() then return end
-            end
-
-            -- ===== PHASE 3: Quay lại Beanbag → Tree → ATM =====
-            if targetBeanbag then glideTo(targetBeanbag) end
-            if abort() then return end
-            if targetTree then glideTo(targetTree) end
-            if abort() then return end
-            if aCF then glideTo(aCF) end
-            if abort() then return end
-
-            -- ===== PHASE 4: Đợi 1s → nhảy 3 lần → quay lại Tree → Beanbag → WP2 → WP1 =====
-            task.wait(1); if abort() then return end
-
-            for i = 1, 3 do
-                if abort() then return end
-                local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                task.wait(1.05)
-            end
-
-            if targetTree then glideTo(targetTree) end
-            if abort() then return end
-            if targetBeanbag then glideTo(targetBeanbag) end
-            if abort() then return end
-            if targetWP2 then glideTo(targetWP2) end
-            if abort() then return end
-            if targetWP1 then glideTo(targetWP1) end
-            if abort() then return end
-
-            -- ===== PHASE 5: Trắng 1 → Trắng nhà mình → TP ATM mình =====
-            if targetMyWP1 then glideTo(targetMyWP1) end
-            if abort() then return end
-            if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
-
-            if getRunId() == id then nextRunId(); setBusy(false) end
-        end)
-        local safeRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if safeRoot then safeRoot.Anchored = false end
-        if not ok and getRunId() == id then Core.CancelAll(cb) end
-    end)
-end
-
-Core.showSystemNotify = showSystemNotify
-_G.UtilityInternal.showSystemNotify = showSystemNotify
-print("Loaded Part 1E! (FULL FIXED - fallback CrowPart)")-- ============================================
+                    root-- ============================================
 -- PART 2A: UI
 -- Chạy sau Part 1E
 -- ============================================
