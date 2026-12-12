@@ -37,6 +37,8 @@ local success, err = pcall(function()
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
         PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
         MyAbilityButton=nil,
+        SpecialPlant = {}, SpecialStairs = {}, ExtraWhitePart = {},
+        MySpecialPlant = nil, MySpecialStairs = nil,
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
     }
@@ -105,10 +107,15 @@ local success, err = pcall(function()
             for _, o in ipairs({skyPart,pt1Part,pt2Part,inPart}) do
                 if o then o:Destroy() end
             end
+            local wp = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
+            if wp then wp:Destroy() end
+            local ew = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
+            if ew then ew:Destroy() end
             Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name] = nil,nil,nil
             Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name] = nil,nil
             Core.ATM[p.Name], Core.Fountain[p.Name], Core.AbilityButton[p.Name] = nil,nil,nil
-            Core.WhitePart[p.Name] = nil
+            Core.WhitePart[p.Name], Core.SpecialPlant[p.Name], Core.SpecialStairs[p.Name] = nil,nil,nil
+            Core.ExtraWhitePart[p.Name] = nil
             return
         end
 
@@ -212,7 +219,7 @@ local success, err = pcall(function()
     end
 
     -- ============================================
-    -- ABILITY BUTTON + WHITE PART (FIX)
+    -- ABILITY BUTTON + WHITE PART
     -- ============================================
     function Core.getAbilityButtonCF()
         local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
@@ -223,16 +230,14 @@ local success, err = pcall(function()
             if t then
                 local ab   = t:FindFirstChild("Parts") and t.Parts:FindFirstChild("AbilityButton1")
                 local rune = ab and ab:FindFirstChild("Meshes/PolygonDungeon_Environments_02_SM_Env_Tiles_Rune_04")
-                
-                -- Nhà MÌNH
+
                 if p == me then
                     if rune and rune:IsA("BasePart") then
                         Core.MyAbilityButton = rune.CFrame
                     end
                     continue
                 end
-                
-                -- Nhà NGƯỜI KHÁC
+
                 local whitePart = markerFolder:FindFirstChild("WhitePart_" .. p.Name)
                 local whiteCF = nil
 
@@ -268,6 +273,73 @@ local success, err = pcall(function()
         end
     end
 
+    -- ============================================
+    -- SPECIAL PARTS (Plant Tree[6] + Wooden Stairs[22])
+    -- ============================================
+    function Core.getSpecialParts()
+        local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+        if not tycoons then return end
+        Core.MySpecialPlant = nil
+        Core.MySpecialStairs = nil
+
+        for _, p in ipairs(Players:GetPlayers()) do
+            local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
+            if t then
+                local parts = t:FindFirstChild("Parts")
+                local plantPart, stairsPart = nil, nil
+
+                -- Parts.PlantDecor1.Tree.Tree:GetChildren()[6]
+                local plantDecor = parts and parts:FindFirstChild("PlantDecor1")
+                local tree = plantDecor and plantDecor:FindFirstChild("Tree")
+                local treeInner = tree and tree:FindFirstChild("Tree")
+                if treeInner then
+                    local ch = treeInner:GetChildren()
+                    if ch[6] and ch[6]:IsA("BasePart") then
+                        plantPart = ch[6]
+                    end
+                end
+
+                -- Parts.Stairs["Wooden Stairs"]:GetChildren()[22]
+                local stairs = parts and parts:FindFirstChild("Stairs")
+                local woodenStairs = stairs and stairs:FindFirstChild("Wooden Stairs")
+                if woodenStairs then
+                    local ch = woodenStairs:GetChildren()
+                    if ch[22] and ch[22]:IsA("BasePart") then
+                        stairsPart = ch[22]
+                    end
+                end
+
+                if p == me then
+                    if plantPart then Core.MySpecialPlant = plantPart.CFrame end
+                    if stairsPart then Core.MySpecialStairs = stairsPart.CFrame end
+                else
+                    Core.SpecialPlant[p.Name] = plantPart and plantPart.CFrame or nil
+                    Core.SpecialStairs[p.Name] = stairsPart and stairsPart.CFrame or nil
+
+                    local extraWhite = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
+                    if stairsPart then
+                        local extraCF = stairsPart.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
+                        Core.ExtraWhitePart[p.Name] = extraCF
+                        if not extraWhite then
+                            extraWhite = Instance.new("Part", markerFolder)
+                            extraWhite.Name = "ExtraWhite_" .. p.Name
+                            extraWhite.Size = Vector3.new(10, 1, 10)
+                            extraWhite.Anchored = true
+                            extraWhite.CanCollide = true
+                            extraWhite.Material = Enum.Material.Neon
+                            extraWhite.Color = Color3.fromRGB(255, 255, 100)
+                            extraWhite.Transparency = 0.3
+                        end
+                        extraWhite.CFrame = extraCF
+                    else
+                        if extraWhite then extraWhite:Destroy() end
+                        Core.ExtraWhitePart[p.Name] = nil
+                    end
+                end
+            end
+        end
+    end
+
     function Core.Scan()
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -295,6 +367,7 @@ local success, err = pcall(function()
             end
         end
         Core.getAbilityButtonCF()
+        Core.getSpecialParts()
         if Core.OnListUpdated then Core.OnListUpdated() end
     end
 
@@ -434,6 +507,22 @@ local success, err = pcall(function()
         return true
     end
 
+    -- ===== NOCLIP =====
+    local noclipConn = nil
+    local function setNoclip(enabled)
+        if noclipConn then noclipConn:Disconnect() noclipConn = nil end
+        if not enabled then return end
+        noclipConn = RunService.Stepped:Connect(function()
+            local char = me.Character
+            if not char then return end
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    part.CanCollide = false
+                end
+            end
+        end)
+    end
+
     function Core.DeleteAllOwnerDoors()
         Core.Scan()
         local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
@@ -459,6 +548,7 @@ local success, err = pcall(function()
         Core.AutoBuild = false
         Internal.nextRunId()
         Core.DisableGhostMode(false, cb)
+        setNoclip(false)
         setBusy(false)
     end
 
@@ -801,7 +891,7 @@ local success, err = pcall(function()
     end)
 
     -- ============================================
-    -- INSTANT ATM SEQUENCE — LUỒNG MỚI
+    -- INSTANT ATM SEQUENCE
     -- ============================================
     function Core.InstantATMSequence(target, cb, onDel)
         if isAnyEventOn() then
@@ -815,11 +905,16 @@ local success, err = pcall(function()
         Core.Scan()
 
         local myWhite, tarWhite = Core.AlignMyWhiteWithTarget(target)
-        local aCF, myCF    = Core.ATM[target.Name], Core.ATM[me.Name]
-        local abilityCF    = Core.AbilityButton[target.Name]
-        local targetWhite  = Core.WhitePart[target.Name]
-        local myPartCF     = Core.PartTycoon1[me.Name]
-        local myAbilityCF  = Core.MyAbilityButton
+        local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
+        local myPartCF           = Core.PartTycoon1[me.Name]
+
+        local targetPlantCF   = Core.SpecialPlant[target.Name]
+        local targetStairsCF  = Core.SpecialStairs[target.Name]
+        local targetExtraWhite= Core.ExtraWhitePart[target.Name]
+        local myStairsCF      = Core.MySpecialStairs
+        local targetWhite     = Core.WhitePart[target.Name]
+
+        local hasBothSpecial = targetPlantCF and targetStairsCF
 
         task.spawn(function()
             local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -846,14 +941,13 @@ local success, err = pcall(function()
                         r.CFrame = cf + Vector3.new(0, 3.5, 0)
                     end
                 end
-
-                -- Helper: chạy bộ về CF
-                local function runBackTo(cf, maxTime)
+                local function runBackTo(cf, maxTime, useNoclip)
                     if not cf then return end
                     local char = me.Character
                     local hum2 = char and char:FindFirstChildOfClass("Humanoid")
                     local root = char and char:FindFirstChild("HumanoidRootPart")
                     if not hum2 or not root then return end
+                    if useNoclip then setNoclip(true) end
                     local oldSpd = hum2.WalkSpeed
                     hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
                     local deadline = os.clock() + (maxTime or 30)
@@ -866,6 +960,7 @@ local success, err = pcall(function()
                     end
                     hum2:MoveTo(root.Position)
                     hum2.WalkSpeed = oldSpd
+                    if useNoclip then setNoclip(false) end
                 end
 
                 -- ===== BƯỚC 1: Lao tới ATM target → cướp =====
@@ -889,31 +984,34 @@ local success, err = pcall(function()
                 if abort() then return end
 
                 -- ===== BƯỚC 2: Xử lý theo trường hợp =====
-                if abilityCF then
-                    -- TRƯỜNG HỢP A: Target CÓ AbilityButton1
-                    -- 2a. Kéo ra AbilityButton1 của target
+                if hasBothSpecial then
+                    -- TRƯỜNG HỢP A: CÓ ĐỦ 2/2 PART
                     Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(abilityCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                    glideSpeed(targetPlantCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
                     Core.DisableGhostMode(true, cb)
-                    tpTo(abilityCF)
+                    tpTo(targetPlantCF)
                     task.wait(0.3); if abort() then return end
 
-                    -- 2b. Bật bóng + TP lên WhitePart 800 studs
-                    if targetWhite then
+                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                    glideSpeed(targetStairsCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                    Core.DisableGhostMode(true, cb)
+                    tpTo(targetStairsCF)
+                    task.wait(0.3); if abort() then return end
+
+                    if targetExtraWhite then
                         Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                        glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                        glideSpeed(targetExtraWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
                         Core.DisableGhostMode(true, cb)
-                        tpTo(targetWhite)
+                        tpTo(targetExtraWhite)
                         task.wait(0.3); if abort() then return end
                     end
 
-                    -- 2c. Tắt bóng → chạy bộ về AbilityButton1 nhà mình (hoặc part trắng nhà mình)
-                    local runBackCF = myAbilityCF or myPartCF
-                    runBackTo(runBackCF, 30)
+                    local runBackCF = myStairsCF or myPartCF
+                    runBackTo(runBackCF, 30, true)  -- NOCLIP
                     task.wait(0.2); if abort() then return end
+
                 else
-                    -- TRƯỜNG HỢP B: Target KHÔNG có AbilityButton1
-                    -- 2a. Bật bóng + TP lên WhitePart 500 studs
+                    -- TRƯỜNG HỢP B: KHÔNG ĐỦ 2/2 PART
                     if targetWhite then
                         Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                         glideSpeed(targetWhite + Vector3.new(0, 3.5, 0), id); if abort() then return end
@@ -921,9 +1019,7 @@ local success, err = pcall(function()
                         tpTo(targetWhite)
                         task.wait(0.3); if abort() then return end
                     end
-
-                    -- 2b. Tắt bóng → chạy bộ về part trắng nhà mình
-                    runBackTo(myPartCF, 30)
+                    runBackTo(myPartCF, 30, false)  -- KHÔNG noclip
                     task.wait(0.2); if abort() then return end
                 end
 
@@ -1177,7 +1273,7 @@ local success, err = pcall(function()
     speedBox.LayoutOrder = 8
 
     -- ============================================
-    -- LOGIC UI (FIX: NÚT INSTANT ATM LUÔN GIỮ MÀU)
+    -- UI LOGIC
     -- ============================================
     local function isAnyEventOnLocal()
         return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
@@ -1193,7 +1289,6 @@ local success, err = pcall(function()
         local busy = Core.IsBusy or isAnyEventOnLocal()
         godBtn.Active = not busy
         godBtn.Text = topPanel.Visible and "Instant ATM: BAT" or "Instant ATM: TAT"
-        -- FIX: LUÔN TÍM/XANH, KHÔNG XÁM
         godBtn.BackgroundColor3 = topPanel.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
 
         buildBtn.Active    = (not busy) or Core.AutoBuild
@@ -1221,7 +1316,6 @@ local success, err = pcall(function()
         end
     end
 
-    -- EVENTS
     local eventsOpen = false
     eventsBtn.MouseButton1Click:Connect(function()
         eventsOpen = not eventsOpen
