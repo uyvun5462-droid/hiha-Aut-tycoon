@@ -1,5 +1,5 @@
 -- ============================================
--- PART 1A: CORE
+-- PART 1A: CORE (FULL - FIXED)
 -- Chạy đầu tiên
 -- ============================================
 task.spawn(function()
@@ -25,18 +25,32 @@ task.spawn(function()
         return
     end
 
+    -- ===== CORE =====
     local Core = {
         IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25,
         SkyHeight=400, StandOffset=10, FrontForwardOffset=140,
         AbilityButtonYOffset   = 800,
         FallbackSkyOffset      = 500,
         CrowPartOffset         = 300,
+        WhitePart1Offset       = 500,   -- Part Trắng 1 cách ShowName 500 studs
+
+        MyWhitePart1           = nil,
+        MyWhitePart2           = nil,
+        MyBeanbag              = nil,
+        MyTreePart             = nil,
+
         Fountain={}, ATM={}, Front={}, Inside={}, SkyRed={},
         PartTycoon1={}, PartTycoon2={}, AbilityButton={}, WhitePart={},
         MyAbilityButton=nil,
         SpecialPlant = {}, SpecialStairs = {}, ExtraWhitePart = {},
         MySpecialPlant = nil, MySpecialStairs = nil,
         CrowPart = {},
+
+        WhitePart1 = {},     -- Part Trắng 1 (500 studs trên ShowName)
+        WhitePart2 = {},     -- Part Trắng 2 (trên Beanbag, Y = WhitePart1)
+        BeanbagCF  = {},     -- CFrame Beanbag
+        TreePartCF = {},     -- CFrame Tree.Part
+
         EventStates = { CardEvent=false, PvP=false, MoneyRain=false },
         OnListUpdated=nil, OnBusyChanged=nil
     }
@@ -63,6 +77,7 @@ task.spawn(function()
         return t:GetPivot()
     end
 
+    -- ===== GET PLOT FRONT =====
     function Core.GetPlotFrontCF(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -89,6 +104,7 @@ task.spawn(function()
         return frontCF, insideCF
     end
 
+    -- ===== SYNC MARKERS =====
     function Core.SyncMarkersFor(p)
         local world   = workspace:FindFirstChild("World")
         local tycoons = world and world:FindFirstChild("Tycoons")
@@ -108,11 +124,18 @@ task.spawn(function()
             if ew then ew:Destroy() end
             local cp = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
             if cp then cp:Destroy() end
+            local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
+            if wp1 then wp1:Destroy() end
+            local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
+            if wp2 then wp2:Destroy() end
+
             Core.Front[p.Name], Core.Inside[p.Name], Core.SkyRed[p.Name] = nil,nil,nil
             Core.PartTycoon1[p.Name], Core.PartTycoon2[p.Name] = nil,nil
             Core.ATM[p.Name], Core.Fountain[p.Name], Core.AbilityButton[p.Name] = nil,nil,nil
             Core.WhitePart[p.Name], Core.SpecialPlant[p.Name], Core.SpecialStairs[p.Name] = nil,nil,nil
             Core.ExtraWhitePart[p.Name], Core.CrowPart[p.Name] = nil,nil
+            Core.WhitePart1[p.Name], Core.WhitePart2[p.Name] = nil,nil
+            Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name] = nil,nil
             return
         end
 
@@ -208,9 +231,9 @@ task.spawn(function()
     _G.UtilityCore = Core
     _G.UtilityMarkerFolder = markerFolder
     _G.IsHihaAdmin = isAdmin
-    print("Loaded Part 1A!")
+    print("Loaded Part 1A! (FULL FIXED)")
 end)-- ============================================
--- PART 1B: GHOST MODE + SCAN
+-- PART 1B: GHOST + SCAN + WHITE PART 1/2 + BEANBAG + TREE
 -- Chạy sau Part 1A
 -- ============================================
 local Players     = game:GetService("Players")
@@ -234,7 +257,7 @@ function Core.UpdateMarkersFor(p)
     return Core.Front[p.Name]
 end
 
--- ===== ABILITY BUTTON + WHITE PART =====
+-- ===== ABILITY BUTTON =====
 function Core.getAbilityButtonCF()
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     if not tycoons then return end
@@ -287,12 +310,16 @@ function Core.getAbilityButtonCF()
     end
 end
 
--- ===== SPECIAL PARTS (Plant Tree[6] + Wooden Stairs[22]) + CROW PART 300 =====
+-- ===== WHITE PART 1 (500), WHITE PART 2 (Beanbag), BEANBAG, TREE.PART =====
 function Core.getSpecialParts()
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     if not tycoons then return end
     Core.MySpecialPlant = nil
     Core.MySpecialStairs = nil
+    Core.MyWhitePart1 = nil
+    Core.MyWhitePart2 = nil
+    Core.MyBeanbag = nil
+    Core.MyTreePart = nil
 
     for _, p in ipairs(Players:GetPlayers()) do
         local t = tycoons:FindFirstChild(p.Name .. "-tycoon")
@@ -300,7 +327,7 @@ function Core.getSpecialParts()
             local parts = t:FindFirstChild("Parts")
             local plantPart, stairsPart = nil, nil
 
-            -- Parts.PlantDecor1.Tree.Tree:GetChildren()[6]
+            -- Part Plant cũ (Tree.Tree[6])
             local plantDecor = parts and parts:FindFirstChild("PlantDecor1")
             local tree = plantDecor and plantDecor:FindFirstChild("Tree")
             local treeInner = tree and tree:FindFirstChild("Tree")
@@ -311,7 +338,7 @@ function Core.getSpecialParts()
                 end
             end
 
-            -- Parts.Stairs["Wooden Stairs"]:GetChildren()[22]
+            -- Part Stairs cũ (Wooden Stairs[22])
             local stairs = parts and parts:FindFirstChild("Stairs")
             local woodenStairs = stairs and stairs:FindFirstChild("Wooden Stairs")
             if woodenStairs then
@@ -321,13 +348,37 @@ function Core.getSpecialParts()
                 end
             end
 
+            -- ===== MỚI: Beanbag Chair + Tree.Part =====
+            local beanbag = nil
+            local ffo = parts and parts:FindFirstChild("FirstFloorOperatingRoom")
+            local bbChair = ffo and ffo:FindFirstChild("Beanbag Chair")
+            local bb = bbChair and bbChair:FindFirstChild("Beanbag")
+            if bb and bb:IsA("BasePart") then beanbag = bb end
+
+            local treePart = nil
+            if tree then
+                local tp = tree:FindFirstChild("Part")
+                if tp and tp:IsA("BasePart") then treePart = tp end
+            end
+
+            -- ===== LƯU CHO NHÀ MÌNH =====
             if p == me then
                 if plantPart then Core.MySpecialPlant = plantPart.CFrame end
                 if stairsPart then Core.MySpecialStairs = stairsPart.CFrame end
+                if beanbag then Core.MyBeanbag = beanbag.CFrame end
+                if treePart then Core.MyTreePart = treePart.CFrame end
+                -- Part Trắng nhà mình: 500 studs trên ShowName, sẽ cập nhật Y khi cướp
+                local myInside = Core.Inside[p.Name]
+                if myInside then
+                    Core.MyWhitePart1 = CFrame.new(myInside.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
+                end
             else
                 Core.SpecialPlant[p.Name] = plantPart and plantPart.CFrame or nil
                 Core.SpecialStairs[p.Name] = stairsPart and stairsPart.CFrame or nil
+                Core.BeanbagCF[p.Name] = beanbag and beanbag.CFrame or nil
+                Core.TreePartCF[p.Name] = treePart and treePart.CFrame or nil
 
+                -- ExtraWhite (trên Stairs + 800)
                 local extraWhite = markerFolder:FindFirstChild("ExtraWhite_" .. p.Name)
                 if stairsPart then
                     local extraCF = stairsPart.CFrame + Vector3.new(0, Core.AbilityButtonYOffset, 0)
@@ -348,7 +399,7 @@ function Core.getSpecialParts()
                     Core.ExtraWhitePart[p.Name] = nil
                 end
 
-                -- ===== CROW PART 300 STUD =====
+                -- CrowPart 300 studs
                 local crowPart = markerFolder:FindFirstChild("CrowPart_" .. p.Name)
                 local insideCF = Core.Inside[p.Name]
                 if insideCF then
@@ -368,6 +419,49 @@ function Core.getSpecialParts()
                 else
                     if crowPart then crowPart:Destroy() end
                     Core.CrowPart[p.Name] = nil
+                end
+
+                -- ===== WHITE PART 1 (500 trên ShowName) =====
+                local wp1 = markerFolder:FindFirstChild("WhitePart1_" .. p.Name)
+                if insideCF then
+                    local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.WhitePart1Offset, 0))
+                    Core.WhitePart1[p.Name] = wp1CF
+                    if not wp1 then
+                        wp1 = Instance.new("Part", markerFolder)
+                        wp1.Name = "WhitePart1_" .. p.Name
+                        wp1.Size = Vector3.new(10, 1, 10)
+                        wp1.Anchored = true
+                        wp1.CanCollide = true
+                        wp1.Material = Enum.Material.SmoothPlastic
+                        wp1.Color = Color3.fromRGB(255, 255, 255)
+                        wp1.Transparency = 0.15
+                    end
+                    wp1.CFrame = wp1CF
+                else
+                    if wp1 then wp1:Destroy() end
+                    Core.WhitePart1[p.Name] = nil
+                end
+
+                -- ===== WHITE PART 2 (trên Beanbag, Y = WhitePart1) =====
+                local wp2 = markerFolder:FindFirstChild("WhitePart2_" .. p.Name)
+                if insideCF and beanbag then
+                    local wp1Y = insideCF.Position.Y + Core.WhitePart1Offset
+                    local wp2CF = CFrame.new(beanbag.Position.X, wp1Y, beanbag.Position.Z)
+                    Core.WhitePart2[p.Name] = wp2CF
+                    if not wp2 then
+                        wp2 = Instance.new("Part", markerFolder)
+                        wp2.Name = "WhitePart2_" .. p.Name
+                        wp2.Size = Vector3.new(10, 1, 10)
+                        wp2.Anchored = true
+                        wp2.CanCollide = true
+                        wp2.Material = Enum.Material.SmoothPlastic
+                        wp2.Color = Color3.fromRGB(200, 255, 200)
+                        wp2.Transparency = 0.15
+                    end
+                    wp2.CFrame = wp2CF
+                else
+                    if wp2 then wp2:Destroy() end
+                    Core.WhitePart2[p.Name] = nil
                 end
             end
         end
@@ -517,7 +611,7 @@ _G.UtilityInternal = {
     getRunId = function() return runId end,
     nextRunId = function() runId += 1 return runId end
 }
-print("Loaded Part 1B!")-- ============================================
+print("Loaded Part 1B! (FULL FIXED)")-- ============================================
 -- PART 1C: AUTO BUILD + CANCEL + NOCLIP
 -- Chạy sau Part 1B
 -- ============================================
@@ -549,7 +643,7 @@ local function jumpTwice(id, checkBuild, waitSecond)
     return true
 end
 
--- ===== NOCLIP =====
+-- NOCLIP
 local noclipConn = nil
 local function setNoclip(enabled)
     if noclipConn then noclipConn:Disconnect() noclipConn = nil end
@@ -682,7 +776,7 @@ end
 _G.UtilityInternal.setBusy = setBusy
 _G.UtilityInternal.setGhostCF = setGhostCF
 _G.UtilityInternal.setNoclip = setNoclip
-print("Loaded Part 1C!")-- ============================================
+print("Loaded Part 1C! (FULL FIXED)")-- ============================================
 -- PART 1D: FLOAT + LOAD DOOR
 -- Chạy sau Part 1C
 -- ============================================
@@ -828,8 +922,8 @@ end
 _G.UtilityInternal.setPlayerFloat = setPlayerFloat
 _G.UtilityInternal.floatWalkToCF = floatWalkToCF
 _G.UtilityInternal.waitUntilSteppedOnATM = waitUntilSteppedOnATM
-print("Loaded Part 1D!")-- ============================================
--- PART 1E: NOTIFY + SKY RETREAT + AUTO DELETE + INSTANT ATM
+print("Loaded Part 1D! (FULL FIXED)")-- ============================================
+-- PART 1E: NOTIFY + RETREAT + INSTANT ATM (CÁCH C)
 -- Chạy sau Part 1D
 -- ============================================
 local Players     = game:GetService("Players")
@@ -875,20 +969,6 @@ local function showSystemNotify(msg, duration, isSuccess)
         end
         if sg and sg.Parent then sg:Destroy() end
     end)
-end
-
-local function hasTightSecurity(target)
-    local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(target.Name.."-tycoon")
-    if not t then return false end
-    local key = tostring(Core.SecurityItemName or ""):lower()
-    for _, obj in ipairs(t:GetDescendants()) do
-        if obj.Name:lower():find(key,1,true) then
-            if obj:IsA("BasePart") then
-                if obj.Transparency < 1 then return true end
-            else return true end
-        end
-    end
-    return false
 end
 
 local function skyRetreat(target, cb)
@@ -955,7 +1035,6 @@ task.spawn(function()
     while task.wait(10) do pcall(function() autoDeleteParts() end) end
 end)
 
--- XÓA LastFloorFoundation[5] CỦA TARGET
 local function deleteTargetFloor5(target)
     if not target or target == me then return 0 end
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
@@ -972,7 +1051,7 @@ local function deleteTargetFloor5(target)
 end
 
 -- ============================================
--- INSTANT ATM SEQUENCE (FULL FLOW)
+-- INSTANT ATM SEQUENCE (CÁCH C)
 -- ============================================
 local function isAnyEventOn()
     return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain
@@ -993,12 +1072,12 @@ function Core.InstantATMSequence(target, cb, onDel)
     local aCF, myCF          = Core.ATM[target.Name], Core.ATM[me.Name]
     local myPartCF           = Core.PartTycoon1[me.Name]
 
-    local targetPlantCF   = Core.SpecialPlant[target.Name]
-    local targetStairsCF  = Core.SpecialStairs[target.Name]
-    local myStairsCF      = Core.MySpecialStairs
-    local targetCrowCF    = Core.CrowPart[target.Name]
-
-    local hasBothSpecial = targetPlantCF and targetStairsCF
+    -- Part Trắng 1, 2, Beanbag, Tree của target
+    local targetWP1     = Core.WhitePart1[target.Name]
+    local targetWP2     = Core.WhitePart2[target.Name]
+    local targetBeanbag = Core.BeanbagCF[target.Name]
+    local targetTree    = Core.TreePartCF[target.Name]
+    local targetMyWP1   = Core.MyWhitePart1
 
     task.spawn(function()
         local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
@@ -1025,8 +1104,25 @@ function Core.InstantATMSequence(target, cb, onDel)
                     r.CFrame = cf + Vector3.new(0, 3.5, 0)
                 end
             end
+            local function walk(cf, maxTime)
+                if not cf then return end
+                local char = me.Character
+                local hum2 = char and char:FindFirstChildOfClass("Humanoid")
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if not hum2 or not root then return end
+                hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
+                local deadline = os.clock() + (maxTime or 20)
+                while os.clock() < deadline do
+                    if abort() then break end
+                    local goal = Vector3.new(cf.X, root.Position.Y, cf.Z)
+                    if (goal - root.Position).Magnitude <= 4.5 then break end
+                    hum2:MoveTo(Vector3.new(cf.X, root.Position.Y, cf.Z))
+                    task.wait(0.08)
+                end
+                hum2:MoveTo(root.Position)
+            end
 
-            -- BƯỚC 1: Lao tới ATM target → nhảy 3 lần cướp
+            -- ===== PHASE 1: ATM target → nhảy 3 lần cướp =====
             if aCF then
                 Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
                 glideSpeed(aCF, id); if abort() then return end
@@ -1049,64 +1145,104 @@ function Core.InstantATMSequence(target, cb, onDel)
             -- XÓA LastFloorFoundation[5] của target
             deleteTargetFloor5(target)
 
-            -- BƯỚC 2: Nếu có đủ 2/2 part → ghost qua Plant + Stairs + ExtraWhite 800
-            if hasBothSpecial then
+            -- ===== PHASE 2: ATM → Tree.Part → Beanbag → Trắng 1 → Trắng 2 =====
+            if targetTree then
                 Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetPlantCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb); tpTo(targetPlantCF)
-                task.wait(0.3); if abort() then return end
-
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetStairsCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
-                Core.DisableGhostMode(true, cb); tpTo(targetStairsCF)
-                task.wait(0.3); if abort() then return end
-
-                local extraCF = Core.ExtraWhitePart[target.Name]
-                if extraCF then
-                    Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                    glideSpeed(extraCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
-                    Core.DisableGhostMode(true, cb); tpTo(extraCF)
-                    task.wait(0.3); if abort() then return end
-                end
-            end
-
-            -- BƯỚC 3: Kéo ra CrowPart 300 studs
-            if targetCrowCF then
-                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
-                glideSpeed(targetCrowCF + Vector3.new(0, 3.5, 0), id); if abort() then return end
+                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
                 Core.DisableGhostMode(true, cb)
-                tpTo(targetCrowCF)
-                task.wait(0.3); if abort() then return end
+                tpTo(targetTree); task.wait(0.2); if abort() then return end
             end
 
-            -- BƯỚC 4: Bật FLOAT lơ lửng + chạy về
-            local stopFloat = setPlayerFloat(true, targetCrowCF and targetCrowCF.Position.Y or nil)
-            task.wait(0.15); if abort() then if stopFloat then stopFloat() end return end
-
-            local runBackCF = hasBothSpecial and (myStairsCF or myPartCF) or myPartCF
-            if runBackCF then
-                if hasBothSpecial then setNoclip(true) end
-                local char = me.Character
-                local hum2 = char and char:FindFirstChildOfClass("Humanoid")
-                local root = char and char:FindFirstChild("HumanoidRootPart")
-                if hum2 and root then
-                    hum2.WalkSpeed = math.clamp(tonumber(Core.Speed) or 25, 16, 100)
-                    local deadline = os.clock() + 30
-                    while os.clock() < deadline do
-                        if abort() then break end
-                        local goal = Vector3.new(runBackCF.X, root.Position.Y, runBackCF.Z)
-                        if (goal - root.Position).Magnitude <= 4.5 then break end
-                        hum2:MoveTo(Vector3.new(runBackCF.X, root.Position.Y, runBackCF.Z))
-                        task.wait(0.08)
-                    end
-                    hum2:MoveTo(root.Position)
-                end
-                if hasBothSpecial then setNoclip(false) end
+            if targetBeanbag then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
             end
-            if stopFloat then stopFloat(); stopFloat = nil end
-            task.wait(0.15); if abort() then return end
 
-            -- BƯỚC 5: TP về ATM mình
+            if targetWP1 then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetWP1); task.wait(0.2); if abort() then return end
+            end
+
+            if targetWP2 then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetWP2 + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetWP2); task.wait(0.2); if abort() then return end
+            end
+
+            -- ===== PHASE 3: Trắng 2 → bật bóng đáp xuống Beanbag → Tree → ATM =====
+            if targetBeanbag then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
+            end
+
+            if targetTree then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetTree); task.wait(0.2); if abort() then return end
+            end
+
+            if aCF then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(aCF + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(aCF); task.wait(0.2); if abort() then return end
+            end
+
+            -- ===== PHASE 4: Đợi 1s → bật bóng nhảy 3 lần → về Tree → Beanbag → Trắng 2 → Trắng 1 =====
+            task.wait(1)
+            if abort() then return end
+
+            for i = 1, 3 do
+                if abort() then return end
+                local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                task.wait(1.05)
+            end
+
+            if targetTree then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetTree + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetTree); task.wait(0.2); if abort() then return end
+            end
+
+            if targetBeanbag then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetBeanbag + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetBeanbag); task.wait(0.2); if abort() then return end
+            end
+
+            if targetWP2 then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetWP2 + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetWP2); task.wait(0.2); if abort() then return end
+            end
+
+            if targetWP1 then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetWP1); task.wait(0.2); if abort() then return end
+            end
+
+            -- ===== PHASE 5: Trắng 1 → Trắng nhà mình → TP ATM mình =====
+            if targetMyWP1 then
+                Core.EnableGhostMode(cb); task.wait(0.2); if abort() then return end
+                glideSpeed(targetMyWP1 + Vector3.new(0,3.5,0), id); if abort() then return end
+                Core.DisableGhostMode(true, cb)
+                tpTo(targetMyWP1); task.wait(0.2); if abort() then return end
+            end
+
             if myCF then tpTo(myCF); task.wait(0.2); if abort() then return end end
 
             if getRunId() == id then nextRunId(); setBusy(false) end
@@ -1119,7 +1255,7 @@ end
 
 Core.showSystemNotify = showSystemNotify
 _G.UtilityInternal.showSystemNotify = showSystemNotify
-print("Loaded Part 1E!")-- ============================================
+print("Loaded Part 1E! (FULL FIXED - CÁCH C)")-- ============================================
 -- PART 2A: UI
 -- Chạy sau Part 1E
 -- ============================================
@@ -1425,7 +1561,7 @@ _G.UtilityUI = {
     iconBtn = iconBtn, statFrame = statFrame, scrollStat = scrollStat,
     FirebaseURL = FirebaseURL, HttpService = HttpService
 }
-print("Loaded Part 2A!")-- ============================================
+print("Loaded Part 2A! (FULL FIXED)")-- ============================================
 -- PART 2B: UI LOGIC
 -- Chạy sau Part 2A
 -- ============================================
@@ -1681,4 +1817,4 @@ Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan() end e
 Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayers() end)
 refreshPlayers()
 
-print("Loaded Part 2B! ✅ FULL SCRIPT READY")
+print("Loaded Part 2B! (FULL FIXED) ✅ ALL PARTS READY")
