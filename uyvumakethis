@@ -108,8 +108,7 @@ function Core.ToggleShowNameTycoon()
 end
 
 _G.UtilityCore, _G.UtilityMarkerFolder, _G.IsHihaAdmin = Core, markerFolder, isAdmin
-print("Loaded Part 1A!")
-local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
+print("Loaded Part 1A!")local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCore
 if not Core then warn("Chua chay 1A!") return end
 local ghost, conn, runId, hookedTycoons = nil, nil, 0, {}
@@ -282,8 +281,7 @@ local function glideSpeed(cf, id)
 end
 
 _G.UtilityInternal = { glideSpeed = glideSpeed, getGhost = function() return ghost end, getRunId = function() return runId end, nextRunId = function() runId += 1 return runId end }
-print("Loaded Part 1B!")
-local Players = game:GetService("Players")
+print("Loaded Part 1B!")local Players = game:GetService("Players")
 local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Core or not Internal then warn("Chua chay 1B!") return end
 local glideSpeed, getGhost, getRunId, nextRunId = Internal.glideSpeed, Internal.getGhost, Internal.getRunId, Internal.nextRunId
@@ -385,8 +383,7 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C!")
-local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+print("Loaded Part 1C!")local Players, RunService = game:GetService("Players"), game:GetService("RunService")
 local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Internal or not Internal.setBusy then warn("Chua chay 1C!") return end
 local glideSpeed, getRunId, nextRunId, setBusy = Internal.glideSpeed, Internal.getRunId, Internal.nextRunId, Internal.setBusy
@@ -502,8 +499,7 @@ function Core.LoadDoorSequence(cb)
 end
 
 _G.UtilityInternal.setPlayerFloat, _G.UtilityInternal.waitUntilSteppedOnATM = setPlayerFloat, waitUntilSteppedOnATM
-print("Loaded Part 1D!")
-local Players, TS, CoreGui = game:GetService("Players"), game:GetService("TweenService"), game:GetService("CoreGui")
+print("Loaded Part 1D!")local Players, TS, CoreGui = game:GetService("Players"), game:GetService("TweenService"), game:GetService("CoreGui")
 local me, Core, Int, folder = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal, _G.UtilityMarkerFolder
 if not Int or not Int.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
 local getRunId, nextRunId, setBusy, setFloat, waitATM, glide = Int.getRunId, Int.nextRunId, Int.setBusy, Int.setPlayerFloat, Int.waitUntilSteppedOnATM, Int.glideSpeed
@@ -625,8 +621,7 @@ function Core.InstantATMSequence(target, cb)
         rstSpd(); if getRunId() == id then nextRunId(); setBusy(false) end
     end)
 end
-print("Loaded Part 1E!")
-local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
+print("Loaded Part 1E!")local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
@@ -665,8 +660,7 @@ task.spawn(function() pcall(function()
 end) end)
 
 _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
-print("Loaded Part 2A-1!")
-local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-1!")local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chua chay 2A-1!") return end
 local gp, style, makeLbl, makeBtn, drag = UI.gp, UI.style, UI.makeLbl, UI.makeBtn, UI.drag
 
@@ -712,8 +706,7 @@ local joinBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Joi
 local fightBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Fight Boss", Color3.fromRGB(210,110,20), 15, 8); style(fightBossBtn, 8, Color3.fromRGB(255,180,60), 1.5); fightBossBtn.Visible = false
 
 UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.bLbl, UI.joinBossBtn, UI.fightBossBtn, UI.devGui, UI.pcBtn, UI.mbBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, bLbl, joinBossBtn, fightBossBtn, devGui, pcBtn, mbBtn
-print("Loaded Part 2A-2!")
-local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-2!")local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
 local style, makeLbl, makeBtn, drag, sg, ms = UI.style, UI.makeLbl, UI.makeBtn, UI.drag, UI.sg, UI.ms
 
@@ -741,8 +734,7 @@ local stF = Instance.new("Frame", sg); stF.Size, stF.Position, stF.BackgroundCol
 local scS = Instance.new("ScrollingFrame", stF); scS.Size, scS.Position, scS.BackgroundTransparency, scS.BorderSizePixel, scS.ScrollBarThickness, scS.AutomaticCanvasSize = UDim2.new(1,-10,1,-32), UDim2.new(0,5,0,28), 1, 0, 3, Enum.AutomaticSize.Y; Instance.new("UIListLayout", scS).Padding = UDim.new(0,4)
 UI.stF, UI.stTitle, UI.clSt, UI.scS = stF, makeLbl(stF, UDim2.new(1,0,0,24), UDim2.new(), "NGƯỜI CHƠI ĐÃ DÙNG", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13), makeBtn(stF, UDim2.new(0,20,0,20), UDim2.new(1,-24,0,4), "X", Color3.fromRGB(200,50,50), 11, 4), scS
 UI.ico = Instance.new("ImageButton", sg); UI.ico.Size, UI.ico.Position, UI.ico.BackgroundColor3, UI.ico.Image, UI.ico.ImageColor3, UI.ico.Visible = UDim2.new(0,52,0,52), UDim2.new(0,20,0,20), Color3.fromRGB(12,12,15), "rbxassetid://6031090990", Color3.fromRGB(255,215,0), false; style(UI.ico, 26, Color3.fromRGB(255,215,0), 2); drag(UI.ico, UI.ico)
-print("Loaded Part 2A-3!")
-local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-3!")local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
 local TARGET_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
@@ -846,8 +838,7 @@ UI.evsB.MouseButton1Click:Connect(function()
     rLock()
 end)
 
-print("Loaded Part 2B-1!")
-local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2B-1!")local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
 if not Core or not Core.RLock then warn("Chua chay 2B-1!") return end
 local me, T, anyEv, rLock, applyLang = Players.LocalPlayer, Core.T, Core.AnyEv, Core.RLock, Core.ApplyLanguage
 
@@ -931,8 +922,7 @@ Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan("Patrol") end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
 refreshPlayers(); rLock()
-print("Loaded FULL Part 2B-2!")
-local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
+print("Loaded FULL Part 2B-2!")local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
 
@@ -1001,8 +991,7 @@ UI.fightBossBtn.MouseButton1Click:Connect(function()
         end
     end)
 end)
-print("Loaded FULL Part 2C!")
-local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
+print("Loaded FULL Part 2C!")local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.fightBossBtn then warn("Chua chay 2C!") return end
 
