@@ -21,6 +21,30 @@ local function mkPart(name, sz, col, tr, canCol)
     return p
 end
 
+function Core.SetStaticMarker(kind, playerName, cf)
+    local mName = kind .. "_" .. playerName
+    local old = markerFolder:FindFirstChild(mName)
+    if not cf then
+        if old then old:Destroy() end
+        return nil
+    end
+    local p = mkPart(mName, Vector3.new(1, 1, 1), Color3.fromRGB(255, 255, 255), 1, false)
+    p.CFrame = cf
+    return p
+end
+
+function Core.ClearAllMarkersFor(playerName)
+    for _, prefix in ipairs({"Inside_", "WP1_", "WP2_", "SeatMarker_", "TreeMarker_"}) do
+        local m = markerFolder:FindFirstChild(prefix .. playerName)
+        if m then m:Destroy() end
+    end
+    Core.Front[playerName], Core.Inside[playerName], Core.ATM[playerName] = nil, nil, nil
+    Core.WhitePart1[playerName], Core.WhitePart2[playerName] = nil, nil
+    Core.BeanbagCF[playerName], Core.TreePartCF[playerName] = nil, nil
+    if Core.Verified then Core.Verified[playerName] = nil end
+    if playerName == me.Name then Core.MyWhitePart1 = nil end
+end
+
 local function findSeatCF(t)
     if not t then return nil end
     local parts = t:FindFirstChild("Parts")
@@ -52,12 +76,8 @@ function Core.SyncMarkersFor(p)
         end
     end
 
-    local inPart, wp1, wp2 = markerFolder:FindFirstChild("Inside_"..p.Name), markerFolder:FindFirstChild("WP1_"..p.Name), markerFolder:FindFirstChild("WP2_"..p.Name)
-
     if not t then
-        for _, o in ipairs({inPart, wp1, wp2}) do if o then o:Destroy() end end
-        Core.Front[p.Name], Core.Inside[p.Name], Core.ATM[p.Name], Core.WhitePart1[p.Name], Core.WhitePart2[p.Name], Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name] = nil,nil,nil,nil,nil,nil,nil
-        if p == me then Core.MyWhitePart1 = nil end
+        Core.ClearAllMarkersFor(p.Name)
         return
     end
 
@@ -67,6 +87,8 @@ function Core.SyncMarkersFor(p)
     Core.Front[p.Name] = Core.Front[p.Name] or insideCF
 
     local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.OffsetY, 0))
+    local inPart, wp2 = markerFolder:FindFirstChild("Inside_"..p.Name), markerFolder:FindFirstChild("WP2_"..p.Name)
+
     if p == me then
         Core.MyWhitePart1 = wp1CF
         mkPart("WP1_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(0,255,140), 0.2, true).CFrame = wp1CF
@@ -75,15 +97,22 @@ function Core.SyncMarkersFor(p)
         Core.WhitePart1[p.Name] = wp1CF
         mkPart("WP1_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp1CF
 
-        local seatCF = findSeatCF(t) or Core.BeanbagCF[p.Name]
+        local sMarker = markerFolder:FindFirstChild("SeatMarker_"..p.Name)
+        local seatCF = (sMarker and sMarker.CFrame) or findSeatCF(t) or Core.BeanbagCF[p.Name]
         if seatCF then
             Core.BeanbagCF[p.Name] = seatCF
+            Core.SetStaticMarker("SeatMarker", p.Name, seatCF)
             local wp2CF = CFrame.new(seatCF.Position.X, wp1CF.Position.Y, seatCF.Position.Z)
             Core.WhitePart2[p.Name] = wp2CF
             mkPart("WP2_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp2CF
         else
             if wp2 then wp2:Destroy() end
             Core.WhitePart2[p.Name] = nil
+        end
+
+        local tMarker = markerFolder:FindFirstChild("TreeMarker_"..p.Name)
+        if tMarker then
+            Core.TreePartCF[p.Name] = tMarker.CFrame
         end
     end
 
@@ -112,7 +141,7 @@ print("Loaded Part 1A!")
 local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCore
 if not Core then warn("Chua chay 1A!") return end
-local ghost, conn, runId, hookedTycoons = nil, nil, 0, {}
+local ghost, conn, runId, hookedTycoons, lastTycoonRef = nil, nil, 0, {}, {}
 
 function Core.CanTeleportTo(p) return p ~= nil and p ~= me end
 
@@ -128,15 +157,34 @@ function Core.InspectTycoon(p, context)
     end
 
     if not t then
-        if (context == "Load" or context == "Steal") and Core.showSystemNotify then
-            Core.showSystemNotify(Core.Lang == "EN" and ("Abnormal: "..p.Name.."'s house disappeared or reset!") or ("Bất thường: Nhà "..p.Name.." bị mất hoặc đã reset!"), 3, false)
+        if lastTycoonRef[p.Name] then
+            lastTycoonRef[p.Name] = nil
+            Core.ClearAllMarkersFor(p.Name)
+            if Core.showSystemNotify then
+                Core.showSystemNotify(Core.Lang == "EN" and ("Abnormal: "..p.Name.." reset/rebirthed house!") or ("Bất thường: "..p.Name.." vừa Rebirth hoặc mất nhà!"), 3, false)
+            end
         end
-        Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name], Core.ATM[p.Name] = nil, nil, nil
-        Core.SyncMarkersFor(p)
         return false, "NoTycoon"
     end
 
+    if lastTycoonRef[p.Name] and lastTycoonRef[p.Name] ~= t then
+        Core.ClearAllMarkersFor(p.Name)
+        if Core.showSystemNotify then
+            Core.showSystemNotify(Core.Lang == "EN" and (p.Name.." changed tycoon / rebirthed!") or (p.Name.." vừa đổi nhà hoặc Rebirth!"), 3, false)
+        end
+    end
+    lastTycoonRef[p.Name] = t
+
     local parts = t:FindFirstChild("Parts")
+    local folder = _G.UtilityMarkerFolder
+    local hasOldSeat = folder and folder:FindFirstChild("SeatMarker_"..p.Name)
+    if hasOldSeat and parts and #parts:GetChildren() <= 2 then
+        Core.ClearAllMarkersFor(p.Name)
+        if Core.showSystemNotify then
+            Core.showSystemNotify(Core.Lang == "EN" and (p.Name.." rebirthed! Markers cleared.") or (p.Name.." vừa Rebirth! Đã xóa marker cũ."), 3, false)
+        end
+    end
+
     if p ~= me and parts then
         local lff = parts:FindFirstChild("LastFloorFoundation")
         local roofPart = lff and lff:GetChildren()[6]
@@ -146,24 +194,20 @@ function Core.InspectTycoon(p, context)
     local foundSeat = Core.FindSeatCF and Core.FindSeatCF(t)
     if foundSeat then
         Core.BeanbagCF[p.Name] = foundSeat
-    elseif context == "Steal" and Core.BeanbagCF[p.Name] and parts and #parts:GetChildren() > 0 and #parts:GetChildren() < 3 then
-        Core.BeanbagCF[p.Name] = nil
-        if Core.showSystemNotify then
-            Core.showSystemNotify(Core.Lang == "EN" and ("Abnormal: "..p.Name.." just reset house & lost Seat!") or ("Bất thường: "..p.Name.." vừa reset nhà mất Seat!"), 3, false)
-        end
+        Core.SetStaticMarker("SeatMarker", p.Name, foundSeat)
     end
 
     if parts then
         local tp = parts:FindFirstChild("PlantDecor1") and parts.PlantDecor1:FindFirstChild("Tree") and parts.PlantDecor1.Tree:FindFirstChild("Part")
-        if tp and tp:IsA("BasePart") then Core.TreePartCF[p.Name] = tp.CFrame end
+        if tp and tp:IsA("BasePart") then
+            Core.TreePartCF[p.Name] = tp.CFrame
+            Core.SetStaticMarker("TreeMarker", p.Name, tp.CFrame)
+        end
     end
 
     local cc = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
     local atm = cc and cc:FindFirstChild("CollectorPart")
     local atmCF = atm and (atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()) or (cc and cc:GetPivot())
-    if not atmCF and (context == "Load" or context == "Steal") and Core.showSystemNotify then
-        Core.showSystemNotify(Core.Lang == "EN" and ("Abnormal: ATM not found for "..p.Name.."!") or ("Bất thường: Không tìm thấy ATM của "..p.Name.."!"), 3, false)
-    end
     Core.ATM[p.Name] = atmCF
 
     Core.SyncMarkersFor(p)
@@ -187,7 +231,7 @@ function Core.Scan(context)
                 end)
                 t.DescendantRemoving:Connect(function(obj)
                     if obj.Name == "Parts" then
-                        Core.BeanbagCF[p.Name], Core.TreePartCF[p.Name] = nil, nil
+                        Core.ClearAllMarkersFor(p.Name)
                         task.wait(0.15); Core.InspectTycoon(p, "Patrol")
                     end
                 end)
@@ -199,8 +243,17 @@ function Core.Scan(context)
     local folder = _G.UtilityMarkerFolder
     if folder then
         for _, m in ipairs(folder:GetChildren()) do
-            local owner = m.Name:gsub("^WP1_", ""):gsub("^WP2_", ""):gsub("^Inside_", "")
-            if not activeNames[owner] then m:Destroy() end
+            local owner = m.Name
+                :gsub("^WP1_", "")
+                :gsub("^WP2_", "")
+                :gsub("^Inside_", "")
+                :gsub("^SeatMarker_", "")
+                :gsub("^TreeMarker_", "")
+            if not activeNames[owner] then
+                m:Destroy()
+                lastTycoonRef[owner] = nil
+                if Core.Verified then Core.Verified[owner] = nil end
+            end
         end
     end
 
@@ -214,7 +267,19 @@ task.spawn(function()
         tycoons.ChildAdded:Connect(function() task.wait(0.3); Core.Scan("Patrol") end)
         tycoons.ChildRemoved:Connect(function() task.wait(0.2); Core.Scan("Patrol") end)
     end
-    while task.wait(10) do Core.Scan("Patrol") end
+    while task.wait(10) do
+        Core.Scan("Patrol")
+        if Core.HasLoadedTycoon and not Core.IsBusy then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= me and not (Core.Verified and Core.Verified[p.Name]) and Core.ATM[p.Name] then
+                    if Core.showSystemNotify then
+                        Core.showSystemNotify(Core.Lang == "EN" and ("New player detected: "..p.Name.."! Click Load Tycoon to scan.") or ("Phát hiện người mới: "..p.Name.."! Bấm Load Tycoon để quét."), 3, false)
+                    end
+                    break
+                end
+            end
+        end
+    end
 end)
 
 function Core.DisableGhostMode(tp, cb)
@@ -385,8 +450,7 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C!")
-local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+print("Loaded Part 1C!")local Players, RunService = game:GetService("Players"), game:GetService("RunService")
 local me, Core, Int = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Int or not Int.setBusy then warn("Chua chay 1C!") return end
 local glideSpeed, getRunId, nextRunId, setBusy = Int.glideSpeed, Int.getRunId, Int.nextRunId, Int.setBusy
@@ -456,7 +520,6 @@ function Core.LoadDoorSequence(cb)
                             glideSpeed(targetCF + Vector3.new(0, 3, 0), id)
                             if getRunId() ~= id then return end
 
-                            -- Tăng lên tối đa 5 giây (10 lần x 0.5s) để quét cả Seat lẫn Bồn Cây
                             for i = 1, 10 do
                                 if getRunId() ~= id then return end
                                 task.wait(0.5)
@@ -464,15 +527,19 @@ function Core.LoadDoorSequence(cb)
                                 if Core.BeanbagCF[p.Name] and Core.TreePartCF[p.Name] and Core.ATM[p.Name] then break end
                             end
 
-                            -- Kéo tới Seat nếu có
-                            if Core.BeanbagCF[p.Name] and (Core.BeanbagCF[p.Name].Position - targetCF.Position).Magnitude > 3 then
-                                glideSpeed(Core.BeanbagCF[p.Name] + Vector3.new(0, 3, 0), id)
-                                task.wait(0.3); Core.InspectTycoon(p, "Load")
+                            -- Kéo tới Seat nếu có -> Tạo ngay SeatMarker tàng hình 1x1x1
+                            if Core.BeanbagCF[p.Name] then
+                                if (Core.BeanbagCF[p.Name].Position - targetCF.Position).Magnitude > 3 then
+                                    glideSpeed(Core.BeanbagCF[p.Name] + Vector3.new(0, 3, 0), id)
+                                    task.wait(0.3); Core.InspectTycoon(p, "Load")
+                                end
+                                Core.SetStaticMarker("SeatMarker", p.Name, Core.BeanbagCF[p.Name])
                             end
 
-                            -- Kéo tới Bồn Cây và giữ liên tục trong 5 giây chống rơi void để map tải xong
+                            -- Kéo tới Bồn Cây -> Tạo ngay TreeMarker tàng hình 1x1x1 và giữ 5s tải map
                             if Core.TreePartCF[p.Name] then
                                 local treeCF = Core.TreePartCF[p.Name]
+                                Core.SetStaticMarker("TreeMarker", p.Name, treeCF)
                                 pcall(function() me:RequestStreamAroundAsync(treeCF.Position) end)
                                 glideSpeed(treeCF + Vector3.new(0, 3.5, 0), id)
 
@@ -653,8 +720,7 @@ function Core.InstantATMSequence(target, cb)
         rstSpd(); if getRunId() == id then nextRunId(); setBusy(false) end
     end)
 end
-print("Loaded Part 1E!")
-local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
+print("Loaded Part 1E!")local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
@@ -693,8 +759,7 @@ task.spawn(function() pcall(function()
 end) end)
 
 _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
-print("Loaded Part 2A-1!")
-local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-1!")local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chua chay 2A-1!") return end
 local gp, style, makeLbl, makeBtn, drag = UI.gp, UI.style, UI.makeLbl, UI.makeBtn, UI.drag
 
@@ -740,8 +805,7 @@ local joinBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Joi
 local fightBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Fight Boss", Color3.fromRGB(210,110,20), 15, 8); style(fightBossBtn, 8, Color3.fromRGB(255,180,60), 1.5); fightBossBtn.Visible = false
 
 UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.bLbl, UI.joinBossBtn, UI.fightBossBtn, UI.devGui, UI.pcBtn, UI.mbBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, bLbl, joinBossBtn, fightBossBtn, devGui, pcBtn, mbBtn
-print("Loaded Part 2A-2!")
-local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-2!")local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
 local style, makeLbl, makeBtn, drag, sg, ms = UI.style, UI.makeLbl, UI.makeBtn, UI.drag, UI.sg, UI.ms
 
@@ -769,8 +833,7 @@ local stF = Instance.new("Frame", sg); stF.Size, stF.Position, stF.BackgroundCol
 local scS = Instance.new("ScrollingFrame", stF); scS.Size, scS.Position, scS.BackgroundTransparency, scS.BorderSizePixel, scS.ScrollBarThickness, scS.AutomaticCanvasSize = UDim2.new(1,-10,1,-32), UDim2.new(0,5,0,28), 1, 0, 3, Enum.AutomaticSize.Y; Instance.new("UIListLayout", scS).Padding = UDim.new(0,4)
 UI.stF, UI.stTitle, UI.clSt, UI.scS = stF, makeLbl(stF, UDim2.new(1,0,0,24), UDim2.new(), "NGƯỜI CHƠI ĐÃ DÙNG", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13), makeBtn(stF, UDim2.new(0,20,0,20), UDim2.new(1,-24,0,4), "X", Color3.fromRGB(200,50,50), 11, 4), scS
 UI.ico = Instance.new("ImageButton", sg); UI.ico.Size, UI.ico.Position, UI.ico.BackgroundColor3, UI.ico.Image, UI.ico.ImageColor3, UI.ico.Visible = UDim2.new(0,52,0,52), UDim2.new(0,20,0,20), Color3.fromRGB(12,12,15), "rbxassetid://6031090990", Color3.fromRGB(255,215,0), false; style(UI.ico, 26, Color3.fromRGB(255,215,0), 2); drag(UI.ico, UI.ico)
-print("Loaded Part 2A-3!")
-local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-3!")local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
 local TARGET_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
@@ -874,8 +937,7 @@ UI.evsB.MouseButton1Click:Connect(function()
     rLock()
 end)
 
-print("Loaded Part 2B-1!")
-local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2B-1!")local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
 if not Core or not Core.RLock then warn("Chua chay 2B-1!") return end
 local me, T, anyEv, rLock, applyLang = Players.LocalPlayer, Core.T, Core.AnyEv, Core.RLock, Core.ApplyLanguage
 
@@ -959,8 +1021,7 @@ Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan("Patrol") end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
 refreshPlayers(); rLock()
-print("Loaded FULL Part 2B-2!")
-local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
+print("Loaded FULL Part 2B-2!")local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
 
@@ -1029,8 +1090,7 @@ UI.fightBossBtn.MouseButton1Click:Connect(function()
         end
     end)
 end)
-print("Loaded FULL Part 2C!")
-local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
+print("Loaded FULL Part 2C!")local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.fightBossBtn then warn("Chua chay 2C!") return end
 
@@ -1084,8 +1144,7 @@ if UI.setFrame and UI.makeBtn and UI.style then
     end
 end
 
-print("Loaded FULL Part 2D!")
--- Part 2E: Auto Buy Card (Nằm ngay dưới Auto Build)
+print("Loaded FULL Part 2D!")-- Part 2E: Auto Buy Card (Nằm ngay dưới Auto Build)
 local Players, VIM = game:GetService("Players"), game:GetService("VirtualInputManager")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
