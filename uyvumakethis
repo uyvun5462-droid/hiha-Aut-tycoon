@@ -379,6 +379,47 @@ local function touchPart(part)
     end
 end
 
+-- Hàm kiểm tra triệt để nút Robux / Gamepass (Quét cả tên, biển hiệu TextLabel & thuộc tính)
+local BLOCKED_WORDS = {
+    "robux", "r$", "gamepass", "pass", "vip", "product", "devproduct",
+    "donate", "x2", "2x", "perm", "bundle", "pack", "starter", "admin"
+}
+
+local function isRobuxOrGamepassBtn(part)
+    local container = (part.Parent and part.Parent:IsA("Model")) and part.Parent or part
+    local checkText = (container.Name .. " " .. part.Name):lower()
+
+    -- Kiểm tra tất cả chữ hiển thị trên biển hiệu (BillboardGui / SurfaceGui / TextLabel)
+    for _, desc in ipairs(container:GetDescendants()) do
+        if desc:IsA("TextLabel") or desc:IsA("TextButton") then
+            checkText = checkText .. " " .. tostring(desc.Text):lower()
+        elseif desc:IsA("StringValue") then
+            checkText = checkText .. " " .. tostring(desc.Value):lower()
+        elseif desc:IsA("NumberValue") or desc:IsA("IntValue") then
+            local nLow = desc.Name:lower()
+            if nLow:find("robux") or nLow:find("pass") or nLow:find("product") then
+                return true
+            end
+        end
+    end
+
+    -- Kiểm tra Attributes gắn trên nút
+    for attrName, attrVal in pairs(container:GetAttributes()) do
+        local aLow = tostring(attrName):lower() .. " " .. tostring(attrVal):lower()
+        if aLow:find("robux") or aLow:find("pass") or aLow:find("product") or aLow:find("r$") then
+            return true
+        end
+    end
+
+    for _, word in ipairs(BLOCKED_WORDS) do
+        if checkText:find(word, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+
 function Core.ToggleAutoBuild(cb)
     Core.AutoBuild = not Core.AutoBuild
     if not Core.AutoBuild then nextRunId(); Core.DisableGhostMode(true, cb); setBusy(false) return end
@@ -397,11 +438,11 @@ function Core.ToggleAutoBuild(cb)
             local names, fb, prio = {}, nil, nil
             for _, obj in ipairs(btnsFolder:GetDescendants()) do
                 if obj:IsA("BasePart") and (obj:FindFirstChildOfClass("TouchTransmitter") or obj.Transparency < 1) then
-                    local low = (obj.Parent and obj.Parent.Name:lower() or "") .. obj.Name:lower()
-                    -- Bỏ qua các nút Robux / Gamepass
-                    if not low:find("robux") and not low:find("gamepass") and not low:find("vip") then
+                    -- Bỏ qua hoàn toàn mọi nút Robux / Gamepass / VIP
+                    if not isRobuxOrGamepassBtn(obj) then
+                        local low = ((obj.Parent and obj.Parent.Name or "") .. " " .. obj.Name):lower()
                         table.insert(names, obj:GetFullName())
-                        if not prio and (low:find("forest") or low:find("plant") or low:find("dropper")) then
+                        if not prio and (low:find("forest") or low:find("plant") or low:find("dropper") or low:find("upgrader") or low:find("conveyor")) then
                             prio = obj
                         end
                         if not fb then fb = obj end
@@ -456,7 +497,8 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C!")local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+print("Loaded Part 1C (Anti-Robux Button Fixed)!")
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
 local me, Core, Int = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Int or not Int.setBusy then warn("Chua chay 1C!") return end
 local glideSpeed, getRunId, nextRunId, setBusy = Int.glideSpeed, Int.getRunId, Int.nextRunId, Int.setBusy
