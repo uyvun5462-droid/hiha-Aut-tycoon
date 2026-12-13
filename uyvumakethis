@@ -160,7 +160,7 @@ print("Loaded Part 1A!")
 local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCore
 if not Core then warn("Chua chay 1A!") return end
-local ghost, conn, runId, hookedTycoons, lastTycoonRef = nil, nil, 0, {}, {}
+local ghost, conn, runId, lastTycoonRef = nil, nil, 0, {}
 
 function Core.CanTeleportTo(p)
     return p ~= nil and p ~= me and not Core.LockedPlayers[p.Name]
@@ -181,50 +181,66 @@ function Core.InspectTycoon(p, context)
         if lastTycoonRef[p.Name] then
             lastTycoonRef[p.Name] = nil
             Core.ClearAllMarkersFor(p.Name)
-            Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." rebirthed/lost house! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa Rebirth/mất nhà! Bấm Load Tycoon."))
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." lost house/rebirthed! Click Load Tycoon.") or (p.Name.." vừa mất nhà/Rebirth! Bấm Load Tycoon."))
         end
         return false, "NoTycoon"
     end
 
-    -- Phát hiện đổi sang lô đất khác hoặc tạo mới Tycoon (Rebirth)
+    -- Nếu đổi sang lô đất khác (Model Tycoon bị tạo mới)
     if lastTycoonRef[p.Name] and lastTycoonRef[p.Name] ~= t then
         Core.ClearAllMarkersFor(p.Name)
-        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." changed tycoon! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa đổi nhà! Bấm Load Tycoon."))
+        Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." changed tycoon! Click Load Tycoon.") or (p.Name.." vừa đổi nhà! Bấm Load Tycoon."))
     end
     lastTycoonRef[p.Name] = t
 
     local parts = t:FindFirstChild("Parts")
-    -- Phát hiện Rebirth tại chỗ: Trước đó đã có WhiteSmall1 nhưng giờ nhà bị reset trống
-    local hasOldSeat = Core.GetSmallWhiteCF(1, p.Name) ~= nil
-    if hasOldSeat and parts and #parts:GetChildren() <= 2 then
-        Core.ClearAllMarkersFor(p.Name)
-        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." rebirthed! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa Rebirth! Bấm Load Tycoon để quét lại."))
-    end
-
     if p ~= me and parts then
         local lff = parts:FindFirstChild("LastFloorFoundation")
         local roofPart = lff and lff:GetChildren()[6]
         if roofPart then pcall(function() roofPart:Destroy() end) end
     end
 
-    local foundSeat = Core.FindSeatCF and Core.FindSeatCF(t)
-    if foundSeat then
-        Core.BeanbagCF[p.Name] = foundSeat
-        Core.SetSmallWhitePart(1, p.Name, foundSeat)
+    local savedSeatCF = Core.GetSmallWhiteCF(1, p.Name)
+    local savedTreeCF = Core.GetSmallWhiteCF(2, p.Name)
+    local curSeatCF = Core.FindSeatCF and Core.FindSeatCF(t)
+    local tpObj = parts and parts:FindFirstChild("PlantDecor1") and parts.PlantDecor1:FindFirstChild("Tree") and parts.PlantDecor1.Tree:FindFirstChild("Part")
+    local curTreeCF = (tpObj and tpObj:IsA("BasePart")) and tpObj.CFrame or nil
+
+    -- Kiểm tra khi đang tuần tra (không phải lúc đang Load)
+    if p ~= me and context ~= "Load" then
+        -- 1. Phát hiện có Seat mới hoặc Bồn Cây mới mọc lên mà chưa tạo Part Trắng
+        if (curSeatCF and not savedSeatCF) or (curTreeCF and not savedTreeCF) then
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." built new Seat/Tree! Click Load Tycoon.") or (p.Name.." vừa có Seat/Bồn Cây mới! Bấm Load Tycoon."))
+        -- 2. Phát hiện Seat hoặc Bồn Cây đã lưu bị biến mất / lệch chỗ do Rebirth
+        elseif savedSeatCF and parts and #parts:GetChildren() <= 2 then
+            Core.ClearAllMarkersFor(p.Name)
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." lost Seat/Tree (Rebirth)! Click Load Tycoon.") or (p.Name.." bị mất Seat/Bồn Cây! Bấm Load Tycoon."))
+        elseif savedSeatCF and curSeatCF and (savedSeatCF.Position - curSeatCF.Position).Magnitude > 5 then
+            Core.ClearAllMarkersFor(p.Name)
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." Seat position changed! Click Load Tycoon.") or (p.Name.." đổi vị trí Seat! Bấm Load Tycoon."))
+        elseif savedTreeCF and curTreeCF and (savedTreeCF.Position - curTreeCF.Position).Magnitude > 5 then
+            Core.ClearAllMarkersFor(p.Name)
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." Tree position changed! Click Load Tycoon.") or (p.Name.." đổi vị trí Bồn Cây! Bấm Load Tycoon."))
+        end
     end
 
-    if parts then
-        local tp = parts:FindFirstChild("PlantDecor1") and parts.PlantDecor1:FindFirstChild("Tree") and parts.PlantDecor1.Tree:FindFirstChild("Part")
-        if tp and tp:IsA("BasePart") then
-            Core.TreePartCF[p.Name] = tp.CFrame
-            Core.SetSmallWhitePart(2, p.Name, tp.CFrame)
+    if curSeatCF then
+        Core.BeanbagCF[p.Name] = curSeatCF
+        if context == "Load" or not savedSeatCF then
+            Core.SetSmallWhitePart(1, p.Name, curSeatCF)
+        end
+    end
+
+    if curTreeCF then
+        Core.TreePartCF[p.Name] = curTreeCF
+        if context == "Load" or not savedTreeCF then
+            Core.SetSmallWhitePart(2, p.Name, curTreeCF)
         end
     end
 
     local cc = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
     local atm = cc and cc:FindFirstChild("CollectorPart")
-    local atmCF = atm and (atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()) or (cc and cc:GetPivot())
-    Core.ATM[p.Name] = atmCF
+    Core.ATM[p.Name] = atm and (atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()) or (cc and cc:GetPivot())
 
     Core.SyncMarkersFor(p)
     return true, (Core.BeanbagCF[p.Name] and "HasSeat" or "NoSeat")
@@ -237,22 +253,6 @@ function Core.Scan(context)
     if tycoons then
         for _, p in ipairs(Players:GetPlayers()) do
             activeNames[p.Name] = true
-            local t = tycoons:FindFirstChild(p.Name.."-tycoon")
-            if t and not hookedTycoons[t] then
-                hookedTycoons[t] = true
-                t.DescendantAdded:Connect(function(obj)
-                    if obj.Name == "Seat" or obj.Name == "Beanbag Chair" or obj.Name == "LastFloorFoundation" or obj.Name == "PlantDecor1" then
-                        task.wait(0.15); Core.InspectTycoon(p, "Patrol")
-                    end
-                end)
-                t.DescendantRemoving:Connect(function(obj)
-                    if obj.Name == "Parts" then
-                        Core.ClearAllMarkersFor(p.Name)
-                        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." reset house! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa reset nhà! Bấm Load Tycoon."))
-                        task.wait(0.15); Core.InspectTycoon(p, "Patrol")
-                    end
-                end)
-            end
             Core.InspectTycoon(p, context or "Patrol")
         end
     end
@@ -260,12 +260,7 @@ function Core.Scan(context)
     local folder = _G.UtilityMarkerFolder
     if folder then
         for _, m in ipairs(folder:GetChildren()) do
-            local owner = m.Name
-                :gsub("^WP1_", "")
-                :gsub("^WP2_", "")
-                :gsub("^Inside_", "")
-                :gsub("^WhiteSmall1_", "")
-                :gsub("^WhiteSmall2_", "")
+            local owner = m.Name:gsub("^WP1_",""):gsub("^WP2_",""):gsub("^Inside_",""):gsub("^WhiteSmall1_",""):gsub("^WhiteSmall2_","")
             if not activeNames[owner] then
                 m:Destroy()
                 lastTycoonRef[owner] = nil
@@ -280,17 +275,12 @@ end
 
 Core.Scan("Patrol")
 task.spawn(function()
-    local tycoons = workspace:FindFirstChild("World") and workspace.World:WaitForChild("Tycoons", 10)
-    if tycoons then
-        tycoons.ChildAdded:Connect(function() task.wait(0.3); Core.Scan("Patrol") end)
-        tycoons.ChildRemoved:Connect(function() task.wait(0.2); Core.Scan("Patrol") end)
-    end
     while task.wait(10) do
         Core.Scan("Patrol")
         if Core.HasLoadedTycoon and not Core.IsBusy then
             for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= me and not Core.Verified[p.Name] and Core.ATM[p.Name] then
-                    Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("New player: "..p.Name.."! Locked until Load Tycoon.") or ("Người chơi mới: "..p.Name.."! Đã khóa, bấm Load Tycoon để mở."))
+                if p ~= me and not Core.Verified[p.Name] and Core.ATM[p.Name] and not Core.LockedPlayers[p.Name] then
+                    Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("New player: "..p.Name.."! Locked until Load Tycoon.") or ("Người mới: "..p.Name.."! Đã khóa, bấm Load Tycoon."))
                     break
                 end
             end
@@ -1024,20 +1014,29 @@ end
 local function refreshPlayers()
     if Core.IsBusy then return end
     for _, c in ipairs(UI.scr:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-    local cnt, can = 0, (not Core.IsBusy) and (not anyEv()) and (Core.Device == "PC" or Core.HasLoadedTycoon)
+    local cnt, baseCan = 0, (not Core.IsBusy) and (not anyEv()) and (Core.Device == "PC" or Core.HasLoadedTycoon)
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= me then
             cnt += 1
-            local b = UI.makeBtn(UI.scr, UDim2.new(0,105,0,34), UDim2.new(), p.DisplayName or p.Name, Color3.fromRGB(55,55,72), 12, 6)
-            UI.style(b, 6, Color3.fromRGB(110,110,140), 1); b.ZIndex, b.Active, b.TextTransparency = 5, can, can and 0 or 0.5
+            local isLocked = Core.LockedPlayers and Core.LockedPlayers[p.Name]
+            local dispName = p.DisplayName or p.Name
+            local btnCol = isLocked and Color3.fromRGB(45, 45, 50) or Color3.fromRGB(55, 55, 72)
+            local b = UI.makeBtn(UI.scr, UDim2.new(0,110,0,34), UDim2.new(), dispName, btnCol, 12, 6)
+            UI.style(b, 6, isLocked and Color3.fromRGB(75, 75, 85) or Color3.fromRGB(110, 110, 140), 1)
+            b.TextColor3 = isLocked and Color3.fromRGB(130, 130, 140) or Color3.new(1, 1, 1)
+            b.ZIndex, b.Active, b.TextTransparency = 5, true, (baseCan and not isLocked) and 0 or 0.35
             b.MouseButton1Click:Connect(function()
                 if anyEv() then if Core.showSystemNotify then Core.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
                 if Core.Device == "Mobile" and not Core.HasLoadedTycoon then if Core.showSystemNotify then Core.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end return end
+                if Core.LockedPlayers and Core.LockedPlayers[p.Name] then
+                    if Core.showSystemNotify then Core.showSystemNotify(T("Nhà "..p.Name.." bị lỗi Seat/Bồn Cây! Bấm Load Tycoon để mở.", "Seat/Tree changed for "..p.Name.."! Click Load Tycoon."), 3, false) end
+                    return
+                end
                 if not Core.IsBusy then Core.InstantATMSequence(p) end
             end)
         end
     end
-    UI.scr.CanvasSize, UI.scr.Visible, UI.emp.Visible = UDim2.new(0, cnt*112+12, 0, 0), (cnt > 0), (cnt == 0)
+    UI.scr.CanvasSize, UI.scr.Visible, UI.emp.Visible = UDim2.new(0, cnt*117+12, 0, 0), (cnt > 0), (cnt == 0)
 end
 
 UI.stB.MouseButton1Click:Connect(function()
@@ -1060,7 +1059,8 @@ Core.OnListUpdated = refreshPlayers
 Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan("Patrol") end end)
 Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
 refreshPlayers(); rLock()
-print("Loaded FULL Part 2B-2!")local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
+print("Loaded FULL Part 2B-2!")
+local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
 
