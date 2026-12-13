@@ -22,14 +22,10 @@ local function mkPart(name, sz, col, tr, canCol)
     return p
 end
 
--- Tạo Part Trắng Nhỏ 1 (Seat) & Part Trắng Nhỏ 2 (Bồn Cây)
 function Core.SetSmallWhitePart(num, playerName, cf)
     local mName = "WhiteSmall" .. tostring(num) .. "_" .. playerName
     local old = markerFolder:FindFirstChild(mName)
-    if not cf then
-        if old then old:Destroy() end
-        return nil
-    end
+    if not cf then if old then old:Destroy() end return nil end
     local p = mkPart(mName, Vector3.new(2, 0.6, 2), Color3.fromRGB(255, 255, 255), 0.15, false)
     p.CFrame = cf
     return p
@@ -44,12 +40,8 @@ function Core.LockPlayerName(playerName, reasonMsg)
     if not playerName or playerName == me.Name then return end
     Core.LockedPlayers[playerName] = true
     Core.Verified[playerName] = false
-    if reasonMsg and Core.showSystemNotify then
-        Core.showSystemNotify(reasonMsg, 3, false)
-    end
-    if not Core.IsBusy and Core.OnListUpdated then
-        Core.OnListUpdated()
-    end
+    if reasonMsg and Core.showSystemNotify then Core.showSystemNotify(reasonMsg, 3, false) end
+    if not Core.IsBusy and Core.OnListUpdated then Core.OnListUpdated() end
 end
 
 function Core.ClearAllMarkersFor(playerName)
@@ -76,9 +68,7 @@ local function findSeatCF(t)
     local anySeat = (parts and parts:FindFirstChildWhichIsA("Seat", true)) or t:FindFirstChildWhichIsA("Seat", true)
     if anySeat and anySeat:IsA("BasePart") then return anySeat.CFrame end
     for _, obj in ipairs(t:GetDescendants()) do
-        if obj:IsA("BasePart") and (obj.Name:lower():find("seat") or obj.Name:lower():find("beanbag")) then
-            return obj.CFrame
-        end
+        if obj:IsA("BasePart") and (obj.Name:lower():find("seat") or obj.Name:lower():find("beanbag")) then return obj.CFrame end
     end
     return nil
 end
@@ -95,10 +85,7 @@ function Core.SyncMarkersFor(p)
         end
     end
 
-    if not t then
-        Core.ClearAllMarkersFor(p.Name)
-        return
-    end
+    if not t then Core.ClearAllMarkersFor(p.Name) return end
 
     local ok, insideCF = pcall(function() return t:GetBoundingBox() end)
     insideCF = (ok and insideCF) or t:GetPivot()
@@ -162,9 +149,7 @@ local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCo
 if not Core then warn("Chua chay 1A!") return end
 local ghost, conn, runId, lastTycoonRef = nil, nil, 0, {}
 
-function Core.CanTeleportTo(p)
-    return p ~= nil and p ~= me and not Core.LockedPlayers[p.Name]
-end
+function Core.CanTeleportTo(p) return p ~= nil and p ~= me and not Core.LockedPlayers[p.Name] end
 
 function Core.InspectTycoon(p, context)
     local world = workspace:FindFirstChild("World")
@@ -186,7 +171,6 @@ function Core.InspectTycoon(p, context)
         return false, "NoTycoon"
     end
 
-    -- Nếu đổi sang lô đất khác (Model Tycoon bị tạo mới)
     if lastTycoonRef[p.Name] and lastTycoonRef[p.Name] ~= t then
         Core.ClearAllMarkersFor(p.Name)
         Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." changed tycoon! Click Load Tycoon.") or (p.Name.." vừa đổi nhà! Bấm Load Tycoon."))
@@ -206,12 +190,9 @@ function Core.InspectTycoon(p, context)
     local tpObj = parts and parts:FindFirstChild("PlantDecor1") and parts.PlantDecor1:FindFirstChild("Tree") and parts.PlantDecor1.Tree:FindFirstChild("Part")
     local curTreeCF = (tpObj and tpObj:IsA("BasePart")) and tpObj.CFrame or nil
 
-    -- Kiểm tra khi đang tuần tra (không phải lúc đang Load)
     if p ~= me and context ~= "Load" then
-        -- 1. Phát hiện có Seat mới hoặc Bồn Cây mới mọc lên mà chưa tạo Part Trắng
         if (curSeatCF and not savedSeatCF) or (curTreeCF and not savedTreeCF) then
             Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." built new Seat/Tree! Click Load Tycoon.") or (p.Name.." vừa có Seat/Bồn Cây mới! Bấm Load Tycoon."))
-        -- 2. Phát hiện Seat hoặc Bồn Cây đã lưu bị biến mất / lệch chỗ do Rebirth
         elseif savedSeatCF and parts and #parts:GetChildren() <= 2 then
             Core.ClearAllMarkersFor(p.Name)
             Core.LockPlayerName(p.Name, Core.Lang == "EN" and (p.Name.." lost Seat/Tree (Rebirth)! Click Load Tycoon.") or (p.Name.." bị mất Seat/Bồn Cây! Bấm Load Tycoon."))
@@ -226,16 +207,12 @@ function Core.InspectTycoon(p, context)
 
     if curSeatCF then
         Core.BeanbagCF[p.Name] = curSeatCF
-        if context == "Load" or not savedSeatCF then
-            Core.SetSmallWhitePart(1, p.Name, curSeatCF)
-        end
+        if context == "Load" or not savedSeatCF then Core.SetSmallWhitePart(1, p.Name, curSeatCF) end
     end
 
     if curTreeCF then
         Core.TreePartCF[p.Name] = curTreeCF
-        if context == "Load" or not savedTreeCF then
-            Core.SetSmallWhitePart(2, p.Name, curTreeCF)
-        end
+        if context == "Load" or not savedTreeCF then Core.SetSmallWhitePart(2, p.Name, curTreeCF) end
     end
 
     local cc = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
@@ -249,27 +226,21 @@ end
 function Core.Scan(context)
     local tycoons = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
     local activeNames = {}
-
     if tycoons then
         for _, p in ipairs(Players:GetPlayers()) do
             activeNames[p.Name] = true
             Core.InspectTycoon(p, context or "Patrol")
         end
     end
-
     local folder = _G.UtilityMarkerFolder
     if folder then
         for _, m in ipairs(folder:GetChildren()) do
             local owner = m.Name:gsub("^WP1_",""):gsub("^WP2_",""):gsub("^Inside_",""):gsub("^WhiteSmall1_",""):gsub("^WhiteSmall2_","")
             if not activeNames[owner] then
-                m:Destroy()
-                lastTycoonRef[owner] = nil
-                Core.LockedPlayers[owner] = nil
-                Core.Verified[owner] = nil
+                m:Destroy(); lastTycoonRef[owner] = nil; Core.LockedPlayers[owner] = nil; Core.Verified[owner] = nil
             end
         end
     end
-
     if not Core.IsBusy and Core.OnListUpdated then Core.OnListUpdated() end
 end
 
@@ -372,24 +343,16 @@ local function touchPart(part)
     if not root or not part or not part:IsA("BasePart") then return end
     if firetouchinterest then
         pcall(function()
-            firetouchinterest(root, part, 0)
-            task.wait(0.05)
-            firetouchinterest(root, part, 1)
+            firetouchinterest(root, part, 0); task.wait(0.05); firetouchinterest(root, part, 1)
         end)
     end
 end
 
--- Hàm kiểm tra triệt để nút Robux / Gamepass (Quét cả tên, biển hiệu TextLabel & thuộc tính)
-local BLOCKED_WORDS = {
-    "robux", "r$", "gamepass", "pass", "vip", "product", "devproduct",
-    "donate", "x2", "2x", "perm", "bundle", "pack", "starter", "admin"
-}
+local BLOCKED_WORDS = {"robux","r$","gamepass","pass","vip","product","devproduct","donate","x2","2x","perm","bundle","pack","starter","admin"}
 
-local function isRobuxOrGamepassBtn(part)
-    local container = (part.Parent and part.Parent:IsA("Model")) and part.Parent or part
-    local checkText = (container.Name .. " " .. part.Name):lower()
-
-    -- Kiểm tra tất cả chữ hiển thị trên biển hiệu (BillboardGui / SurfaceGui / TextLabel)
+local function isRobuxOrGamepassBtn(obj)
+    local container = (obj.Parent and obj.Parent:IsA("Model") and obj.Parent.Name ~= "PartButtons") and obj.Parent or obj
+    local checkText = (container.Name .. " " .. obj.Name):lower()
     for _, desc in ipairs(container:GetDescendants()) do
         if desc:IsA("TextLabel") or desc:IsA("TextButton") then
             checkText = checkText .. " " .. tostring(desc.Text):lower()
@@ -397,27 +360,35 @@ local function isRobuxOrGamepassBtn(part)
             checkText = checkText .. " " .. tostring(desc.Value):lower()
         elseif desc:IsA("NumberValue") or desc:IsA("IntValue") then
             local nLow = desc.Name:lower()
-            if nLow:find("robux") or nLow:find("pass") or nLow:find("product") then
-                return true
-            end
+            if nLow:find("robux") or nLow:find("pass") or nLow:find("product") then return true end
         end
     end
-
-    -- Kiểm tra Attributes gắn trên nút
     for attrName, attrVal in pairs(container:GetAttributes()) do
         local aLow = tostring(attrName):lower() .. " " .. tostring(attrVal):lower()
-        if aLow:find("robux") or aLow:find("pass") or aLow:find("product") or aLow:find("r$") then
-            return true
-        end
+        if aLow:find("robux") or aLow:find("pass") or aLow:find("product") or aLow:find("r$") then return true end
     end
-
     for _, word in ipairs(BLOCKED_WORDS) do
-        if checkText:find(word, 1, true) then
-            return true
+        if checkText:find(word, 1, true) then return true end
+    end
+    return false
+end
+
+-- Hàm tìm đúng BasePart nằm bên trong nút (ví dụ FirstFloorFountain hoặc các nút trong PartButtons)
+local function getButtonTouchPart(btnObj)
+    if not btnObj then return nil end
+    if btnObj:IsA("BasePart") then
+        return (btnObj:FindFirstChildOfClass("TouchTransmitter") or btnObj.Transparency < 1) and btnObj or nil
+    end
+    local best = nil
+    for _, d in ipairs(btnObj:GetDescendants()) do
+        if d:IsA("BasePart") and (d:FindFirstChildOfClass("TouchTransmitter") or d.Transparency < 1) then
+            if d.Name:lower():find("button") or d.Name:lower():find("touch") or d.Name:lower():find("head") or d:FindFirstChildOfClass("TouchTransmitter") then
+                return d
+            end
+            if not best then best = d end
         end
     end
-
-    return false
+    return best
 end
 
 function Core.ToggleAutoBuild(cb)
@@ -428,6 +399,26 @@ function Core.ToggleAutoBuild(cb)
 
     task.spawn(function()
         local function abort() return getRunId() ~= id or not Core.AutoBuild end
+
+        -- Hàm chạy tới ATM nhà mình & nhảy 2 lần để nhận tiền
+        local function collectMyATM()
+            Core.Scan("Patrol")
+            local myATM = Core.ATM[me.Name]
+            if not myATM or abort() then return end
+            Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
+            glideSpeed(myATM + Vector3.new(0, 2.5, 0), id); if abort() then return end
+            Core.DisableGhostMode(true, cb); task.wait(0.15)
+            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+            if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, myATM + Vector3.new(0, 2.5, 0) end
+            for i = 1, 2 do
+                if abort() then return end
+                if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                task.wait(0.85)
+            end
+        end
+
+        -- Hàm quét nút trong workspace.World.Tycoons[me.Name.."-tycoon"].Buttons.PartButtons
         local function getBtns()
             local world = workspace:FindFirstChild("World")
             local tycoons = world and world:FindFirstChild("Tycoons")
@@ -435,23 +426,37 @@ function Core.ToggleAutoBuild(cb)
             local btnsFolder = t and t:FindFirstChild("Buttons")
             if not btnsFolder then return "", nil end
 
+            local partBtns = btnsFolder:FindFirstChild("PartButtons") or btnsFolder
             local names, fb, prio = {}, nil, nil
-            for _, obj in ipairs(btnsFolder:GetDescendants()) do
-                if obj:IsA("BasePart") and (obj:FindFirstChildOfClass("TouchTransmitter") or obj.Transparency < 1) then
-                    -- Bỏ qua hoàn toàn mọi nút Robux / Gamepass / VIP
-                    if not isRobuxOrGamepassBtn(obj) then
-                        local low = ((obj.Parent and obj.Parent.Name or "") .. " " .. obj.Name):lower()
-                        table.insert(names, obj:GetFullName())
-                        if not prio and (low:find("forest") or low:find("plant") or low:find("dropper") or low:find("upgrader") or low:find("conveyor")) then
-                            prio = obj
+
+            -- Ưu tiên kiểm tra FirstFloorFountain trước nếu đang hiện
+            local fountain = partBtns:FindFirstChild("FirstFloorFountain")
+            if fountain and not isRobuxOrGamepassBtn(fountain) then
+                local fPart = getButtonTouchPart(fountain)
+                if fPart then prio = fPart end
+            end
+
+            -- Quét toàn bộ các nút bên trong PartButtons
+            for _, child in ipairs(partBtns:GetChildren()) do
+                if not isRobuxOrGamepassBtn(child) then
+                    local tPart = getButtonTouchPart(child)
+                    if tPart then
+                        table.insert(names, child:GetFullName())
+                        local low = child.Name:lower()
+                        if not prio and (low:find("fountain") or low:find("forest") or low:find("plant") or low:find("dropper")) then
+                            prio = tPart
                         end
-                        if not fb then fb = obj end
+                        if not fb then fb = tPart end
                     end
                 end
             end
+
             table.sort(names)
             return table.concat(names, "|"), (prio or fb)
         end
+
+        -- BƯỚC ĐẦU TIÊN: Chạm ATM nhà mình & nhảy 2 lần nhận tiền trước khi bắt đầu mua
+        collectMyATM()
 
         local lastSt, lastT = getBtns(), os.clock()
         while not abort() do
@@ -460,21 +465,12 @@ function Core.ToggleAutoBuild(cb)
                 lastSt, lastT = curSt, os.clock()
             end
 
-            -- Nếu không có nút hoặc kẹt quá 2.5s (thiếu tiền) -> Chạy về ATM nhận tiền
+            -- Nếu hết nút hoặc kẹt quá 2.5s (thiếu tiền) -> Chạm ATM nhà mình nhảy 2 lần
             if not target or (os.clock() - lastT >= 2.5) then
-                Core.Scan("Patrol")
-                if Core.ATM[me.Name] then
-                    Core.EnableGhostMode(cb); task.wait(0.15); if abort() then break end
-                    glideSpeed(Core.ATM[me.Name] + Vector3.new(0, 2.5, 0), id); if abort() then break end
-                    Core.DisableGhostMode(true, cb); task.wait(0.15)
-                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                    if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                    task.wait(0.8)
-                else
-                    task.wait(0.5)
-                end
+                collectMyATM()
                 lastSt, lastT = getBtns(), os.clock()
             elseif target and target.Parent then
+                -- Kéo tới đúng Part của nút đó (ví dụ FirstFloorFountain) để mua
                 Core.EnableGhostMode(cb); task.wait(0.12); if abort() then break end
                 glideSpeed(target.CFrame + Vector3.new(0, 2, 0), id); if abort() then break end
                 Core.DisableGhostMode(true, cb); task.wait(0.1)
@@ -497,7 +493,7 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C (Anti-Robux Button Fixed)!")
+print("Loaded Part 1C (ATM 2-Jump & PartButtons Fixed)!")
 local P,RS=game:GetService("Players"),game:GetService("RunService")
 local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
 if not I or not I.setBusy then warn("Chua chay 1C!") return end
@@ -795,7 +791,7 @@ local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:Ge
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
-local URL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
+local URL = "https://firebaseio.com"
 Core.Lang, Core.Device = Core.Lang or "VI", Core.Device or nil
 
 local gp = pcall(function() return CoreGui.Name end) and CoreGui or plr:WaitForChild("PlayerGui")
@@ -810,7 +806,6 @@ local function drag(f, df)
     UIS.InputChanged:Connect(function(i) if d and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local dl = i.Position - ds; f.Position = UDim2.new(sp.X.Scale, sp.X.Offset+dl.X, sp.Y.Scale, sp.Y.Offset+dl.Y) end end)
 end
 
--- Màn hình chờ
 local lg = Instance.new("ScreenGui", gp); lg.Name, lg.DisplayOrder, lg.IgnoreGuiInset = "HihaLoadingUI", 999, true
 local bg = Instance.new("Frame", lg); bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency = UDim2.new(1,0,1,0), Color3.new(0,0,0), 1
 local av = Instance.new("ImageLabel", bg); av.Size, av.Position, av.AnchorPoint, av.BackgroundTransparency = UDim2.new(0,95,0,95), UDim2.new(0.5,0,0.35,0), Vector2.new(0.5,0.5), 1; pcall(function() av.Image = Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
@@ -820,7 +815,6 @@ TS:Create(bg, TweenInfo.new(0.4), {BackgroundTransparency=0}):Play(); task.wait(
 local sc = Run.RenderStepped:Connect(function() if sp.Parent then sp.Rotation += 5 end end); task.wait((_G.IsHihaAdmin and _G.IsHihaAdmin()) and 1.5 or 3); sc:Disconnect()
 local fo = TS:Create(bg, TweenInfo.new(0.6), {BackgroundTransparency=1}); fo:Play(); fo.Completed:Wait(); lg:Destroy()
 
--- Ghi log Firebase
 task.spawn(function() pcall(function()
     local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
     if not req then return end
@@ -830,11 +824,11 @@ task.spawn(function() pcall(function()
 end) end)
 
 _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
-print("Loaded Part 2A-1!")local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-1!")
+local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chua chay 2A-1!") return end
 local gp, style, makeLbl, makeBtn, drag = UI.gp, UI.style, UI.makeLbl, UI.makeBtn, UI.drag
 
--- Bảng chọn Thiết Bị (Đen viền tím)
 local devGui = Instance.new("ScreenGui", gp); devGui.Name, devGui.DisplayOrder = "HihaDeviceUI", 998
 local devBox = Instance.new("Frame", devGui); devBox.Size, devBox.AnchorPoint, devBox.Position, devBox.BackgroundColor3 = UDim2.new(0,380,0,220), Vector2.new(0.5,0.5), UDim2.new(0.5,0,0.5,0), Color3.fromRGB(10,10,14); style(devBox, 12, Color3.fromRGB(145,60,235), 2.5); drag(devBox, devBox)
 local devTitle = makeLbl(devBox, UDim2.new(1,-110,0,32), UDim2.new(0,12,0,12), "Bạn Đang ở Thiết Bị Nào?", Color3.new(1,1,1), Enum.Font.GothamBlack, 15, Enum.TextXAlignment.Left)
@@ -854,7 +848,6 @@ devLangBtn.MouseButton1Click:Connect(function()
     devLangBtn.Text, devTitle.Text, pcLbl.Text, mbLbl.Text = en and "English" or "Vietnamese", en and "Which Device Are You On?" or "Bạn Đang ở Thiết Bị Nào?", en and "PC / Desktop" or "PC / Máy Tính", en and "Mobile / Phone" or "Điện Thoại"
 end)
 
--- Khung chính 3 Tab
 local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn, sg.Enabled = "FullUtilityUI", false, false
 local bp = Instance.new("Frame", sg); bp.Size, bp.AnchorPoint, bp.Position, bp.BackgroundColor3, bp.ClipsDescendants = UDim2.new(0,225,0,350), Vector2.new(1,0.5), UDim2.new(1,-6,0.5,0), Color3.fromRGB(12,12,15), true; style(bp, 10, Color3.fromRGB(80,80,100))
 local hdr = Instance.new("Frame", bp); hdr.Size, hdr.BackgroundTransparency = UDim2.new(1,0,0,42), 1; drag(bp, hdr)
@@ -876,7 +869,8 @@ local joinBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Joi
 local fightBossBtn = makeBtn(bp, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,85), "Fight Boss", Color3.fromRGB(210,110,20), 15, 8); style(fightBossBtn, 8, Color3.fromRGB(255,180,60), 1.5); fightBossBtn.Visible = false
 
 UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.bLbl, UI.joinBossBtn, UI.fightBossBtn, UI.devGui, UI.pcBtn, UI.mbBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, bLbl, joinBossBtn, fightBossBtn, devGui, pcBtn, mbBtn
-print("Loaded Part 2A-2!")local Core, UI = _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-2!")
+local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
 local style, makeLbl, makeBtn, drag, sg, ms = UI.style, UI.makeLbl, UI.makeBtn, UI.drag, UI.sg, UI.ms
 
@@ -904,7 +898,8 @@ local stF = Instance.new("Frame", sg); stF.Size, stF.Position, stF.BackgroundCol
 local scS = Instance.new("ScrollingFrame", stF); scS.Size, scS.Position, scS.BackgroundTransparency, scS.BorderSizePixel, scS.ScrollBarThickness, scS.AutomaticCanvasSize = UDim2.new(1,-10,1,-32), UDim2.new(0,5,0,28), 1, 0, 3, Enum.AutomaticSize.Y; Instance.new("UIListLayout", scS).Padding = UDim.new(0,4)
 UI.stF, UI.stTitle, UI.clSt, UI.scS = stF, makeLbl(stF, UDim2.new(1,0,0,24), UDim2.new(), "NGƯỜI CHƠI ĐÃ DÙNG", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13), makeBtn(stF, UDim2.new(0,20,0,20), UDim2.new(1,-24,0,4), "X", Color3.fromRGB(200,50,50), 11, 4), scS
 UI.ico = Instance.new("ImageButton", sg); UI.ico.Size, UI.ico.Position, UI.ico.BackgroundColor3, UI.ico.Image, UI.ico.ImageColor3, UI.ico.Visible = UDim2.new(0,52,0,52), UDim2.new(0,20,0,20), Color3.fromRGB(12,12,15), "rbxassetid://6031090990", Color3.fromRGB(255,215,0), false; style(UI.ico, 26, Color3.fromRGB(255,215,0), 2); drag(UI.ico, UI.ico)
-print("Loaded Part 2A-3!")local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2A-3!")
+local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
 local TARGET_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
@@ -1008,7 +1003,8 @@ UI.evsB.MouseButton1Click:Connect(function()
     rLock()
 end)
 
-print("Loaded Part 2B-1!")local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
+print("Loaded Part 2B-1!")
+local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
 if not Core or not Core.RLock then warn("Chua chay 2B-1!") return end
 local me, T, anyEv, rLock, applyLang = Players.LocalPlayer, Core.T, Core.AnyEv, Core.RLock, Core.ApplyLanguage
 
@@ -1171,7 +1167,8 @@ UI.fightBossBtn.MouseButton1Click:Connect(function()
         end
     end)
 end)
-print("Loaded FULL Part 2C!")local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
+print("Loaded FULL Part 2C!")
+local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.fightBossBtn then warn("Chua chay 2C!") return end
 
@@ -1225,7 +1222,7 @@ if UI.setFrame and UI.makeBtn and UI.style then
     end
 end
 
-print("Loaded FULL Part 2D!")-- Part 2E: Auto Buy Card (Delay 1.8s -> Gửi Remote Random 1-5 đúng 1 lần)
+print("Loaded FULL Part 2D!")
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
@@ -1320,7 +1317,6 @@ local function toggleAutoBuyCard()
     task.spawn(function()
         local function abort() return Int.getRunId() ~= id or not Core.AutoBuyCard end
 
-        -- Bay Ghost Mode tới máy bán thẻ (-80.38, 3.82, -232.13)
         Core.EnableGhostMode(); task.wait(0.15)
         if not abort() then
             pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end)
@@ -1331,7 +1327,6 @@ local function toggleAutoBuyCard()
             task.wait(0.15)
         end
 
-        -- Đặt nhân vật đứng đúng vị trí và đợi 1.8 giây
         local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
         if r0 and not abort() then
             r0.AssemblyLinearVelocity = Vector3.zero
@@ -1353,7 +1348,6 @@ local function toggleAutoBuyCard()
             end
         end
 
-        -- Gửi ngẫu nhiên 1 trong 5 Remote ĐÚNG 1 LẦN DUY NHẤT rồi hoàn tất
         if not abort() then
             local pick = math.random(1, 5)
             local ok = pcall(function() fireRandomCardRemote(pick) end)
@@ -1362,7 +1356,6 @@ local function toggleAutoBuyCard()
             end
         end
 
-        -- Tự động tắt nút & mở khóa sau khi gửi xong 1 lần
         if Int.getRunId() == id then
             Core.AutoBuyCard = false
             Int.nextRunId()
