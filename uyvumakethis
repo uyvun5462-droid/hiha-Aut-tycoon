@@ -8,6 +8,7 @@ if not isAdmin() and game.PlaceId ~= 17766213648 then me:Kick("Error: Unsupporte
 local Core = {
     IsGhostMode=false, IsBusy=false, AutoBuild=false, ShowNameTycoon=false, Speed=25, OffsetY=500,
     ATM={}, Front={}, Inside={}, WhitePart1={}, WhitePart2={}, BeanbagCF={}, TreePartCF={},
+    LockedPlayers={}, Verified={},
     MyWhitePart1=nil, EventStates={CardEvent=false, PvP=false, MoneyRain=false}
 }
 
@@ -21,27 +22,45 @@ local function mkPart(name, sz, col, tr, canCol)
     return p
 end
 
-function Core.SetStaticMarker(kind, playerName, cf)
-    local mName = kind .. "_" .. playerName
+-- Tạo Part Trắng Nhỏ 1 (Seat) & Part Trắng Nhỏ 2 (Bồn Cây)
+function Core.SetSmallWhitePart(num, playerName, cf)
+    local mName = "WhiteSmall" .. tostring(num) .. "_" .. playerName
     local old = markerFolder:FindFirstChild(mName)
     if not cf then
         if old then old:Destroy() end
         return nil
     end
-    local p = mkPart(mName, Vector3.new(1, 1, 1), Color3.fromRGB(255, 255, 255), 1, false)
+    local p = mkPart(mName, Vector3.new(2, 0.6, 2), Color3.fromRGB(255, 255, 255), 0.15, false)
     p.CFrame = cf
     return p
 end
 
+function Core.GetSmallWhiteCF(num, playerName)
+    local p = markerFolder:FindFirstChild("WhiteSmall" .. tostring(num) .. "_" .. playerName)
+    return p and p.CFrame or nil
+end
+
+function Core.LockPlayerName(playerName, reasonMsg)
+    if not playerName or playerName == me.Name then return end
+    Core.LockedPlayers[playerName] = true
+    Core.Verified[playerName] = false
+    if reasonMsg and Core.showSystemNotify then
+        Core.showSystemNotify(reasonMsg, 3, false)
+    end
+    if not Core.IsBusy and Core.OnListUpdated then
+        Core.OnListUpdated()
+    end
+end
+
 function Core.ClearAllMarkersFor(playerName)
-    for _, prefix in ipairs({"Inside_", "WP1_", "WP2_", "SeatMarker_", "TreeMarker_"}) do
+    for _, prefix in ipairs({"Inside_", "WP1_", "WP2_", "WhiteSmall1_", "WhiteSmall2_"}) do
         local m = markerFolder:FindFirstChild(prefix .. playerName)
         if m then m:Destroy() end
     end
     Core.Front[playerName], Core.Inside[playerName], Core.ATM[playerName] = nil, nil, nil
     Core.WhitePart1[playerName], Core.WhitePart2[playerName] = nil, nil
     Core.BeanbagCF[playerName], Core.TreePartCF[playerName] = nil, nil
-    if Core.Verified then Core.Verified[playerName] = nil end
+    Core.Verified[playerName] = nil
     if playerName == me.Name then Core.MyWhitePart1 = nil end
 end
 
@@ -97,11 +116,10 @@ function Core.SyncMarkersFor(p)
         Core.WhitePart1[p.Name] = wp1CF
         mkPart("WP1_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp1CF
 
-        local sMarker = markerFolder:FindFirstChild("SeatMarker_"..p.Name)
-        local seatCF = (sMarker and sMarker.CFrame) or findSeatCF(t) or Core.BeanbagCF[p.Name]
+        local seatCF = Core.GetSmallWhiteCF(1, p.Name) or findSeatCF(t) or Core.BeanbagCF[p.Name]
         if seatCF then
             Core.BeanbagCF[p.Name] = seatCF
-            Core.SetStaticMarker("SeatMarker", p.Name, seatCF)
+            Core.SetSmallWhitePart(1, p.Name, seatCF)
             local wp2CF = CFrame.new(seatCF.Position.X, wp1CF.Position.Y, seatCF.Position.Z)
             Core.WhitePart2[p.Name] = wp2CF
             mkPart("WP2_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp2CF
@@ -110,9 +128,10 @@ function Core.SyncMarkersFor(p)
             Core.WhitePart2[p.Name] = nil
         end
 
-        local tMarker = markerFolder:FindFirstChild("TreeMarker_"..p.Name)
-        if tMarker then
-            Core.TreePartCF[p.Name] = tMarker.CFrame
+        local treeCF = Core.GetSmallWhiteCF(2, p.Name) or Core.TreePartCF[p.Name]
+        if treeCF then
+            Core.TreePartCF[p.Name] = treeCF
+            Core.SetSmallWhitePart(2, p.Name, treeCF)
         end
     end
 
@@ -143,7 +162,9 @@ local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCo
 if not Core then warn("Chua chay 1A!") return end
 local ghost, conn, runId, hookedTycoons, lastTycoonRef = nil, nil, 0, {}, {}
 
-function Core.CanTeleportTo(p) return p ~= nil and p ~= me end
+function Core.CanTeleportTo(p)
+    return p ~= nil and p ~= me and not Core.LockedPlayers[p.Name]
+end
 
 function Core.InspectTycoon(p, context)
     local world = workspace:FindFirstChild("World")
@@ -160,29 +181,24 @@ function Core.InspectTycoon(p, context)
         if lastTycoonRef[p.Name] then
             lastTycoonRef[p.Name] = nil
             Core.ClearAllMarkersFor(p.Name)
-            if Core.showSystemNotify then
-                Core.showSystemNotify(Core.Lang == "EN" and ("Abnormal: "..p.Name.." reset/rebirthed house!") or ("Bất thường: "..p.Name.." vừa Rebirth hoặc mất nhà!"), 3, false)
-            end
+            Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." rebirthed/lost house! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa Rebirth/mất nhà! Bấm Load Tycoon."))
         end
         return false, "NoTycoon"
     end
 
+    -- Phát hiện đổi sang lô đất khác hoặc tạo mới Tycoon (Rebirth)
     if lastTycoonRef[p.Name] and lastTycoonRef[p.Name] ~= t then
         Core.ClearAllMarkersFor(p.Name)
-        if Core.showSystemNotify then
-            Core.showSystemNotify(Core.Lang == "EN" and (p.Name.." changed tycoon / rebirthed!") or (p.Name.." vừa đổi nhà hoặc Rebirth!"), 3, false)
-        end
+        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." changed tycoon! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa đổi nhà! Bấm Load Tycoon."))
     end
     lastTycoonRef[p.Name] = t
 
     local parts = t:FindFirstChild("Parts")
-    local folder = _G.UtilityMarkerFolder
-    local hasOldSeat = folder and folder:FindFirstChild("SeatMarker_"..p.Name)
+    -- Phát hiện Rebirth tại chỗ: Trước đó đã có WhiteSmall1 nhưng giờ nhà bị reset trống
+    local hasOldSeat = Core.GetSmallWhiteCF(1, p.Name) ~= nil
     if hasOldSeat and parts and #parts:GetChildren() <= 2 then
         Core.ClearAllMarkersFor(p.Name)
-        if Core.showSystemNotify then
-            Core.showSystemNotify(Core.Lang == "EN" and (p.Name.." rebirthed! Markers cleared.") or (p.Name.." vừa Rebirth! Đã xóa marker cũ."), 3, false)
-        end
+        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." rebirthed! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa Rebirth! Bấm Load Tycoon để quét lại."))
     end
 
     if p ~= me and parts then
@@ -194,14 +210,14 @@ function Core.InspectTycoon(p, context)
     local foundSeat = Core.FindSeatCF and Core.FindSeatCF(t)
     if foundSeat then
         Core.BeanbagCF[p.Name] = foundSeat
-        Core.SetStaticMarker("SeatMarker", p.Name, foundSeat)
+        Core.SetSmallWhitePart(1, p.Name, foundSeat)
     end
 
     if parts then
         local tp = parts:FindFirstChild("PlantDecor1") and parts.PlantDecor1:FindFirstChild("Tree") and parts.PlantDecor1.Tree:FindFirstChild("Part")
         if tp and tp:IsA("BasePart") then
             Core.TreePartCF[p.Name] = tp.CFrame
-            Core.SetStaticMarker("TreeMarker", p.Name, tp.CFrame)
+            Core.SetSmallWhitePart(2, p.Name, tp.CFrame)
         end
     end
 
@@ -225,13 +241,14 @@ function Core.Scan(context)
             if t and not hookedTycoons[t] then
                 hookedTycoons[t] = true
                 t.DescendantAdded:Connect(function(obj)
-                    if obj.Name == "Seat" or obj.Name == "Beanbag Chair" or obj.Name == "LastFloorFoundation" then
+                    if obj.Name == "Seat" or obj.Name == "Beanbag Chair" or obj.Name == "LastFloorFoundation" or obj.Name == "PlantDecor1" then
                         task.wait(0.15); Core.InspectTycoon(p, "Patrol")
                     end
                 end)
                 t.DescendantRemoving:Connect(function(obj)
                     if obj.Name == "Parts" then
                         Core.ClearAllMarkersFor(p.Name)
+                        Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("Abnormal: "..p.Name.." reset house! Click Load Tycoon.") or ("Bất thường: "..p.Name.." vừa reset nhà! Bấm Load Tycoon."))
                         task.wait(0.15); Core.InspectTycoon(p, "Patrol")
                     end
                 end)
@@ -247,12 +264,13 @@ function Core.Scan(context)
                 :gsub("^WP1_", "")
                 :gsub("^WP2_", "")
                 :gsub("^Inside_", "")
-                :gsub("^SeatMarker_", "")
-                :gsub("^TreeMarker_", "")
+                :gsub("^WhiteSmall1_", "")
+                :gsub("^WhiteSmall2_", "")
             if not activeNames[owner] then
                 m:Destroy()
                 lastTycoonRef[owner] = nil
-                if Core.Verified then Core.Verified[owner] = nil end
+                Core.LockedPlayers[owner] = nil
+                Core.Verified[owner] = nil
             end
         end
     end
@@ -271,10 +289,8 @@ task.spawn(function()
         Core.Scan("Patrol")
         if Core.HasLoadedTycoon and not Core.IsBusy then
             for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= me and not (Core.Verified and Core.Verified[p.Name]) and Core.ATM[p.Name] then
-                    if Core.showSystemNotify then
-                        Core.showSystemNotify(Core.Lang == "EN" and ("New player detected: "..p.Name.."! Click Load Tycoon to scan.") or ("Phát hiện người mới: "..p.Name.."! Bấm Load Tycoon để quét."), 3, false)
-                    end
+                if p ~= me and not Core.Verified[p.Name] and Core.ATM[p.Name] then
+                    Core.LockPlayerName(p.Name, Core.Lang == "EN" and ("New player: "..p.Name.."! Locked until Load Tycoon.") or ("Người chơi mới: "..p.Name.."! Đã khóa, bấm Load Tycoon để mở."))
                     break
                 end
             end
@@ -494,6 +510,20 @@ local function waitUntilSteppedOnATM(target, atmCF, id, timeout)
     return ok
 end
 
+local function holdGhostAt(cf, duration, id)
+    local holdEnd = os.clock() + duration
+    while os.clock() < holdEnd and getRunId() == id do
+        local g = Int.getGhost and Int.getGhost()
+        local gRoot = g and g:FindFirstChild("HumanoidRootPart")
+        if gRoot then
+            gRoot.Anchored = true
+            gRoot.AssemblyLinearVelocity = Vector3.zero
+            gRoot.CFrame = cf + Vector3.new(0, 3.5, 0)
+        end
+        task.wait(0.05)
+    end
+end
+
 function Core.LoadDoorSequence(cb)
     if Core.IsBusy then return end
     local id = nextRunId(); setBusy(true, "Load Tycoon"); Core.Scan("Load")
@@ -512,67 +542,73 @@ function Core.LoadDoorSequence(cb)
                         local t = tycoons and tycoons:FindFirstChild(p.Name.."-tycoon")
                         local parts = t and t:FindFirstChild("Parts")
                         local water = parts and parts:FindFirstChild("FountainDecor1") and parts.FountainDecor1:FindFirstChild("Water")
-                        local targetCF = Core.BeanbagCF[p.Name] or (water and water:IsA("BasePart") and water.CFrame) or Core.Inside[p.Name]
+                        local targetCF = Core.GetSmallWhiteCF(1, p.Name) or Core.BeanbagCF[p.Name] or (water and water:IsA("BasePart") and water.CFrame) or Core.Inside[p.Name]
 
                         if targetCF then
                             setBusy(true, "Load: "..p.Name)
                             pcall(function() me:RequestStreamAroundAsync(targetCF.Position) end)
-                            glideSpeed(targetCF + Vector3.new(0, 3, 0), id)
+                            glideSpeed(targetCF + Vector3.new(0, 3.5, 0), id)
                             if getRunId() ~= id then return end
 
-                            for i = 1, 10 do
+                            -- Quét nhanh ban đầu tối đa 2s để tìm Seat
+                            for i = 1, 4 do
                                 if getRunId() ~= id then return end
                                 task.wait(0.5)
                                 Core.InspectTycoon(p, "Load")
-                                if Core.BeanbagCF[p.Name] and Core.TreePartCF[p.Name] and Core.ATM[p.Name] then break end
+                                if Core.BeanbagCF[p.Name] then break end
                             end
 
-                            -- Kéo tới Seat nếu có -> Tạo ngay SeatMarker tàng hình 1x1x1
+                            -- BƯỚC 1 (2 GIÂY): Tới Seat -> Tạo Part Trắng Nhỏ 1 & giữ 2s tải Bồn Cây
                             if Core.BeanbagCF[p.Name] then
-                                if (Core.BeanbagCF[p.Name].Position - targetCF.Position).Magnitude > 3 then
-                                    glideSpeed(Core.BeanbagCF[p.Name] + Vector3.new(0, 3, 0), id)
-                                    task.wait(0.3); Core.InspectTycoon(p, "Load")
+                                local seatCF = Core.BeanbagCF[p.Name]
+                                Core.SetSmallWhitePart(1, p.Name, seatCF)
+                                pcall(function() me:RequestStreamAroundAsync(seatCF.Position) end)
+                                glideSpeed(seatCF + Vector3.new(0, 3.5, 0), id)
+                                if Core.showSystemNotify then
+                                    Core.showSystemNotify(T("Đã tạo Part Trắng 1 (Seat): "..p.Name.." (Giữ 2s)", "Created White Part 1 (Seat): "..p.Name.." (Holding 2s)"), 2, true)
                                 end
-                                Core.SetStaticMarker("SeatMarker", p.Name, Core.BeanbagCF[p.Name])
+                                holdGhostAt(seatCF, 2.0, id)
+                                Core.InspectTycoon(p, "Load")
                             end
 
-                            -- Kéo tới Bồn Cây -> Tạo ngay TreeMarker tàng hình 1x1x1 và giữ 5s tải map
+                            -- BƯỚC 2 (5 GIÂY): Tới Bồn Cây -> Tạo Part Trắng Nhỏ 2 & giữ 5s tải map (Tổng 2s + 5s = 7s)
                             if Core.TreePartCF[p.Name] then
                                 local treeCF = Core.TreePartCF[p.Name]
-                                Core.SetStaticMarker("TreeMarker", p.Name, treeCF)
+                                Core.SetSmallWhitePart(2, p.Name, treeCF)
                                 pcall(function() me:RequestStreamAroundAsync(treeCF.Position) end)
                                 glideSpeed(treeCF + Vector3.new(0, 3.5, 0), id)
 
                                 if Core.showSystemNotify then
-                                    Core.showSystemNotify(T("Đã xác định Bồn Cây nhà: "..p.Name.." (Đang giữ 5s tải map)", "Tree Pot confirmed for: "..p.Name.." (Holding 5s)"), 2.5, true)
+                                    Core.showSystemNotify(T("Đã tạo Part Trắng 2 (Bồn Cây): "..p.Name.." (Giữ 5s)", "Created White Part 2 (Tree): "..p.Name.." (Holding 5s)"), 2.5, true)
                                 end
 
-                                local holdEnd = os.clock() + 5
-                                while os.clock() < holdEnd and getRunId() == id do
-                                    local g = Int.getGhost and Int.getGhost()
-                                    local gRoot = g and g:FindFirstChild("HumanoidRootPart")
-                                    if gRoot then
-                                        gRoot.Anchored = true
-                                        gRoot.AssemblyLinearVelocity = Vector3.zero
-                                        gRoot.CFrame = treeCF + Vector3.new(0, 3.5, 0)
-                                    end
-                                    task.wait(0.05)
-                                end
+                                holdGhostAt(treeCF, 5.0, id)
                                 Core.InspectTycoon(p, "Load")
+                            elseif Core.BeanbagCF[p.Name] then
+                                -- Nếu có Seat nhưng chưa tải kịp Bồn Cây, giữ thêm 5s tại Seat để chắc chắn đủ 7s
+                                holdGhostAt(Core.BeanbagCF[p.Name], 5.0, id)
+                                Core.InspectTycoon(p, "Load")
+                                if Core.TreePartCF[p.Name] then
+                                    Core.SetSmallWhitePart(2, p.Name, Core.TreePartCF[p.Name])
+                                end
                             end
 
                             Core.Verified[p.Name] = true
+                            Core.LockedPlayers[p.Name] = nil -- Mở khóa tên người chơi sau khi Load xong
+
                             if Core.showSystemNotify then
-                                if Core.BeanbagCF[p.Name] and Core.TreePartCF[p.Name] then
-                                    Core.showSystemNotify(T("Xác định xong Seat & Bồn Cây: "..p.Name, "Confirmed Seat & Tree Pot: "..p.Name), 2, true)
-                                elseif Core.BeanbagCF[p.Name] then
-                                    Core.showSystemNotify(T("Đã xác định Seat (Chưa có Bồn Cây): "..p.Name, "Seat confirmed (No Tree Pot): "..p.Name), 2, true)
+                                local hasP1 = Core.GetSmallWhiteCF(1, p.Name) ~= nil
+                                local hasP2 = Core.GetSmallWhiteCF(2, p.Name) ~= nil
+                                if hasP1 and hasP2 then
+                                    Core.showSystemNotify(T("Hoàn tất Part Trắng 1 & 2 cho: "..p.Name, "Confirmed White Part 1 & 2 for: "..p.Name), 2, true)
+                                elseif hasP1 then
+                                    Core.showSystemNotify(T("Đã tạo Part Trắng 1 (Chưa có Bồn Cây): "..p.Name, "White Part 1 set (No Tree): "..p.Name), 2, true)
                                 else
                                     Core.showSystemNotify(T("Nhà "..p.Name.." chưa có Seat (Cướp thẳng ATM)", "No Seat in "..p.Name.." (Direct ATM)"), 2, true)
                                 end
                             end
                         else
-                            if Core.showSystemNotify then Core.showSystemNotify(T("Bất thường: "..p.Name.." chưa có Tycoon!", "Abnormal: "..p.Name.." has no Tycoon!"), 2.5, false) end
+                            Core.LockPlayerName(p.Name, T("Bất thường: "..p.Name.." chưa có Tycoon!", "Abnormal: "..p.Name.." has no Tycoon!"))
                         end
                     end
                 end
@@ -587,7 +623,7 @@ function Core.LoadDoorSequence(cb)
         if getRunId() == id then
             if finished then
                 Core.HasLoadedTycoon = true
-                if Core.showSystemNotify then Core.showSystemNotify(T("Đã kiểm định xong toàn bộ nhà!", "All tycoons verified!"), 2.5, true) end
+                if Core.showSystemNotify then Core.showSystemNotify(T("Đã kiểm định & mở khóa toàn bộ nhà!", "All tycoons verified & unlocked!"), 2.5, true) end
             end
             nextRunId(); setBusy(false); Core.Scan("Patrol")
         end
@@ -595,132 +631,135 @@ function Core.LoadDoorSequence(cb)
 end
 
 _G.UtilityInternal.setPlayerFloat, _G.UtilityInternal.waitUntilSteppedOnATM = setPlayerFloat, waitUntilSteppedOnATM
-print("Loaded Part 1D (Mobile Fixed)!")
-local Players, TS, CoreGui = game:GetService("Players"), game:GetService("TweenService"), game:GetService("CoreGui")
-local me, Core, Int, folder = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal, _G.UtilityMarkerFolder
-if not Int or not Int.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
-local getRunId, nextRunId, setBusy, setFloat, waitATM, glide = Int.getRunId, Int.nextRunId, Int.setBusy, Int.setPlayerFloat, Int.waitUntilSteppedOnATM, Int.glideSpeed
-local function T(vi, en) return (Core.Lang == "EN") and en or vi end
+print("Loaded Part 1D (7s WhiteParts Fixed)!")
+local P,TS,CG=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui")
+local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
+if not I or not I.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
+local gId,nId,sBsy,sFlt,wATM,gld=I.getRunId,I.nextRunId,I.setBusy,I.setPlayerFloat,I.waitUntilSteppedOnATM,I.glideSpeed
+local function T(v,e) return C.Lang=="EN" and e or v end
 
-local function showSystemNotify(msg, dur, ok)
-    local gp = pcall(function() return CoreGui.Name end) and CoreGui or me:WaitForChild("PlayerGui")
+local function notify(m,d,ok)
+    local gp=pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("TycoonSystemNotify") then gp.TycoonSystemNotify:Destroy() end
-    local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn = "TycoonSystemNotify", false
-    local box = Instance.new("Frame", sg); box.Size, box.AnchorPoint, box.Position, box.BackgroundColor3, box.BackgroundTransparency = UDim2.new(0,310,0,72), Vector2.new(1,1), UDim2.new(1,330,1,-18), Color3.fromRGB(16,16,22), 0.06; Instance.new("UICorner", box).CornerRadius = UDim.new(0,8)
-    local st = Instance.new("UIStroke", box); st.Color, st.Thickness = ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80), 1.5
-    local tL = Instance.new("TextLabel", box); tL.Size, tL.Position, tL.BackgroundTransparency, tL.Text, tL.TextColor3, tL.Font, tL.TextSize, tL.TextXAlignment = UDim2.new(1,-20,0,20), UDim2.new(0,10,0,6), 1, ok and T("Hệ Thống Thành Công", "System Success") or T("Cảnh Báo Hệ Thống", "System Warning"), ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
-    local mL = Instance.new("TextLabel", box); mL.Size, mL.Position, mL.BackgroundTransparency, mL.Text, mL.TextColor3, mL.Font, mL.TextSize, mL.TextWrapped, mL.TextXAlignment = UDim2.new(1,-20,0,40), UDim2.new(0,10,0,26), 1, msg, ok and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110), Enum.Font.GothamSemibold, 12, true, Enum.TextXAlignment.Left
-    TS:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2.new(1,-14,1,-18)}):Play()
-    task.delay(dur or 2.5, function() if box and box.Parent then local tw = TS:Create(box, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Position = UDim2.new(1,330,1,-18)}); tw:Play(); tw.Completed:Wait() end if sg and sg.Parent then sg:Destroy() end end)
+    local sg=Instance.new("ScreenGui",gp); sg.Name,sg.ResetOnSpawn="TycoonSystemNotify",false
+    local bx=Instance.new("Frame",sg); bx.Size,bx.AnchorPoint,bx.Position,bx.BackgroundColor3,bx.BackgroundTransparency=UDim2.new(0,310,0,72),Vector2.new(1,1),UDim2.new(1,330,1,-18),Color3.fromRGB(16,16,22),0.06; Instance.new("UICorner",bx).CornerRadius=UDim.new(0,8)
+    local st=Instance.new("UIStroke",bx); st.Color,st.Thickness=ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80),1.5
+    local tL=Instance.new("TextLabel",bx); tL.Size,tL.Position,tL.BackgroundTransparency,tL.Text,tL.TextColor3,tL.Font,tL.TextSize,tL.TextXAlignment=UDim2.new(1,-20,0,20),UDim2.new(0,10,0,6),1,ok and T("Hệ Thống Thành Công","System Success") or T("Cảnh Báo Hệ Thống","System Warning"),ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0),Enum.Font.GothamBlack,13,Enum.TextXAlignment.Left
+    local mL=Instance.new("TextLabel",bx); mL.Size,mL.Position,mL.BackgroundTransparency,mL.Text,mL.TextColor3,mL.Font,mL.TextSize,mL.TextWrapped,mL.TextXAlignment=UDim2.new(1,-20,0,40),UDim2.new(0,10,0,26),1,m,ok and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110),Enum.Font.GothamSemibold,12,true,Enum.TextXAlignment.Left
+    TS:Create(bx,TweenInfo.new(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Position=UDim2.new(1,-14,1,-18)}):Play()
+    task.delay(d or 2.5,function() if bx and bx.Parent then local tw=TS:Create(bx,TweenInfo.new(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.In),{Position=UDim2.new(1,330,1,-18)}); tw:Play(); tw.Completed:Wait() end if sg and sg.Parent then sg:Destroy() end end)
 end
-Core.showSystemNotify = showSystemNotify
+C.showSystemNotify=notify
 
-local function skyRetreat(cb)
-    local id = nextRunId(); Core.AutoBuild = false; setBusy(true, "Retreat")
+local function retreat(cb)
+    local id=nId(); C.AutoBuild=false; sBsy(true,"Retreat")
     task.spawn(function()
-        if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.1) end
-        local r, h, atm = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid"), Core.ATM[me.Name]
-        if h then h.WalkSpeed = 16 end
-        if r and atm then r.Anchored, r.AssemblyLinearVelocity, r.CFrame = false, Vector3.zero, atm + Vector3.new(0,3.5,0) end
-        if getRunId() == id then setBusy(false) end
+        if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.1) end
+        local r,h,atm=me.Character and me.Character:FindFirstChild("HumanoidRootPart"),me.Character and me.Character:FindFirstChildOfClass("Humanoid"),C.ATM[me.Name]
+        if h then h.WalkSpeed=16 end
+        if r and atm then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,atm+Vector3.new(0,3.5,0) end
+        if gId()==id then sBsy(false) end
     end)
 end
 
-function Core.InstantATMSequence(target, cb)
-    if Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain then showSystemNotify(T("Tắt hết Sự Kiện trước!", "Turn off all Events first!"), 2.5, false) return end
-    if Core.Device == "Mobile" and not Core.HasLoadedTycoon then showSystemNotify(T("Phải bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) return end
-    if Core.IsBusy or not target or not target.Parent then return end
+function C.InstantATMSequence(tg,cb)
+    if C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain then notify(T("Tắt hết Sự Kiện trước!","Turn off all Events first!"),2.5,false) return end
+    if C.Device=="Mobile" and not C.HasLoadedTycoon then notify(T("Phải bấm Load Tycoon trước!","Click Load Tycoon first!"),2.5,false) return end
+    if not tg or not tg.Parent or C.IsBusy then return end
+    if C.LockedPlayers and C.LockedPlayers[tg.Name] then notify(T("Nhà "..tg.Name.." bị khóa! Bấm Load Tycoon.","House "..tg.Name.." locked! Click Load Tycoon."),3,false) return end
 
-    local id = nextRunId(); setBusy(true, target.Name:gsub("%-tycoon$",""))
-    if not Core.InspectTycoon(target, "Steal") then nextRunId(); setBusy(false); return end
+    local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
+    if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false); return end
 
-    local tWP1, tWP2, tSeat, tTree, aCF, myCF = Core.WhitePart1[target.Name], Core.WhitePart2[target.Name], Core.BeanbagCF[target.Name], Core.TreePartCF[target.Name], Core.ATM[target.Name], Core.ATM[me.Name]
-    if not aCF then showSystemNotify(T("Bất thường: Nhà này chưa có ATM!", "Abnormal: This house has no ATM!"), 2.5, false); nextRunId(); setBusy(false); return end
+    local tWP1,tWP2,aCF,myCF=C.WhitePart1[tg.Name],C.WhitePart2[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
+    local tSeat=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name]
+    local tTree=C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
 
-    local h0 = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local origSpd = (h0 and h0.WalkSpeed > 0) and h0.WalkSpeed or 16
+    if not aCF then C.LockPlayerName(tg.Name,T("Thiếu ATM! Bấm Load Tycoon.","No ATM! Click Load Tycoon.")); nId(); sBsy(false); return end
+    if C.Device=="Mobile" and tSeat and not tTree then C.LockPlayerName(tg.Name,T("Thiếu Part Trắng 2 (Bồn Cây)! Bấm Load Tycoon.","Missing White Part 2! Click Load Tycoon.")); nId(); sBsy(false); return end
+
+    local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
     if tWP1 then
-        if tSeat then tWP2 = CFrame.new(tSeat.Position.X, tWP1.Position.Y, tSeat.Position.Z); Core.WhitePart2[target.Name] = tWP2; local p2 = folder:FindFirstChild("WP2_"..target.Name); if p2 then p2.CFrame = tWP2 end end
-        if Core.MyWhitePart1 then Core.MyWhitePart1 = CFrame.new(Core.MyWhitePart1.Position.X, tWP1.Position.Y, Core.MyWhitePart1.Position.Z); local p1 = folder:FindFirstChild("WP1_"..me.Name); if p1 then p1.CFrame = Core.MyWhitePart1 end end
+        if tSeat then tWP2=CFrame.new(tSeat.Position.X,tWP1.Position.Y,tSeat.Position.Z); C.WhitePart2[tg.Name]=tWP2; local p2=fd:FindFirstChild("WP2_"..tg.Name); if p2 then p2.CFrame=tWP2 end end
+        if C.MyWhitePart1 then C.MyWhitePart1=CFrame.new(C.MyWhitePart1.Position.X,tWP1.Position.Y,C.MyWhitePart1.Position.Z); local p1=fd:FindFirstChild("WP1_"..me.Name); if p1 then p1.CFrame=C.MyWhitePart1 end end
     end
-    local myWP1, isMb = Core.MyWhitePart1, (Core.Device == "Mobile")
+    local myWP1,isMb=C.MyWhitePart1,C.Device=="Mobile"
 
     task.spawn(function()
-        local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local hp = h and h.Health or 100
-        while getRunId() == id and Core.IsBusy do
-            if not target.Parent then showSystemNotify(T("Mục tiêu vừa thoát game!", "Target left the game!"), 3, false); skyRetreat(cb) return end
-            h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-            if not h or h.Health <= 0 then Core.CancelAll(cb) return end
-            if h.Health < hp then showSystemNotify(T("Bị mất máu, đang rút lui!", "Taking damage, retreating!"), 2.5, false); skyRetreat(cb) return end
-            hp = h.Health; task.wait(0.05)
+        local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local hp=h and h.Health or 100
+        while gId()==id and C.IsBusy do
+            if not tg.Parent then notify(T("Mục tiêu thoát game!","Target left!"),3,false); retreat(cb) return end
+            h=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+            if not h or h.Health<=0 then C.CancelAll(cb) return end
+            if h.Health<hp then notify(T("Mất máu, rút lui!","Taking damage, retreating!"),2.5,false); retreat(cb) return end
+            hp=h.Health; task.wait(0.05)
         end
     end)
 
     task.spawn(function()
-        local function abort() return getRunId() ~= id end
-        local function rstSpd() local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed = origSpd end end
-        local function pull(cf) if cf and not abort() then if not Core.IsGhostMode then Core.EnableGhostMode(cb); task.wait(0.15) end if not abort() then glide(cf + Vector3.new(0,3.5,0), id) end end end
-        
-        local function tpDirect(cf, w, holdT)
-            if not cf or abort() then return end
-            if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.08) end
+        local function ab() return gId()~=id end
+        local function rSpd() local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=oSpd end end
+        local function pull(cf) if cf and not ab() then if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end if not ab() then gld(cf+Vector3.new(0,3.5,0),id) end end end
+        local function tpD(cf,w,hT)
+            if not cf or ab() then return end
+            if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.08) end
             pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
-            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if r then
-                r.AssemblyLinearVelocity, r.AssemblyAngularVelocity, r.CFrame = Vector3.zero, Vector3.zero, cf + Vector3.new(0, 3.5, 0)
-                if holdT and holdT > 0 then
-                    r.Anchored = true; local e = os.clock() + holdT
-                    while os.clock() < e and not abort() do if r.Parent then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, cf + Vector3.new(0, 3.5, 0) end task.wait(0.05) end
-                    if r.Parent then r.Anchored = false end
+                r.AssemblyLinearVelocity,r.AssemblyAngularVelocity,r.CFrame=Vector3.zero,Vector3.zero,cf+Vector3.new(0,3.5,0)
+                if hT and hT>0 then
+                    r.Anchored=true; local e=os.clock()+hT
+                    while os.clock()<e and not ab() do if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end task.wait(0.05) end
+                    if r.Parent then r.Anchored=false end
                 end
             end
-            if w and not abort() then task.wait(w) end
+            if w and not ab() then task.wait(w) end
         end
-
-        local function walk(cf, maxT, w)
-            if not cf or abort() then return end
-            if Core.IsGhostMode then Core.DisableGhostMode(true, cb); task.wait(0.1) end
-            local h, r = me.Character and me.Character:FindFirstChildOfClass("Humanoid"), me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        local function walk(cf,mT,w)
+            if not cf or ab() then return end
+            if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.1) end
+            local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if not h or not r then return end
-            local stopF = setFloat(true, cf.Y + 3.5); task.wait(0.1); local dl = os.clock() + (maxT or 30)
-            while os.clock() < dl and not abort() do
-                local spd, g = math.clamp(tonumber(Core.Speed) or 25, 16, 100), Vector3.new(cf.X, r.Position.Y, cf.Z)
-                local d = (g - r.Position).Magnitude; if d <= 2.2 then break end
-                h.WalkSpeed = (d < 10) and math.min(spd, 20) or spd; h:MoveTo(g); task.wait(0.04)
+            local sF=sFlt(true,cf.Y+3.5); task.wait(0.1); local dl=os.clock()+(mT or 30)
+            while os.clock()<dl and not ab() do
+                local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z)
+                local d=(g-r.Position).Magnitude; if d<=2.2 then break end
+                h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
             end
-            h:MoveTo(r.Position); r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, CFrame.new(cf.X, cf.Y + 3.5, cf.Z)
-            rstSpd(); if stopF then stopF() end; if w and not abort() then task.wait(w) end
+            h:MoveTo(r.Position); r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z)
+            rSpd(); if sF then sF() end; if w and not ab() then task.wait(w) end
         end
-
-        local function jumpATM()
-            if not waitATM(target, aCF, id, 6) then showSystemNotify(T("Không chạm được ATM!", "Could not reach ATM!"), 2.5, false); rstSpd(); skyRetreat(cb) return false end
-            for i = 1, 3 do if abort() then rstSpd(); return false end local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
-            return not abort()
+        local function jATM()
+            if not wATM(tg,aCF,id,6) then notify(T("Không chạm được ATM!","Could not reach ATM!"),2.5,false); rSpd(); retreat(cb) return false end
+            for i=1,3 do if ab() then rSpd(); return false end local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
+            return not ab()
         end
 
         if tSeat and tWP2 then
-            pull(myWP1); if abort() then return end
-            walk(tWP1, 30, 0.5); walk(tWP2, 20, 0.5); if abort() then return end
-            tpDirect(tSeat, 0.2, isMb and 0.45 or 0.2)
-            if tTree then tpDirect(tTree, 0.2, isMb and 1.5 or 0) end
-            tpDirect(aCF, 0.3, isMb and 0.45 or 0.2); rstSpd(); if abort() or not jumpATM() then return end
-            if tTree then tpDirect(tTree, 0.2, isMb and 0.6 or 0) end
-            tpDirect(tSeat, 0.2, 0); tpDirect(tWP2, 0.3, 0); if abort() then return end
-            walk(myWP1, 35)
+            pull(myWP1); if ab() then return end
+            walk(tWP1,30,0.5); walk(tWP2,20,0.5); if ab() then return end
+            tpD(tSeat,0.25,isMb and 0.6 or 0.25)
+            if tTree then tpD(tTree,0.3,isMb and 1.2 or 0.3) end
+            tpD(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
+            if tTree then tpD(tTree,0.25,isMb and 0.6 or 0.2) end
+            tpD(tSeat,0.25,0.2); tpD(tWP2,0.3,0); if ab() then return end
+            walk(myWP1,35)
         else
-            local atmTop = CFrame.new(aCF.Position.X, tWP1.Position.Y, aCF.Position.Z)
-            pull(myWP1); if abort() then return end
-            Core.DisableGhostMode(true, cb); task.wait(0.15); walk(tWP1, 30, 0.3); walk(atmTop, 20, 0.3); if abort() then return end
-            tpDirect(aCF, 0.3, isMb and 0.45 or 0.2); rstSpd(); if abort() or not jumpATM() then return end
-            tpDirect(tWP1, 0.3, 0); if abort() then return end
-            walk(myWP1, 35)
+            local atmTop=CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z)
+            pull(myWP1); if ab() then return end
+            C.DisableGhostMode(true,cb); task.wait(0.15); walk(tWP1,30,0.3); walk(atmTop,20,0.3); if ab() then return end
+            tpD(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
+            tpD(tWP1,0.3,0); if ab() then return end
+            walk(myWP1,35)
         end
 
-        local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if myCF and r and not abort() then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, myCF + Vector3.new(0,3.5,0) end
-        rstSpd(); if getRunId() == id then nextRunId(); setBusy(false) end
+        local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if myCF and r and not ab() then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,myCF+Vector3.new(0,3.5,0) end
+        rSpd(); if gId()==id then nId(); sBsy(false) end
     end)
 end
-print("Loaded Part 1E!")local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
+print("Loaded Part 1E!")
+local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
