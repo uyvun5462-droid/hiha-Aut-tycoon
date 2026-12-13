@@ -1183,8 +1183,8 @@ if UI.setFrame and UI.makeBtn and UI.style then
     end
 end
 
-print("Loaded FULL Part 2D!")-- Part 2E: Auto Buy Card (Nằm ngay dưới Auto Build)
-local Players, VIM = game:GetService("Players"), game:GetService("VirtualInputManager")
+print("Loaded FULL Part 2D!")-- Part 2E: Auto Buy Card (GachaSpin Random 1-5 + Delay 1.8s)
+local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
 
@@ -1194,15 +1194,18 @@ local debounce = false
 Core.AutoBuyCard = false
 local function T(vi, en) return (Core.Lang == "EN") and en or vi end
 
--- 1. Tạo nút nằm ngay dưới Tự Động Xây (LayoutOrder = 2 -> đẩy các nút sau xuống 1 bậc)
-for _, child in ipairs(UI.ms:GetChildren()) do
-    if child:IsA("GuiObject") and child.LayoutOrder >= 3 then
-        child.LayoutOrder += 1
+-- 1. Tạo nút nằm ngay dưới Tự Động Xây (LayoutOrder = 3)
+if not UI.cardB then
+    for _, child in ipairs(UI.ms:GetChildren()) do
+        if child:IsA("GuiObject") and child.LayoutOrder >= 3 then
+            child.LayoutOrder += 1
+        end
     end
+    local cardB = UI.makeBtn(UI.ms, UDim2.new(1,0,0,36), UDim2.new(), T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF"), Color3.fromRGB(30,110,180), 12)
+    cardB.LayoutOrder = 3
+    UI.cardB = cardB
 end
-local cardB = UI.makeBtn(UI.ms, UDim2.new(1,0,0,36), UDim2.new(), T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF"), Color3.fromRGB(30,110,180), 12)
-cardB.LayoutOrder = 3
-UI.cardB = cardB
+local cardB = UI.cardB
 
 -- 2. Đồng bộ ngôn ngữ & Khóa an toàn chống xung đột
 local oldApply = Core.ApplyLanguage
@@ -1217,6 +1220,7 @@ Core.RLock = function()
     if oldRLock then oldRLock() end
     local busy = Core.IsBusy or (Core.AnyEv and Core.AnyEv())
     cardB.Active = (not busy) or Core.AutoBuyCard
+    cardB.TextTransparency = cardB.Active and 0 or 0.5
 end
 
 local oldCancel = Core.CancelAll
@@ -1226,11 +1230,37 @@ Core.CancelAll = function(cb)
     Core.ApplyLanguage()
 end
 
--- 3. Logic TP & Liên tục giữ/kích hoạt nút G (ProximityPrompt)
+-- Hàm gửi ngẫu nhiên 1 trong 5 Remote GachaSpin (1..5)
+local function fireRandomCardRemote(cardIndex)
+    local evFolder = RS:FindFirstChild("Events")
+    if not evFolder then return false end
+
+    -- Tìm theo tên GachaSpin1..5 (nếu game chia 5 Remote riêng)
+    local targetEv = evFolder:FindFirstChild("GachaSpin" .. tostring(cardIndex))
+    if targetEv and targetEv:IsA("RemoteEvent") then
+        targetEv:FireServer(cardIndex)
+        return true
+    end
+
+    -- Nếu game dùng chung 1 RemoteEvent tên GachaSpin và truyền tham số số 1..5
+    local mainEv = evFolder:FindFirstChild("GachaSpin")
+    if mainEv and mainEv:IsA("RemoteEvent") then
+        if cardIndex == 1 then
+            mainEv:FireServer()
+            mainEv:FireServer(1)
+        else
+            mainEv:FireServer(cardIndex)
+        end
+        return true
+    end
+    return false
+end
+
+-- 3. Logic TP tới máy thẻ -> Đợi 1.8 giây -> Gửi ngẫu nhiên Remote 1..5 & Thông báo
 local function toggleAutoBuyCard()
     if debounce then return end
     debounce = true
-    task.delay(0.45, function() debounce = false end) -- Chống bấm đúp 1 chạm
+    task.delay(0.45, function() debounce = false end)
 
     Core.AutoBuyCard = not Core.AutoBuyCard
     if not Core.AutoBuyCard then
@@ -1265,51 +1295,45 @@ local function toggleAutoBuyCard()
             task.wait(0.15)
         end
 
-        -- Vòng lặp giữ chặt vị trí & liên tục kích hoạt ProximityPrompt (Phím G)
-        while not abort() do
-            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            if r then
-                if (r.Position - CARD_CF.Position).Magnitude > 5 then
+        -- Đặt nhân vật đứng đúng vị trí và đợi 1.8 giây trước khi gửi Remote
+        local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if r0 and not abort() then
+            r0.AssemblyLinearVelocity = Vector3.zero
+            r0.CFrame = CARD_CF
+        end
+
+        if not abort() then
+            if Core.showSystemNotify then
+                Core.showSystemNotify(T("Đã tới máy thẻ! Đang mở & đợi 1.8 giây...", "Arrived! Waiting 1.8s..."), 1.8, true)
+            end
+            local waitEnd = os.clock() + 1.8
+            while os.clock() < waitEnd and not abort() do
+                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r and (r.Position - CARD_CF.Position).Magnitude > 4 then
                     r.AssemblyLinearVelocity = Vector3.zero
                     r.CFrame = CARD_CF
                 end
-
-                -- Tìm ProximityPrompt gần máy thẻ nhất
-                local nearestPrompt, minDist = nil, 15
-                for _, obj in ipairs(workspace:GetDescendants()) do
-                    if obj:IsA("ProximityPrompt") and obj.Enabled then
-                        local pPart = obj.Parent:IsA("BasePart") and obj.Parent or obj.Parent:FindFirstChildWhichIsA("BasePart", true)
-                        if pPart then
-                            local d = (pPart.Position - CARD_CF.Position).Magnitude
-                            if d < minDist then minDist = d; nearestPrompt = obj end
-                        end
-                    end
-                end
-
-                -- Kích hoạt trực tiếp Prompt (hỗ trợ cả HoldDuration như nhặt đồ/mua thẻ)
-                if nearestPrompt then
-                    if fireproximityprompt then
-                        pcall(function() fireproximityprompt(nearestPrompt) end)
-                    else
-                        pcall(function()
-                            nearestPrompt:InputHoldBegin()
-                            task.wait((nearestPrompt.HoldDuration or 0) + 0.05)
-                            nearestPrompt:InputHoldEnd()
-                        end)
-                    end
-                end
-
-                -- Giả lập nhấn giữ phím G dự phòng
-                pcall(function()
-                    VIM:SendKeyEvent(true, Enum.KeyCode.G, false, game)
-                    task.wait(0.15)
-                    VIM:SendKeyEvent(false, Enum.KeyCode.G, false, game)
-                end)
+                task.wait(0.05)
             end
-            task.wait(0.2)
         end
 
-        pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.G, false, game) end)
+        -- Vòng lặp gửi ngẫu nhiên Remote số 1..5 sau khi đã mở
+        while not abort() do
+            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if r and (r.Position - CARD_CF.Position).Magnitude > 5 then
+                r.AssemblyLinearVelocity = Vector3.zero
+                r.CFrame = CARD_CF
+            end
+
+            local pick = math.random(1, 5)
+            local ok = pcall(function() fireRandomCardRemote(pick) end)
+            if ok and Core.showSystemNotify then
+                Core.showSystemNotify(T("Đã Bóc Lá số : " .. tostring(pick), "Opened Card No : " .. tostring(pick)), 1.5, true)
+            end
+
+            task.wait(1.8)
+        end
+
         if Int.getRunId() == id then
             Int.nextRunId()
             Int.setBusy(false)
@@ -1320,4 +1344,4 @@ end
 
 cardB.MouseButton1Click:Connect(toggleAutoBuyCard)
 Core.ApplyLanguage()
-print("Loaded Part 2E (Auto Buy Card)!")
+print("Loaded Part 2E (Random GachaSpin 1-5)!")
