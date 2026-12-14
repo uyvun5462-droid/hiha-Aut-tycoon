@@ -842,7 +842,7 @@ local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:Ge
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
-local URL = "https://firebaseio.com"
+local URL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
 Core.Lang, Core.Device = Core.Lang or "VI", Core.Device or nil
 
 local gp = pcall(function() return CoreGui.Name end) and CoreGui or plr:WaitForChild("PlayerGui")
