@@ -1256,118 +1256,83 @@ if UI.setFrame and UI.makeBtn and UI.style then
 end
 
 print("Loaded FULL Part 2D!")
--- ==================== SCRIPT PART 2E (CLEAN - ALL USERS) ====================
-local Players,RS,TS=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("TweenService")
+-- ==================== SCRIPT PART 2E (ULTRA COMPACT) ====================
+local P,RS,TS,Run=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("TweenService"),game:GetService("RunService")
 local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
 
-local me,CARD_CF,db=Players.LocalPlayer,CFrame.new(-80.38,3.82,-232.13),false
-Core.AutoBuyCard,Core.AntiBanNameTag=false,false
+local me,CARD_CF,db=P.LocalPlayer,CFrame.new(-80.38,3.82,-232.13),false
+Core.AutoBuyCard,Core.AntiBanMode=false,false
 local function T(v,e) return (Core.Lang=="EN") and e or v end
 
--- 1. Chèn nút Tự Động Mua Thẻ vào Menu chính
 if not UI.cardB then
     for _,c in ipairs(UI.ms:GetChildren()) do if c:IsA("GuiObject") and c.LayoutOrder>=3 then c.LayoutOrder+=1 end end
-    UI.cardB=UI.makeBtn(UI.ms,UDim2.new(1,0,0,36),UDim2.new(),T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF"),Color3.fromRGB(30,110,180),12)
-    UI.cardB.LayoutOrder=3
+    UI.cardB=UI.makeBtn(UI.ms,UDim2.new(1,0,0,36),UDim2.new(),T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF"),Color3.fromRGB(30,110,180),12); UI.cardB.LayoutOrder=3
 end
 local cardB=UI.cardB
 
--- 2. Logic Anti Ban (No Name): Ẩn & Khôi phục workspace.World.Live[me.Name].NameTag.Username
-local savedUsernameObj, savedUsernameParent = nil, nil
+local savedU,savedP,clones=nil,nil,{}
+local function setAntiBan(on)
+    local live=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Live")
+    local nt=live and live:FindFirstChild(me.Name) and live[me.Name]:FindFirstChild("NameTag")
+    if on then
+        local u=nt and nt:FindFirstChild("Username")
+        if u then savedU,savedP,u.Parent=u,u.Parent,nil end
+    elseif savedU then
+        local tp=(nt and nt.Parent) and nt or savedP
+        if tp and tp.Parent then savedU.Parent=tp end; savedU,savedP=nil,nil
+    end
 
-local function toggleNameTagUsername(enable)
-    local live = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Live")
-    local myModel = live and live:FindFirstChild(me.Name)
-    local nameTag = myModel and myModel:FindFirstChild("NameTag")
-
-    if enable then
-        local uObj = nameTag and nameTag:FindFirstChild("Username")
-        if uObj then
-            savedUsernameObj, savedUsernameParent = uObj, uObj.Parent
-            uObj.Parent = nil
-        end
-    else
-        if savedUsernameObj then
-            local targetParent = (nameTag and nameTag.Parent) and nameTag or savedUsernameParent
-            if targetParent and targetParent.Parent then
-                savedUsernameObj.Parent = targetParent
-            end
-            savedUsernameObj, savedUsernameParent = nil, nil
-        end
+    for _,p in ipairs(clones) do if p and p.Parent then p:Destroy() end end; clones={}
+    local c=me.Character; local h=c and c:FindFirstChild("Head"); if not c or not h then return end
+    if not on then
+        h.Transparency=0; for _,d in ipairs(h:GetDescendants()) do if d:IsA("Decal") or d:IsA("Texture") then d.Transparency=0 end end
+        for _,o in ipairs(c:GetChildren()) do if o:IsA("Accessory") and o:FindFirstChild("Handle") then o.Handle.Transparency=0 end end
+        return
+    end
+    local function drop(p)
+        local f=p:Clone(); for _,x in ipairs(f:GetChildren()) do if x:IsA("Motor6D") or x:IsA("Weld") or x:IsA("WeldConstraint") or x:IsA("Script") or x:IsA("LocalScript") then x:Destroy() end end
+        f.CanCollide,f.Anchored,f.CFrame,f.Parent=false,false,p.CFrame,workspace
+        f.AssemblyLinearVelocity=Vector3.new(math.random(-4,4),-30,math.random(-4,4))
+        table.insert(clones,f); p.Transparency=1
+    end
+    if h.Transparency<1 then drop(h); for _,d in ipairs(h:GetDescendants()) do if d:IsA("Decal") or d:IsA("Texture") then d.Transparency=1 end end end
+    for _,o in ipairs(c:GetChildren()) do
+        if o:IsA("Accessory") and o:FindFirstChild("Handle") and o.Handle.Transparency<1 and (o.AccessoryType==Enum.AccessoryType.Hair or o.AccessoryType==Enum.AccessoryType.Hat or o.AccessoryType==Enum.AccessoryType.Face or o.AccessoryType==Enum.AccessoryType.Neck) then drop(o.Handle) end
+    end
+    if #clones>0 then
+        local cn; cn=Run.Heartbeat:Connect(function()
+            local act=0; for _,p in ipairs(clones) do if p and p.Parent then if p.Position.Y<-450 then p:Destroy() else act+=1 end end end
+            if act==0 and cn then cn:Disconnect() end
+        end)
     end
 end
+me.CharacterAdded:Connect(function() if Core.AntiBanMode then task.wait(0.35); setAntiBan(true) end end)
 
-task.spawn(function()
-    local live = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Live")
-    if not live then return end
-    live.ChildAdded:Connect(function(child)
-        if child.Name == me.Name and Core.AntiBanNameTag then
-            local nt = child:WaitForChild("NameTag", 5)
-            local u = nt and nt:WaitForChild("Username", 5)
-            if u and Core.AntiBanNameTag then
-                savedUsernameObj, savedUsernameParent = u, nt
-                u.Parent = nil
-            end
-        end
-    end)
-end)
-
--- 3. Bảng Admin Scripter bên trái (Hiển thị cho tất cả người dùng)
-local admPanel, antiBanBtn, admOpen = nil, nil, true
+local admBtn,admOpen=nil,true
 if UI.sg then
     if UI.sg:FindFirstChild("AdminScripterPanel") then UI.sg.AdminScripterPanel:Destroy() end
-
-    admPanel = Instance.new("Frame", UI.sg)
-    admPanel.Name, admPanel.Size, admPanel.AnchorPoint, admPanel.Position = "AdminScripterPanel", UDim2.new(0,195,0,96), Vector2.new(0,0.5), UDim2.new(0,12,0.5,0)
-    admPanel.BackgroundColor3, admPanel.ClipsDescendants, admPanel.Visible = Color3.fromRGB(14,14,18), true, UI.bp.Visible
-    UI.style(admPanel, 10, Color3.fromRGB(255,215,0), 2)
-
-    local admHdr = Instance.new("Frame", admPanel)
-    admHdr.Size, admHdr.BackgroundTransparency = UDim2.new(1,0,0,34), 1
-    UI.drag(admPanel, admHdr)
-
-    local admTog = UI.makeBtn(admHdr, UDim2.new(0,24,0,24), UDim2.new(0,6,0,5), "v", Color3.fromRGB(28,28,36), 12)
-    UI.makeLbl(admHdr, UDim2.new(1,-38,1,0), UDim2.new(0,34,0,0), "Admin Scripter", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left)
-
-    admTog.MouseButton1Click:Connect(function()
-        admOpen = not admOpen
-        admTog.Text = admOpen and "v" or "^"
-        TS:Create(admPanel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, 195, 0, admOpen and 96 or 34)
-        }):Play()
-    end)
-
-    antiBanBtn = UI.makeBtn(admPanel, UDim2.new(1,-16,0,42), UDim2.new(0,8,0,42), "Anti Ban: Tắt", Color3.fromRGB(140,40,190), 12, 6)
-    UI.style(antiBanBtn, 6, Color3.fromRGB(200,120,255), 1)
-
-    antiBanBtn.MouseButton1Click:Connect(function()
-        Core.AntiBanNameTag = not Core.AntiBanNameTag
-        toggleNameTagUsername(Core.AntiBanNameTag)
-        Core.ApplyLanguage()
-    end)
-
-    -- Đồng bộ ẩn/hiện theo Menu Chính
-    UI.minB.MouseButton1Click:Connect(function() if admPanel then admPanel.Visible = false end end)
-    UI.ico.MouseButton1Click:Connect(function() if admPanel then admPanel.Visible = true end end)
-    UI.bp:GetPropertyChangedSignal("Visible"):Connect(function() if admPanel then admPanel.Visible = UI.bp.Visible end end)
+    local p=Instance.new("Frame",UI.sg); p.Name,p.Size,p.AnchorPoint,p.Position,p.BackgroundColor3,p.ClipsDescendants,p.Visible="AdminScripterPanel",UDim2.new(0,195,0,96),Vector2.new(0,0.5),UDim2.new(0,12,0.5,0),Color3.fromRGB(14,14,18),true,UI.bp.Visible
+    UI.style(p,10,Color3.fromRGB(255,215,0),2)
+    local hd=Instance.new("Frame",p); hd.Size,hd.BackgroundTransparency=UDim2.new(1,0,0,34),1; UI.drag(p,hd)
+    local tg=UI.makeBtn(hd,UDim2.new(0,24,0,24),UDim2.new(0,6,0,5),"v",Color3.fromRGB(28,28,36),12)
+    UI.makeLbl(hd,UDim2.new(1,-38,1,0),UDim2.new(0,34,0,0),"Admin Scripter",Color3.fromRGB(255,215,0),Enum.Font.GothamBlack,13,Enum.TextXAlignment.Left)
+    tg.MouseButton1Click:Connect(function() admOpen=not admOpen; tg.Text=admOpen and "v" or "^"; TS:Create(p,TweenInfo.new(0.25,Enum.EasingStyle.Quart),{Size=UDim2.new(0,195,0,admOpen and 96 or 34)}):Play() end)
+    admBtn=UI.makeBtn(p,UDim2.new(1,-16,0,42),UDim2.new(0,8,0,42),"Anti Ban: Tắt",Color3.fromRGB(140,40,190),12,6); UI.style(admBtn,6,Color3.fromRGB(200,120,255),1)
+    admBtn.MouseButton1Click:Connect(function() Core.AntiBanMode=not Core.AntiBanMode; setAntiBan(Core.AntiBanMode); Core.ApplyLanguage() end)
+    UI.bp:GetPropertyChangedSignal("Visible"):Connect(function() p.Visible=UI.bp.Visible end)
 end
 
--- 4. Cập nhật ngôn ngữ & trạng thái khóa nút
-local oldApply,oldRLock,oldCancel=Core.ApplyLanguage,Core.RLock,Core.CancelAll
+local oAp,oLk,oCn=Core.ApplyLanguage,Core.RLock,Core.CancelAll
 Core.ApplyLanguage=function()
-    if oldApply then oldApply() end
+    if oAp then oAp() end
     cardB.Text=Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật","Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF")
     cardB.BackgroundColor3=Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
-    if antiBanBtn then
-        antiBanBtn.Text=Core.AntiBanNameTag and T("Anti Ban: Bật","Anti Ban: ON") or T("Anti Ban: Tắt","Anti Ban: OFF")
-        antiBanBtn.BackgroundColor3=Core.AntiBanNameTag and Color3.fromRGB(46,160,67) or Color3.fromRGB(140,40,190)
-    end
+    if admBtn then admBtn.Text=Core.AntiBanMode and T("Anti Ban: Bật","Anti Ban: ON") or T("Anti Ban: Tắt","Anti Ban: OFF"); admBtn.BackgroundColor3=Core.AntiBanMode and Color3.fromRGB(46,160,67) or Color3.fromRGB(140,40,190) end
 end
-Core.RLock=function() if oldRLock then oldRLock() end; local b=Core.IsBusy or (Core.AnyEv and Core.AnyEv()); cardB.Active=(not b) or Core.AutoBuyCard; cardB.TextTransparency=cardB.Active and 0 or 0.5 end
-Core.CancelAll=function(cb) Core.AutoBuyCard=false; if oldCancel then oldCancel(cb) end; Core.ApplyLanguage() end
+Core.RLock=function() if oLk then oLk() end; local b=Core.IsBusy or (Core.AnyEv and Core.AnyEv()); cardB.Active=(not b) or Core.AutoBuyCard; cardB.TextTransparency=cardB.Active and 0 or 0.5 end
+Core.CancelAll=function(cb) Core.AutoBuyCard=false; if oCn then oCn(cb) end; Core.ApplyLanguage() end
 
--- 5. Logic Tự Động Mua Thẻ
 cardB.MouseButton1Click:Connect(function()
     if db then return end; db=true; task.delay(0.45,function() db=false end)
     Core.AutoBuyCard=not Core.AutoBuyCard
@@ -1379,21 +1344,14 @@ cardB.MouseButton1Click:Connect(function()
         if not ab() then pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end); Int.glideSpeed(CARD_CF,id) end
         if not ab() then Core.DisableGhostMode(true); task.wait(0.15) end
         local e=os.clock()+1.8
-        while os.clock()<e and not ab() do
-            local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            if r and (r.Position-CARD_CF.Position).Magnitude>4 then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CARD_CF end
-            task.wait(0.05)
-        end
+        while os.clock()<e and not ab() do local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart"); if r and (r.Position-CARD_CF.Position).Magnitude>4 then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CARD_CF end; task.wait(0.05) end
         if not ab() then
             local pick,ev=math.random(1,5),RS:FindFirstChild("Events")
-            pcall(function()
-                local t=ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin"))
-                if t and t:IsA("RemoteEvent") then if t.Name=="GachaSpin" and pick==1 then t:FireServer() end; t:FireServer(pick) end
-            end)
+            pcall(function() local t=ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin")); if t and t:IsA("RemoteEvent") then if t.Name=="GachaSpin" and pick==1 then t:FireServer() end; t:FireServer(pick) end end)
             if Core.showSystemNotify then Core.showSystemNotify(T("Đã Bóc Lá số : "..pick,"Opened Card No : "..pick),2.5,true) end
         end
         if Int.getRunId()==id then Core.AutoBuyCard=false; Int.nextRunId(); Int.setBusy(false); Core.ApplyLanguage() end
     end)
 end)
 Core.ApplyLanguage()
-print("Loaded Part 2E (Clean - All Users)!")
+print("Loaded Part 2E!")
