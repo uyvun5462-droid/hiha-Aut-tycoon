@@ -1256,7 +1256,7 @@ if UI.setFrame and UI.makeBtn and UI.style then
 end
 
 print("Loaded FULL Part 2D!")
--- ==================== SCRIPT PART 2E (ADMIN SCRIPTER SYNC & NAMETAG ANTIBAN) ====================
+-- ==================== SCRIPT PART 2E (CLEAN - ALL USERS) ====================
 local Players,RS,TS=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("TweenService")
 local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
@@ -1273,7 +1273,7 @@ if not UI.cardB then
 end
 local cardB=UI.cardB
 
--- 2. Logic Anti Ban: Gỡ & Trả lại workspace.World.Live[me.Name].NameTag.Username
+-- 2. Logic Anti Ban (No Name): Ẩn & Khôi phục workspace.World.Live[me.Name].NameTag.Username
 local savedUsernameObj, savedUsernameParent = nil, nil
 
 local function toggleNameTagUsername(enable)
@@ -1284,9 +1284,8 @@ local function toggleNameTagUsername(enable)
     if enable then
         local uObj = nameTag and nameTag:FindFirstChild("Username")
         if uObj then
-            savedUsernameObj = uObj
-            savedUsernameParent = uObj.Parent
-            uObj.Parent = nil -- Gỡ tạm ra khỏi NameTag (giữ nguyên dữ liệu để trả lại)
+            savedUsernameObj, savedUsernameParent = uObj, uObj.Parent
+            uObj.Parent = nil
         end
     else
         if savedUsernameObj then
@@ -1299,8 +1298,7 @@ local function toggleNameTagUsername(enable)
     end
 end
 
--- Tự động ẩn lại Username nếu nhân vật hồi sinh khi Anti Ban đang bật
-local function hookLiveRespawn()
+task.spawn(function()
     local live = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Live")
     if not live then return end
     live.ChildAdded:Connect(function(child)
@@ -1313,12 +1311,11 @@ local function hookLiveRespawn()
             end
         end
     end)
-end
-task.spawn(hookLiveRespawn)
+end)
 
--- 3. Bảng Admin Scripter bên trái (Chỉ hiện cho Owner / Admin)
+-- 3. Bảng Admin Scripter bên trái (Hiển thị cho tất cả người dùng)
 local admPanel, antiBanBtn, admOpen = nil, nil, true
-if (me.UserId==11452385792 or me.UserId==12152835852 or (_G.IsHihaAdmin and _G.IsHihaAdmin())) and UI.sg then
+if UI.sg then
     if UI.sg:FindFirstChild("AdminScripterPanel") then UI.sg.AdminScripterPanel:Destroy() end
 
     admPanel = Instance.new("Frame", UI.sg)
@@ -1330,7 +1327,6 @@ if (me.UserId==11452385792 or me.UserId==12152835852 or (_G.IsHihaAdmin and _G.I
     admHdr.Size, admHdr.BackgroundTransparency = UDim2.new(1,0,0,34), 1
     UI.drag(admPanel, admHdr)
 
-    -- Nút mũi tên thu gọn/mở rộng riêng cho Admin Scripter (có animation)
     local admTog = UI.makeBtn(admHdr, UDim2.new(0,24,0,24), UDim2.new(0,6,0,5), "v", Color3.fromRGB(28,28,36), 12)
     UI.makeLbl(admHdr, UDim2.new(1,-38,1,0), UDim2.new(0,34,0,0), "Admin Scripter", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left)
 
@@ -1351,7 +1347,7 @@ if (me.UserId==11452385792 or me.UserId==12152835852 or (_G.IsHihaAdmin and _G.I
         Core.ApplyLanguage()
     end)
 
-    -- Đồng bộ ẩn/hiện hoàn toàn theo nút ẩn (-) và nút mở (ico) của Menu Chính
+    -- Đồng bộ ẩn/hiện theo Menu Chính
     UI.minB.MouseButton1Click:Connect(function() if admPanel then admPanel.Visible = false end end)
     UI.ico.MouseButton1Click:Connect(function() if admPanel then admPanel.Visible = true end end)
     UI.bp:GetPropertyChangedSignal("Visible"):Connect(function() if admPanel then admPanel.Visible = UI.bp.Visible end end)
@@ -1400,4 +1396,4 @@ cardB.MouseButton1Click:Connect(function()
     end)
 end)
 Core.ApplyLanguage()
-print("Loaded Part 2E (Admin Scripter Sync + NameTag AntiBan)!")
+print("Loaded Part 2E (Clean - All Users)!")
