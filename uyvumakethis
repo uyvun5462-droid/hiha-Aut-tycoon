@@ -1256,148 +1256,103 @@ if UI.setFrame and UI.makeBtn and UI.style then
 end
 
 print("Loaded FULL Part 2D!")
-local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
-local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+-- ==================== SCRIPT PART 2E (COMPACT) ====================
+local Players,RS,RunService=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("RunService")
+local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
 
-local me = Players.LocalPlayer
-local CARD_CF = CFrame.new(-80.38, 3.82, -232.13)
-local debounce = false
-Core.AutoBuyCard = false
-local function T(vi, en) return (Core.Lang == "EN") and en or vi end
+local me,CARD_CF,db=Players.LocalPlayer,CFrame.new(-80.38,3.82,-232.13),false
+Core.AutoBuyCard,Core.AntiBanHeadDrop=false,false
+local function T(v,e) return (Core.Lang=="EN") and e or v end
 
 if not UI.cardB then
-    for _, child in ipairs(UI.ms:GetChildren()) do
-        if child:IsA("GuiObject") and child.LayoutOrder >= 3 then
-            child.LayoutOrder += 1
-        end
-    end
-    local cardB = UI.makeBtn(UI.ms, UDim2.new(1,0,0,36), UDim2.new(), T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF"), Color3.fromRGB(30,110,180), 12)
-    cardB.LayoutOrder = 3
-    UI.cardB = cardB
+    for _,c in ipairs(UI.ms:GetChildren()) do if c:IsA("GuiObject") and c.LayoutOrder>=3 then c.LayoutOrder+=1 end end
+    UI.cardB=UI.makeBtn(UI.ms,UDim2.new(1,0,0,36),UDim2.new(),T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF"),Color3.fromRGB(30,110,180),12)
+    UI.cardB.LayoutOrder=3
 end
-local cardB = UI.cardB
+local cardB=UI.cardB
 
-local oldApply = Core.ApplyLanguage
-Core.ApplyLanguage = function()
+local function dropHead(char,on)
+    if not char then return end
+    local head=char:FindFirstChild("Head")
+    if not on then
+        if head then head.Transparency=0; for _,d in ipairs(head:GetDescendants()) do if d:IsA("Decal") or d:IsA("Texture") then d.Transparency=0 end end end
+        for _,o in ipairs(char:GetChildren()) do if o:IsA("Accessory") and o:FindFirstChild("Handle") then o.Handle.Transparency=0 end end
+        return
+    end
+    head=char:WaitForChild("Head",5); if not head then return end
+    local clones={}
+    local function spawnFake(p)
+        local f=p:Clone()
+        for _,c in ipairs(f:GetChildren()) do if c:IsA("Motor6D") or c:IsA("Weld") or c:IsA("WeldConstraint") or c:IsA("Script") or c:IsA("LocalScript") then c:Destroy() end end
+        f.CanCollide,f.Anchored,f.CFrame,f.Parent=false,false,p.CFrame,workspace
+        f.AssemblyLinearVelocity=Vector3.new(math.random(-3,3),-35,math.random(-3,3))
+        table.insert(clones,f); p.Transparency=1
+    end
+    if head.Transparency<1 then spawnFake(head); for _,d in ipairs(head:GetDescendants()) do if d:IsA("Decal") or d:IsA("Texture") then d.Transparency=1 end end end
+    for _,o in ipairs(char:GetChildren()) do
+        if o:IsA("Accessory") and o:FindFirstChild("Handle") and o.Handle.Transparency<1 and (o.AccessoryType==Enum.AccessoryType.Hair or o.AccessoryType==Enum.AccessoryType.Hat or o.AccessoryType==Enum.AccessoryType.Face or o.AccessoryType==Enum.AccessoryType.Neck) then spawnFake(o.Handle) end
+    end
+    if #clones>0 then
+        local conn; conn=RunService.Heartbeat:Connect(function()
+            local act=0
+            for _,p in ipairs(clones) do if p and p.Parent then if p.Position.Y<-450 then p:Destroy() else act+=1 end end end
+            if act==0 and conn then conn:Disconnect() end
+        end)
+    end
+end
+me.CharacterAdded:Connect(function(c) if Core.AntiBanHeadDrop then task.wait(0.3); dropHead(c,true) end end)
+
+local antiBanBtn=nil
+if (me.UserId==11452385792 or me.UserId==12152835852 or (_G.IsHihaAdmin and _G.IsHihaAdmin())) and UI.sg then
+    if UI.sg:FindFirstChild("AdminScripterPanel") then UI.sg.AdminScripterPanel:Destroy() end
+    local p=Instance.new("Frame",UI.sg); p.Name,p.Size,p.AnchorPoint,p.Position,p.BackgroundColor3="AdminScripterPanel",UDim2.new(0,195,0,96),Vector2.new(0,0.5),UDim2.new(0,12,0.5,0),Color3.fromRGB(14,14,18)
+    UI.style(p,10,Color3.fromRGB(255,215,0),2); UI.drag(p,p)
+    UI.makeLbl(p,UDim2.new(1,0,0,32),UDim2.new(0,0,0,4),"Admin Scripter",Color3.fromRGB(255,215,0),Enum.Font.GothamBlack,14)
+    antiBanBtn=UI.makeBtn(p,UDim2.new(1,-16,0,40),UDim2.new(0,8,0,42),"Anti Ban: Tắt",Color3.fromRGB(140,40,190),12,6)
+    UI.style(antiBanBtn,6,Color3.fromRGB(200,120,255),1)
+    antiBanBtn.MouseButton1Click:Connect(function() Core.AntiBanHeadDrop=not Core.AntiBanHeadDrop; dropHead(me.Character,Core.AntiBanHeadDrop); Core.ApplyLanguage() end)
+end
+
+local oldApply,oldRLock,oldCancel=Core.ApplyLanguage,Core.RLock,Core.CancelAll
+Core.ApplyLanguage=function()
     if oldApply then oldApply() end
-    cardB.Text = Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật", "Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF")
-    cardB.BackgroundColor3 = Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
-end
-
-local oldRLock = Core.RLock
-Core.RLock = function()
-    if oldRLock then oldRLock() end
-    local busy = Core.IsBusy or (Core.AnyEv and Core.AnyEv())
-    cardB.Active = (not busy) or Core.AutoBuyCard
-    cardB.TextTransparency = cardB.Active and 0 or 0.5
-end
-
-local oldCancel = Core.CancelAll
-Core.CancelAll = function(cb)
-    Core.AutoBuyCard = false
-    if oldCancel then oldCancel(cb) end
-    Core.ApplyLanguage()
-end
-
-local function fireRandomCardRemote(cardIndex)
-    local evFolder = RS:FindFirstChild("Events")
-    if not evFolder then return false end
-
-    local targetEv = evFolder:FindFirstChild("GachaSpin" .. tostring(cardIndex))
-    if targetEv and targetEv:IsA("RemoteEvent") then
-        targetEv:FireServer(cardIndex)
-        return true
+    cardB.Text=Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật","Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF")
+    cardB.BackgroundColor3=Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
+    if antiBanBtn then
+        antiBanBtn.Text=Core.AntiBanHeadDrop and T("Anti Ban: Bật","Anti Ban: ON") or T("Anti Ban: Tắt","Anti Ban: OFF")
+        antiBanBtn.BackgroundColor3=Core.AntiBanHeadDrop and Color3.fromRGB(46,160,67) or Color3.fromRGB(140,40,190)
     end
-
-    local mainEv = evFolder:FindFirstChild("GachaSpin")
-    if mainEv and mainEv:IsA("RemoteEvent") then
-        if cardIndex == 1 then
-            mainEv:FireServer()
-            mainEv:FireServer(1)
-        else
-            mainEv:FireServer(cardIndex)
-        end
-        return true
-    end
-    return false
 end
+Core.RLock=function() if oldRLock then oldRLock() end; local b=Core.IsBusy or (Core.AnyEv and Core.AnyEv()); cardB.Active=(not b) or Core.AutoBuyCard; cardB.TextTransparency=cardB.Active and 0 or 0.5 end
+Core.CancelAll=function(cb) Core.AutoBuyCard=false; if oldCancel then oldCancel(cb) end; Core.ApplyLanguage() end
 
-local function toggleAutoBuyCard()
-    if debounce then return end
-    debounce = true
-    task.delay(0.45, function() debounce = false end)
-
-    Core.AutoBuyCard = not Core.AutoBuyCard
-    if not Core.AutoBuyCard then
-        Int.nextRunId()
-        Core.DisableGhostMode(true)
-        Int.setBusy(false)
-        Core.ApplyLanguage()
-        return
-    end
-
-    if Core.IsBusy then
-        Core.AutoBuyCard = false
-        Core.ApplyLanguage()
-        return
-    end
-
-    local id = Int.nextRunId()
-    Int.setBusy(true, "Auto Buy Card")
-    Core.ApplyLanguage()
-
+cardB.MouseButton1Click:Connect(function()
+    if db then return end; db=true; task.delay(0.45,function() db=false end)
+    Core.AutoBuyCard=not Core.AutoBuyCard
+    if not Core.AutoBuyCard or Core.IsBusy then Core.AutoBuyCard=false; Int.nextRunId(); Core.DisableGhostMode(true); Int.setBusy(false); Core.ApplyLanguage() return end
+    local id=Int.nextRunId(); Int.setBusy(true,"Auto Buy Card"); Core.ApplyLanguage()
     task.spawn(function()
-        local function abort() return Int.getRunId() ~= id or not Core.AutoBuyCard end
-
+        local function ab() return Int.getRunId()~=id or not Core.AutoBuyCard end
         Core.EnableGhostMode(); task.wait(0.15)
-        if not abort() then
-            pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end)
-            Int.glideSpeed(CARD_CF, id)
+        if not ab() then pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end); Int.glideSpeed(CARD_CF,id) end
+        if not ab() then Core.DisableGhostMode(true); task.wait(0.15) end
+        local e=os.clock()+1.8
+        while os.clock()<e and not ab() do
+            local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if r and (r.Position-CARD_CF.Position).Magnitude>4 then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CARD_CF end
+            task.wait(0.05)
         end
-        if not abort() then
-            Core.DisableGhostMode(true)
-            task.wait(0.15)
+        if not ab() then
+            local pick,ev=math.random(1,5),RS:FindFirstChild("Events")
+            pcall(function()
+                local t=ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin"))
+                if t and t:IsA("RemoteEvent") then if t.Name=="GachaSpin" and pick==1 then t:FireServer() end; t:FireServer(pick) end
+            end)
+            if Core.showSystemNotify then Core.showSystemNotify(T("Đã Bóc Lá số : "..pick,"Opened Card No : "..pick),2.5,true) end
         end
-
-        local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if r0 and not abort() then
-            r0.AssemblyLinearVelocity = Vector3.zero
-            r0.CFrame = CARD_CF
-        end
-
-        if not abort() then
-            if Core.showSystemNotify then
-                Core.showSystemNotify(T("Đã tới máy thẻ! Đang mở & đợi 1.8 giây...", "Arrived! Waiting 1.8s..."), 1.8, true)
-            end
-            local waitEnd = os.clock() + 1.8
-            while os.clock() < waitEnd and not abort() do
-                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if r and (r.Position - CARD_CF.Position).Magnitude > 4 then
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.CFrame = CARD_CF
-                end
-                task.wait(0.05)
-            end
-        end
-
-        if not abort() then
-            local pick = math.random(1, 5)
-            local ok = pcall(function() fireRandomCardRemote(pick) end)
-            if ok and Core.showSystemNotify then
-                Core.showSystemNotify(T("Đã Bóc Lá số : " .. tostring(pick), "Opened Card No : " .. tostring(pick)), 2.5, true)
-            end
-        end
-
-        if Int.getRunId() == id then
-            Core.AutoBuyCard = false
-            Int.nextRunId()
-            Int.setBusy(false)
-            Core.ApplyLanguage()
-        end
+        if Int.getRunId()==id then Core.AutoBuyCard=false; Int.nextRunId(); Int.setBusy(false); Core.ApplyLanguage() end
     end)
-end
-
-cardB.MouseButton1Click:Connect(toggleAutoBuyCard)
+end)
 Core.ApplyLanguage()
-print("Loaded Part 2E (Single Random GachaSpin 1-5)!")
+print("Loaded Part 2E!")
