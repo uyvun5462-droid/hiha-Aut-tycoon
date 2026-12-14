@@ -325,7 +325,7 @@ end
 
 _G.UtilityInternal = { glideSpeed = glideSpeed, getGhost = function() return ghost end, getRunId = function() return runId end, nextRunId = function() runId += 1 return runId end }
 print("Loaded Part 1B!")
--- ==================== SCRIPT PART 1C (AUTO BUILD FIXED) ====================
+-- ==================== SCRIPT PART 1C (AUTO BUILD FIXED V2) ====================
 local Players = game:GetService("Players")
 local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Core or not Internal then warn("Chua chay 1B!") return end
@@ -351,10 +351,9 @@ end
 
 local BLOCKED_WORDS = {"robux","r$","gamepass","pass","vip","product","devproduct","donate","x2","2x","perm","bundle","pack","starter","admin"}
 
-local function isRobuxOrGamepassBtn(obj)
-    local container = (obj.Parent and obj.Parent:IsA("Model") and obj.Parent.Name ~= "PartButtons" and obj.Parent.Name ~= "Buttons") and obj.Parent or obj
-    local checkText = (container.Name .. " " .. obj.Name):lower()
-    for _, desc in ipairs(container:GetDescendants()) do
+local function isRobuxOrGamepass(obj)
+    local checkText = obj.Name:lower()
+    for _, desc in ipairs(obj:GetDescendants()) do
         if desc:IsA("TextLabel") or desc:IsA("TextButton") then
             checkText = checkText .. " " .. tostring(desc.Text):lower()
         elseif desc:IsA("StringValue") then
@@ -364,7 +363,7 @@ local function isRobuxOrGamepassBtn(obj)
             if nLow:find("robux") or nLow:find("pass") or nLow:find("product") then return true end
         end
     end
-    for attrName, attrVal in pairs(container:GetAttributes()) do
+    for attrName, attrVal in pairs(obj:GetAttributes()) do
         local aLow = tostring(attrName):lower() .. " " .. tostring(attrVal):lower()
         if aLow:find("robux") or aLow:find("pass") or aLow:find("product") or aLow:find("r$") then return true end
     end
@@ -372,24 +371,6 @@ local function isRobuxOrGamepassBtn(obj)
         if checkText:find(word, 1, true) then return true end
     end
     return false
-end
-
-local function getButtonTouchPart(btnModel)
-    if not btnModel then return nil end
-    if btnModel:IsA("BasePart") then
-        return (btnModel.Transparency < 1 or btnModel:FindFirstChildOfClass("TouchTransmitter")) and btnModel or nil
-    end
-    for _, d in ipairs(btnModel:GetDescendants()) do
-        if d:IsA("BasePart") and d.Name:lower() == "button" and d.Transparency < 1 then
-            return d
-        end
-    end
-    for _, d in ipairs(btnModel:GetDescendants()) do
-        if d:IsA("BasePart") and d.Transparency < 1 and (d.Name:lower():find("button") or d:FindFirstChildOfClass("TouchTransmitter")) then
-            return d
-        end
-    end
-    return nil
 end
 
 function Core.ToggleAutoBuild(cb)
@@ -401,24 +382,43 @@ function Core.ToggleAutoBuild(cb)
     task.spawn(function()
         local function abort() return getRunId() ~= id or not Core.AutoBuild end
 
+        -- Hàm chạy tới ATM nhà mình, đợi tới sát nơi rồi mới bắt đầu đếm nhảy 2 lần
         local function collectMyATM()
             Core.Scan("Patrol")
             local myATM = Core.ATM[me.Name]
             if not myATM or abort() then return end
+
             Core.EnableGhostMode(cb); task.wait(0.15); if abort() then return end
             glideSpeed(myATM + Vector3.new(0, 2.5, 0), id); if abort() then return end
             Core.DisableGhostMode(true, cb); task.wait(0.15)
+
             local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-            if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, myATM + Vector3.new(0, 2.5, 0) end
+            if not r or not h or abort() then return end
+
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.CFrame = myATM + Vector3.new(0, 2.5, 0)
+
+            -- Đợi tới khi nhân vật thực sự đứng tại ATM (khoảng cách <= 4 studs) mới bắt đầu nhảy
+            local arriveDeadLine = os.clock() + 3
+            while os.clock() < arriveDeadLine and not abort() do
+                local dist = (Vector3.new(r.Position.X, 0, r.Position.Z) - Vector3.new(myATM.Position.X, 0, myATM.Position.Z)).Magnitude
+                if dist <= 4 then break end
+                h:MoveTo(myATM.Position)
+                task.wait(0.05)
+            end
+
+            -- Đã tới ATM -> Bắt đầu nhảy đúng 2 lần
             for i = 1, 2 do
                 if abort() then return end
-                if h then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                task.wait(0.8)
+                h.Jump = true
+                h:ChangeState(Enum.HumanoidStateType.Jumping)
+                task.wait(0.85)
             end
         end
 
-        local function getBtns()
+        -- Tìm tất cả các Part có chữ "button" bên trong khu vực Buttons của nhà mình
+        local function getNextButtonPart()
             local world = workspace:FindFirstChild("World")
             local tycoons = world and world:FindFirstChild("Tycoons")
             local t = tycoons and tycoons:FindFirstChild(me.Name.."-tycoon")
@@ -428,76 +428,87 @@ function Core.ToggleAutoBuild(cb)
                     if child.Name:lower():find(low, 1, true) then t = child break end
                 end
             end
-            if not t then return "", nil, nil end
+            if not t then return nil end
 
-            local btnsFolder = t:FindFirstChild("Buttons", true)
-            local searchContainer = (btnsFolder and btnsFolder:FindFirstChild("PartButtons")) or btnsFolder or t
+            local btnsFolder = t:FindFirstChild("Buttons", true) or t
+            local prioPart, fallbackPart = nil, nil
 
-            local names, fbPart, fbModel, prioPart, prioModel = {}, nil, nil, nil, nil
-
-            for _, child in ipairs(searchContainer:GetChildren()) do
-                if child.Name ~= "CashCollector" and child.Name ~= "Parts" and not isRobuxOrGamepassBtn(child) then
-                    local tPart = getButtonTouchPart(child)
-                    if tPart then
-                        table.insert(names, child.Name)
-                        local low = child.Name:lower()
-                        if not prioPart and (low:find("fountain") or low:find("forest") or low:find("plant") or low:find("dropper")) then
-                            prioPart, prioModel = tPart, child
-                        end
-                        if not fbPart then
-                            fbPart, fbModel = tPart, child
+            for _, desc in ipairs(btnsFolder:GetDescendants()) do
+                if desc:IsA("BasePart") and desc.Transparency < 1 then
+                    local pNameLow = desc.Name:lower()
+                    -- Bắt tất cả các Part có tên chứa chữ "button" (như Button, Button copy part, Button(door)...)
+                    if pNameLow:find("button") then
+                        if not isRobuxOrGamepass(desc) and (not desc.Parent or not isRobuxOrGamepass(desc.Parent)) then
+                            if not prioPart and (pNameLow:find("fountain") or pNameLow:find("forest") or pNameLow:find("plant") or pNameLow:find("dropper")) then
+                                prioPart = desc
+                            end
+                            if not fallbackPart then
+                                fallbackPart = desc
+                            end
                         end
                     end
                 end
             end
-
-            table.sort(names)
-            return table.concat(names, "|"), (prioPart or fbPart), (prioModel or fbModel)
+            return prioPart or fallbackPart
         end
 
+        -- Bắt đầu bằng việc tới ATM nhảy 2 lần lấy tiền
         collectMyATM()
 
-        local lastSt, lastT = getBtns(), os.clock()
         while not abort() do
-            local curSt, targetPart, targetModel = getBtns()
-            if curSt ~= lastSt then
-                lastSt, lastT = curSt, os.clock()
-            end
-
-            if not targetPart or (os.clock() - lastT >= 4.0) then
+            local targetPart = getNextButtonPart()
+            if not targetPart then
+                -- Không tìm thấy nút nào -> ra ATM chờ
                 collectMyATM()
-                lastSt, lastT = getBtns(), os.clock()
-            elseif targetPart and targetPart.Parent then
-                local oldName = targetModel and targetModel.Name or ""
-
+                task.wait(0.5)
+            else
+                -- Lướt tới cái Part Button đó
                 Core.EnableGhostMode(cb); task.wait(0.12); if abort() then break end
                 glideSpeed(targetPart.CFrame + Vector3.new(0, 2.5, 0), id); if abort() then break end
                 Core.DisableGhostMode(true, cb); task.wait(0.1)
 
-                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if r then
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.CFrame = targetPart.CFrame + Vector3.new(0, 2.2, 0)
-                end
-                touchPart(targetPart)
-                if h then
-                    h:MoveTo(targetPart.Position)
-                    h.Jump = true
-                    h:ChangeState(Enum.HumanoidStateType.Jumping)
-                end
+                -- Vòng lặp giẫm lên nút: Hễ Part đó ĐỔI TÊN (tức là mua thành công) thì lặp lại việc giẫm tiếp!
+                while not abort() and targetPart and targetPart.Parent and targetPart.Transparency < 1 do
+                    local nameBeforeStep = targetPart.Name
 
-                local checkEnd = os.clock() + 1.2
-                while os.clock() < checkEnd and not abort() do
-                    if not targetModel or not targetModel.Parent or targetModel.Name ~= oldName or targetPart.Transparency >= 1 then
-                        lastT = os.clock()
-                        break
+                    local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if r then
+                        r.AssemblyLinearVelocity = Vector3.zero
+                        r.CFrame = targetPart.CFrame + Vector3.new(0, 2.2, 0)
                     end
                     touchPart(targetPart)
-                    task.wait(0.1)
+                    if h then
+                        h:MoveTo(targetPart.Position)
+                        h.Jump = true
+                        h:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end
+
+                    -- Đợi tối đa 1.2 giây xem tên Part có đổi không
+                    local bought = false
+                    local waitChange = os.clock() + 1.2
+                    while os.clock() < waitChange and not abort() do
+                        if not targetPart or not targetPart.Parent or targetPart.Transparency >= 1 or targetPart.Name ~= nameBeforeStep then
+                            bought = true
+                            break
+                        end
+                        touchPart(targetPart)
+                        task.wait(0.08)
+                    end
+
+                    if bought then
+                        -- Đã đổi tên (mua thành công) -> tiếp tục vòng lặp giẫm lên chính nó (với tên mới)
+                        task.wait(0.15)
+                    else
+                        -- Không đổi tên (hết tiền mua nút này) -> thoát vòng lặp để chạy về ATM nhảy 2 lần
+                        break
+                    end
                 end
-            else
-                task.wait(0.25)
+
+                -- Nếu nút vẫn còn tồn tại và chưa đổi tên (do thiếu tiền) -> đi lấy tiền ATM
+                if not abort() and targetPart and targetPart.Parent and targetPart.Transparency < 1 then
+                    collectMyATM()
+                end
             end
         end
 
@@ -506,7 +517,8 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C (Fixed Button Target & Name Change Check)!")
+print("Loaded Part 1C (Auto Build V2)!")
+-- ==================== SCRIPT PART 1D (LOAD TYCOON FIXED) ====================
 local P,RS=game:GetService("Players"),game:GetService("RunService")
 local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
 if not I or not I.setBusy then warn("Chua chay 1C!") return end
@@ -639,15 +651,20 @@ function C.LoadDoorSequence(cb)
                             if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2,p.Name,C.TreePartCF[p.Name]) end
                         end
 
-                        local ok1,ok2=C.GetSmallWhiteCF(1,p.Name)~=nil,C.GetSmallWhiteCF(2,p.Name)~=nil
+                        -- SỬA LỖI Ở ĐÂY: Chấp nhận cả trường hợp chỉ có Seat + ATM (chưa xây Bồn Cây)
+                        local ok1 = (C.GetSmallWhiteCF(1,p.Name) or C.BeanbagCF[p.Name]) ~= nil
+                        local ok2 = (C.GetSmallWhiteCF(2,p.Name) or C.TreePartCF[p.Name]) ~= nil
                         if ok1 and ok2 then
                             C.Verified[p.Name],C.LockedPlayers[p.Name]=true,nil
-                            if C.showSystemNotify then C.showSystemNotify(T("OK! Đã tạo đúng đủ 2 Part Trắng cho: "..p.Name,"OK! Created both White Parts for: "..p.Name),2.5,true) end
+                            if C.showSystemNotify then C.showSystemNotify(T("OK! Đã tạo đủ 2 Part Trắng cho: "..p.Name,"OK! Created both White Parts for: "..p.Name),2.5,true) end
+                        elseif ok1 and C.ATM[p.Name] then
+                            C.Verified[p.Name],C.LockedPlayers[p.Name]=true,nil
+                            if C.showSystemNotify then C.showSystemNotify(T("OK! Nhà "..p.Name.." đã có Seat & ATM (Chưa xây Bồn Cây)","OK! "..p.Name.." has Seat & ATM (No Tree yet)"),2.5,true) end
                         elseif not ok1 and C.ATM[p.Name] then
                             C.Verified[p.Name],C.LockedPlayers[p.Name]=true,nil
                             if C.showSystemNotify then C.showSystemNotify(T("OK! Nhà "..p.Name.." chưa có Seat (Cướp thẳng ATM)","OK! No Seat in "..p.Name.." (Direct ATM)"),2.5,true) end
                         else
-                            C.LockPlayerName(p.Name,T("Lỗi: Chưa tạo đủ 2 Part Trắng cho "..p.Name.."! Hãy Load lại.","Error: Missing White Parts for "..p.Name.."! Reload again."))
+                            C.LockPlayerName(p.Name,T("Lỗi: Chưa tìm thấy ATM nhà "..p.Name.."! Hãy Load lại.","Error: Missing ATM for "..p.Name.."! Reload again."))
                         end
                     else
                         C.LockPlayerName(p.Name,T("Bất thường: "..p.Name.." chưa có Tycoon!","Abnormal: "..p.Name.." has no Tycoon!"))
@@ -672,7 +689,8 @@ function C.LoadDoorSequence(cb)
 end
 
 I.setPlayerFloat,I.waitUntilSteppedOnATM=sFlt,wATM
-print("Loaded Part 1D!")
+print("Loaded Part 1D (Load Tycoon Fixed)!")
+-- ==================== SCRIPT PART 1E (COMPACT) ====================
 local P,TS,CG=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui")
 local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
 if not I or not I.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
@@ -703,6 +721,13 @@ local function retreat(cb)
     end)
 end
 
+local function getTree(n)
+    local cf=C.GetSmallWhiteCF(2,n) or C.TreePartCF[n]; if cf then return cf end
+    local t=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(n.."-tycoon")
+    local p=t and t:FindFirstChild("Parts") and t.Parts:FindFirstChild("PlantDecor1") and t.Parts.PlantDecor1:FindFirstChild("Tree") and t.Parts.PlantDecor1.Tree:FindFirstChild("Part")
+    if p and p:IsA("BasePart") then C.TreePartCF[n]=p.CFrame; C.SetSmallWhitePart(2,n,p.CFrame); return p.CFrame end
+end
+
 function C.InstantATMSequence(tg,cb)
     if C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain then notify(T("Tắt hết Sự Kiện trước!","Turn off all Events first!"),2.5,false) return end
     if C.Device=="Mobile" and not C.HasLoadedTycoon then notify(T("Phải bấm Load Tycoon trước!","Click Load Tycoon first!"),2.5,false) return end
@@ -713,11 +738,8 @@ function C.InstantATMSequence(tg,cb)
     if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false); return end
 
     local tWP1,tWP2,aCF,myCF=C.WhitePart1[tg.Name],C.WhitePart2[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
-    local tSeat=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name]
-    local tTree=C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
-
+    local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],getTree(tg.Name)
     if not aCF then C.LockPlayerName(tg.Name,T("Thiếu ATM! Bấm Load Tycoon.","No ATM! Click Load Tycoon.")); nId(); sBsy(false); return end
-    if C.Device=="Mobile" and tSeat and not tTree then C.LockPlayerName(tg.Name,T("Thiếu Part Trắng 2 (Bồn Cây)! Bấm Load Tycoon.","Missing White Part 2! Click Load Tycoon.")); nId(); sBsy(false); return end
 
     local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
     if tWP1 then
@@ -779,7 +801,8 @@ function C.InstantATMSequence(tg,cb)
         if tSeat and tWP2 then
             pull(myWP1); if ab() then return end
             walk(tWP1,30,0.5); walk(tWP2,20,0.5); if ab() then return end
-            tpD(tSeat,0.25,isMb and 0.6 or 0.25)
+            tpD(tSeat,0.25,isMb and 0.65 or 0.25)
+            tTree=tTree or getTree(tg.Name)
             if tTree then tpD(tTree,0.3,isMb and 1.2 or 0.3) end
             tpD(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
             if tTree then tpD(tTree,0.25,isMb and 0.6 or 0.2) end
