@@ -1067,7 +1067,191 @@ UI.evsB.MouseButton1Click:Connect(function()
     rLock()
 end)
 
-print("Loaded Part 2B-1!")-- ==================== SCRIPT PART 2E (CLEAN + PVP GATE TELEPORT & AUTO RE-EXECUTE) ====================
+print("Loaded Part 2B-1!")-- ==================== SCRIPT PART 2B-2 (FIX TOÀN BỘ NÚT TYCOON + ID PVP MỚI) ====================
+local Players, Http, TS = game:GetService("Players"), game:GetService("HttpService"), game:GetService("TweenService")
+local me, Core, Int, UI = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+if not Core or not UI or not UI.godB then warn("Chưa chạy Part 2B-1!") return end
+
+-- Cập nhật lại ID PvP Arena chuẩn
+local MAIN_ID = 17766213648
+local PVP_ID = 80489338469659
+Core.MainPlaceId = MAIN_ID
+Core.PvPPlaceId = PVP_ID
+
+local function T(vi, en) return (Core.Lang == "EN") and en or vi end
+
+-- 1. Nút Instant ATM (Bật/Tắt bảng danh sách cướp tiền)
+UI.godB.MouseButton1Click:Connect(function()
+    if Core.IsBusy or (Core.AnyEv and Core.AnyEv()) then return end
+    UI.tp.Visible = not UI.tp.Visible
+    if UI.tp.Visible then
+        if UI.evP then UI.evP.Visible = false end
+        Core.Scan("Patrol")
+    end
+    if Core.RLock then Core.RLock() end
+end)
+
+-- 2. Nút Tự Động Xây (Auto Build)
+UI.bldB.MouseButton1Click:Connect(function()
+    if (Core.IsBusy and not Core.AutoBuild) or (Core.AnyEv and Core.AnyEv()) then return end
+    Core.ToggleAutoBuild(function(state)
+        Core.AutoBuild = state
+        if Core.RLock then Core.RLock() end
+    end)
+    if Core.RLock then Core.RLock() end
+end)
+
+-- 3. Nút Hiện Tên Nhà (ESP Tycoon)
+UI.namB.MouseButton1Click:Connect(function()
+    if Core.IsBusy or (Core.AnyEv and Core.AnyEv()) then return end
+    Core.ToggleShowNameTycoon()
+    if Core.RLock then Core.RLock() end
+end)
+
+-- 4. Nút Load Tycoon (Dành cho Mobile & Cập nhật nhà mới)
+UI.ldDoor.MouseButton1Click:Connect(function()
+    if Core.IsBusy or (Core.AnyEv and Core.AnyEv()) then return end
+    Core.LoadDoorSequence(function()
+        if Core.RLock then Core.RLock() end
+    end)
+    if Core.RLock then Core.RLock() end
+end)
+
+-- 5. Cập nhật danh sách người chơi trong bảng Instant ATM
+Core.OnListUpdated = function()
+    if not UI.scr or not UI.scr.Parent then return end
+    for _, child in ipairs(UI.scr:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+
+    local count = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= me then
+            local t = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(p.Name.."-tycoon")
+            if t then
+                count += 1
+                local isLocked = Core.LockedPlayers and Core.LockedPlayers[p.Name]
+                local btn = UI.makeBtn(UI.scr, UDim2.new(0, 115, 0, 32), UDim2.new(), p.Name, isLocked and Color3.fromRGB(160, 60, 60) or Color3.fromRGB(45, 130, 80), 11, 6)
+                btn.MouseButton1Click:Connect(function()
+                    if Core.IsBusy or (Core.AnyEv and Core.AnyEv()) then return end
+                    if Core.Device == "Mobile" and not Core.HasLoadedTycoon then
+                        if Core.showSystemNotify then Core.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end
+                        return
+                    end
+                    if Core.LockedPlayers and Core.LockedPlayers[p.Name] then
+                        if Core.showSystemNotify then Core.showSystemNotify(T("Nhà này bị khóa, hãy bấm Load Tycoon!", "Locked! Click Load Tycoon first."), 2.5, false) end
+                        return
+                    end
+                    Core.InstantATMSequence(t, function()
+                        if Core.RLock then Core.RLock() end
+                    end)
+                end)
+            end
+        end
+    end
+    UI.emp.Visible = (count == 0)
+    if Core.RLock then Core.RLock() end
+end
+
+-- Đồng bộ trạng thái bận (Busy) lên giao diện
+Core.OnBusyChanged = function(state, taskName)
+    if Core.RLock then Core.RLock() end
+end
+
+-- 6. Ô nhập Tốc độ (Speed TextBox)
+UI.spdX.FocusLost:Connect(function()
+    local val = tonumber(UI.spdX.Text)
+    if val then
+        Core.Speed = math.clamp(math.floor(val), 1, 100)
+    end
+    UI.spdX.Text = ""
+    if Core.ApplyLanguage then Core.ApplyLanguage() end
+end)
+
+-- 7. Các nút Sự Kiện (Card Event, PvP, Money Rain)
+local function toggleEventState(evKey, btn)
+    if Core.IsBusy then
+        if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác!", "Busy with another task!"), 2, false) end
+        return
+    end
+    Core.EventStates[evKey] = not Core.EventStates[evKey]
+    if Core.RLock then Core.RLock() end
+end
+
+UI.cEvB.MouseButton1Click:Connect(function() toggleEventState("CardEvent", UI.cEvB) end)
+UI.pvpB.MouseButton1Click:Connect(function() toggleEventState("PvP", UI.pvpB) end)
+UI.mRnB.MouseButton1Click:Connect(function() toggleEventState("MoneyRain", UI.mRnB) end)
+
+-- 8. Nút Người Chơi Đã Dùng (Tải dữ liệu từ Firebase)
+UI.stB.MouseButton1Click:Connect(function()
+    UI.stF.Visible = not UI.stF.Visible
+    if not UI.stF.Visible then return end
+
+    for _, c in ipairs(UI.scS:GetChildren()) do
+        if c:IsA("TextLabel") then c:Destroy() end
+    end
+
+    local loadingLbl = UI.makeLbl(UI.scS, UDim2.new(1, 0, 0, 24), UDim2.new(), T("Đang tải dữ liệu...", "Loading data..."), Color3.fromRGB(200, 200, 200), Enum.Font.GothamBold, 11)
+
+    task.spawn(function()
+        local req = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
+        if not req or not UI.URL then
+            loadingLbl.Text = T("Executor không hỗ trợ HTTP!", "HTTP not supported!")
+            return
+        end
+        local ok, res = pcall(function()
+            return req({Url = UI.URL .. "Players.json", Method = "GET"})
+        end)
+        if loadingLbl and loadingLbl.Parent then loadingLbl:Destroy() end
+
+        if ok and res and res.StatusCode == 200 and res.Body and res.Body ~= "null" then
+            local decOk, data = pcall(function() return Http:JSONDecode(res.Body) end)
+            if decOk and type(data) == "table" then
+                local list = {}
+                for name, info in pairs(data) do
+                    if type(info) == "table" then
+                        table.insert(list, {Name = name, Loads = tonumber(info.Loads) or 1, Last = info.LastLoaded or ""})
+                    end
+                end
+                table.sort(list, function(a, b) return a.Loads > b.Loads end)
+                for idx, item in ipairs(list) do
+                    UI.makeLbl(UI.scS, UDim2.new(1, 0, 0, 22), UDim2.new(), idx .. ". " .. item.Name .. " (" .. item.Loads .. " lần)", Color3.fromRGB(130, 230, 150), Enum.Font.GothamSemibold, 11, Enum.TextXAlignment.Left)
+                end
+            end
+        else
+            UI.makeLbl(UI.scS, UDim2.new(1, 0, 0, 24), UDim2.new(), T("Lỗi tải danh sách!", "Failed to load list!"), Color3.fromRGB(255, 100, 100), Enum.Font.GothamBold, 11)
+        end
+    end)
+end)
+
+-- 9. Nút Join Boss! (Dịch chuyển tới khu vực Boss khi đúng giờ)
+if UI.joinBossBtn then
+    UI.joinBossBtn.MouseButton1Click:Connect(function()
+        if Core.IsBusy then return end
+        local bossArea = workspace:FindFirstChild("Boss") or workspace:FindFirstChild("BossArena") or (workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Boss"))
+        local targetPart = bossArea and (bossArea:IsA("BasePart") and bossArea or bossArea:FindFirstChildWhichIsA("BasePart", true))
+        if not targetPart then
+            if Core.showSystemNotify then Core.showSystemNotify(T("Chưa thấy cổng/khu vực Boss xuất hiện!", "Boss area not found yet!"), 2.5, false) end
+            return
+        end
+        local id = Int.nextRunId()
+        Int.setBusy(true, "Join Boss")
+        task.spawn(function()
+            Core.EnableGhostMode(); task.wait(0.15)
+            Int.glideSpeed(targetPart.CFrame + Vector3.new(0, 3, 0), id)
+            if Int.getRunId() == id then
+                Core.DisableGhostMode(true)
+                Int.nextRunId()
+                Int.setBusy(false)
+            end
+        end)
+    end)
+end
+
+Core.Scan("Patrol")
+if Core.RLock then Core.RLock() end
+print("Loaded Part 2B-2 (Fixed All Tycoon Buttons & PvP ID)!")
+-- ==================== SCRIPT PART 2E (CLEAN + PVP GATE TELEPORT & AUTO RE-EXECUTE) ====================
 local P,RS=game:GetService("Players"),game:GetService("ReplicatedStorage")
 local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
