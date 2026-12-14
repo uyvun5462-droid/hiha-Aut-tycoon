@@ -151,8 +151,7 @@ function Core.ToggleShowNameTycoon()
 end
 
 _G.UtilityCore, _G.UtilityMarkerFolder, _G.IsHihaAdmin = Core, markerFolder, isAdmin
-print("Loaded Part 1A!")
--- ==================== SCRIPT PART 1B ====================
+print("Loaded Part 1A!")-- ==================== SCRIPT PART 1B ====================
 local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local me, cam, Core = Players.LocalPlayer, workspace.CurrentCamera, _G.UtilityCore
 if not Core then warn("Chua chay 1A!") return end
@@ -333,8 +332,7 @@ local function glideSpeed(cf, id)
 end
 
 _G.UtilityInternal = { glideSpeed = glideSpeed, getGhost = function() return ghost end, getRunId = function() return runId end, nextRunId = function() runId += 1 return runId end }
-print("Loaded Part 1B!")
--- ==================== SCRIPT PART 1C ====================
+print("Loaded Part 1B!")-- ==================== SCRIPT PART 1C ====================
 local Players = game:GetService("Players")
 local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Core or not Internal then warn("Chua chay 1B!") return end
@@ -517,8 +515,7 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C!")
--- ==================== SCRIPT PART 1D ====================
+print("Loaded Part 1C!")-- ==================== SCRIPT PART 1D ====================
 local P,RS=game:GetService("Players"),game:GetService("RunService")
 local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
 if not I or not I.setBusy then warn("Chua chay 1C!") return end
@@ -688,8 +685,7 @@ function C.LoadDoorSequence(cb)
 end
 
 I.setPlayerFloat,I.waitUntilSteppedOnATM=sFlt,wATM
-print("Loaded Part 1D!")
--- ==================== SCRIPT PART 1E ====================
+print("Loaded Part 1D!")-- ==================== SCRIPT PART 1E ====================
 local P,TS,CG=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui")
 local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
 if not I or not I.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
@@ -820,13 +816,12 @@ function C.InstantATMSequence(tg,cb)
         rSpd(); if gId()==id then nId(); sBsy(false) end
     end)
 end
-print("Loaded Part 1E!")
--- ==================== SCRIPT PART 2A-1 ====================
+print("Loaded Part 1E!")-- ==================== SCRIPT PART 2A-1 ====================
 local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
 local plr, Core = Players.LocalPlayer, _G.UtilityCore
 if not Core then warn("Chua chay Phan 1!") return end
 
-local URL = "https://firebaseio.com"
+local URL = "https://script-hiha-aut-tycoon-admin-default-rtdb.firebaseio.com/"
 Core.Lang, Core.Device = Core.Lang or "VI", Core.Device or nil
 
 local gp = pcall(function() return CoreGui.Name end) and CoreGui or plr:WaitForChild("PlayerGui")
@@ -859,8 +854,7 @@ task.spawn(function() pcall(function()
 end) end)
 
 _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
-print("Loaded Part 2A-1!")
--- ==================== SCRIPT PART 2A-2 (STRICT PVP ARENA UI) ====================
+print("Loaded Part 2A-1!")-- ==================== SCRIPT PART 2A-2 (STRICT PVP ARENA UI) ====================
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI then warn("Chua chay 2A-1!") return end
 local gp, style, makeLbl, makeBtn, drag = UI.gp, UI.style, UI.makeLbl, UI.makeBtn, UI.drag
@@ -920,8 +914,7 @@ end
 
 UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl
 UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.fightBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = bossPvpFrame, bLbl, joinBossBtn, fightBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
-print("Loaded Part 2A-2!")
--- ==================== SCRIPT PART 2A-3 (CLEAN PVP BUTTON ONLY) ====================
+print("Loaded Part 2A-2!")-- ==================== SCRIPT PART 2A-3 (CLEAN PVP BUTTON ONLY) ====================
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
 local style, makeLbl, makeBtn, drag, sg, ms = UI.style, UI.makeLbl, UI.makeBtn, UI.drag, UI.sg, UI.ms
@@ -965,8 +958,7 @@ if isPvP then
     UI.autoKillB = addM(1, "Auto Kill: OFF", Color3.fromRGB(200,50,50))
 end
 
-print("Loaded Part 2A-3!")
--- ==================== SCRIPT PART 2B-1 ====================
+print("Loaded Part 2A-3!")-- ==================== SCRIPT PART 2B-1 ====================
 local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
@@ -1075,8 +1067,7 @@ UI.evsB.MouseButton1Click:Connect(function()
     rLock()
 end)
 
-print("Loaded Part 2B-1!")
--- ==================== SCRIPT PART 2E (CLEAN + PVP GATE TELEPORT & AUTO RE-EXECUTE) ====================
+print("Loaded Part 2B-1!")-- ==================== SCRIPT PART 2E (CLEAN + PVP GATE TELEPORT & AUTO RE-EXECUTE) ====================
 local P,RS=game:GetService("Players"),game:GetService("ReplicatedStorage")
 local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
 if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
@@ -1212,8 +1203,7 @@ cardB.MouseButton1Click:Connect(function()
 end)
 
 Core.ApplyLanguage()
-print("Loaded Part 2E (Clean + PvP Gate)!")
--- ==================== SCRIPT PART 2E-1 (STRICT PVP ARENA OVERRIDE) ====================
+print("Loaded Part 2E (Clean + PvP Gate)!")-- ==================== SCRIPT PART 2E-1 (STRICT PVP ARENA OVERRIDE) ====================
 local Players, RunService, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("TweenService")
 local Core, UI = _G.UtilityCore, _G.UtilityUI
 if not Core or not UI or not UI.sg then return end
