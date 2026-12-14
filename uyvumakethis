@@ -325,20 +325,11 @@ end
 
 _G.UtilityInternal = { glideSpeed = glideSpeed, getGhost = function() return ghost end, getRunId = function() return runId end, nextRunId = function() runId += 1 return runId end }
 print("Loaded Part 1B!")
--- ==================== SCRIPT PART 1C (WHITELIST AUTO BUILD) ====================
+-- ==================== SCRIPT PART 1C (AUTO DETECT CHANGING PART) ====================
 local Players = game:GetService("Players")
 local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
 if not Core or not Internal then warn("Chua chay 1B!") return end
 local glideSpeed, getGhost, getRunId, nextRunId = Internal.glideSpeed, Internal.getGhost, Internal.getRunId, Internal.nextRunId
-
--- DANH SÁCH CÁC NÚT CẦN MUA (Bạn copy thêm nút mới cứ dán tên vào dưới đây)
-local BUTTON_LIST = {
-    "StartingButton",
-    "FirstFloorDropper1_Manual",
-    "FirstFloorDropper1_Automatic",
-    "FirstFloorPlants",
-    "FirstFloorCarpet",
-}
 
 local function setBusy(state, name) Core.IsBusy = state; if Core.OnBusyChanged then Core.OnBusyChanged(state, name) end end
 local function setGhostCF(cf) local g = getGhost(); if cf and g and g:FindFirstChild("HumanoidRootPart") then g.HumanoidRootPart.CFrame = cf + Vector3.new(0,2,0) end end
@@ -358,6 +349,62 @@ local function touchPart(part)
     end
 end
 
+local BLOCKED_WORDS = {"robux","r$","gamepass","pass","vip","product","devproduct","donate","x2","2x","perm","bundle","pack","starter","admin"}
+
+local function isRobuxBtn(obj)
+    local txt = obj.Name:lower()
+    for _, d in ipairs(obj:GetDescendants()) do
+        if d:IsA("TextLabel") or d:IsA("TextButton") then txt = txt .. " " .. tostring(d.Text):lower()
+        elseif d:IsA("StringValue") then txt = txt .. " " .. tostring(d.Value):lower()
+        elseif (d:IsA("NumberValue") or d:IsA("IntValue")) and (d.Name:lower():find("robux") or d.Name:lower():find("pass") or d.Name:lower():find("product")) then return true end
+    end
+    for k, v in pairs(obj:GetAttributes()) do
+        local a = tostring(k):lower() .. " " .. tostring(v):lower()
+        if a:find("robux") or a:find("pass") or a:find("product") or a:find("r$") then return true end
+    end
+    for _, w in ipairs(BLOCKED_WORDS) do if txt:find(w, 1, true) then return true end end
+    return false
+end
+
+-- Lưu lịch sử tên của 2 Part bên trong mỗi Model để biết chính xác Part nào hay bị đổi tên
+local partNameHistory = setmetatable({}, {__mode = "k"})
+
+local function getChangingPartInModel(model)
+    if not model or isRobuxBtn(model) then return nil end
+    if model:IsA("BasePart") then return (model.Transparency < 1) and model or nil end
+
+    local parts = {}
+    for _, child in ipairs(model:GetChildren()) do
+        if child:IsA("BasePart") then
+            table.insert(parts, child)
+            -- Ghi nhận lịch sử tên của từng Part
+            partNameHistory[child] = partNameHistory[child] or {}
+            partNameHistory[child][child.Name] = true
+        end
+    end
+    if #parts == 0 then return nil end
+
+    -- Ưu tiên 1: Chọn Part nào đã từng đổi tên (có >= 2 tên khác nhau trong lịch sử)
+    for _, p in ipairs(parts) do
+        local count = 0
+        for _ in pairs(partNameHistory[p]) do count += 1 end
+        if count >= 2 and p.Transparency < 1 then return p end
+    end
+
+    -- Ưu tiên 2: Chọn Part có tên chứa chữ "button" hoặc có TouchTransmitter
+    for _, p in ipairs(parts) do
+        if p.Transparency < 1 and (p.Name:lower():find("button") or p:FindFirstChildOfClass("TouchTransmitter")) then
+            return p
+        end
+    end
+
+    -- Ưu tiên 3: Lấy Part còn hiển thị đầu tiên
+    for _, p in ipairs(parts) do
+        if p.Transparency < 1 then return p end
+    end
+    return nil
+end
+
 function Core.ToggleAutoBuild(cb)
     Core.AutoBuild = not Core.AutoBuild
     if not Core.AutoBuild then nextRunId(); Core.DisableGhostMode(true, cb); setBusy(false) return end
@@ -367,7 +414,7 @@ function Core.ToggleAutoBuild(cb)
     task.spawn(function()
         local function abort() return getRunId() ~= id or not Core.AutoBuild end
 
-        -- Hàm chạy tới ATM nhà mình, đợi đứng sát ATM rồi mới bắt đầu nhảy 2 lần
+        -- Hàm chạy tới ATM nhà mình, đợi tới sát nơi rồi mới nhảy đúng 2 lần
         local function collectMyATM()
             Core.Scan("Patrol")
             local myATM = Core.ATM[me.Name]
@@ -400,58 +447,81 @@ function Core.ToggleAutoBuild(cb)
             end
         end
 
-        -- Hàm tìm nút tiếp theo có trong danh sách BUTTON_LIST
-        local function findAvailableButton()
+        -- Quét đúng thư mục workspace.World.Tycoons[me.Name.."-tycoon"].Buttons.PartButtons
+        local function findNextPartButton()
             local world = workspace:FindFirstChild("World")
             local tycoons = world and world:FindFirstChild("Tycoons")
             local t = tycoons and tycoons:FindFirstChild(me.Name .. "-tycoon")
             local partButtons = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("PartButtons")
-            if not partButtons then return nil end
+            if not partButtons then return nil, nil end
 
-            for _, btnFolderName in ipairs(BUTTON_LIST) do
-                local btnModel = partButtons:FindFirstChild(btnFolderName)
-                local btnPart = btnModel and btnModel:FindFirstChild("Button")
-                if btnPart and btnPart:IsA("BasePart") and btnPart.Transparency < 1 then
-                    return btnPart
+            for _, model in ipairs(partButtons:GetChildren()) do
+                local targetPart = getChangingPartInModel(model)
+                if targetPart then
+                    return targetPart, model
                 end
             end
-            return nil
+            return nil, nil
         end
 
         -- Bắt đầu bằng việc ra ATM nhảy 2 lần lấy tiền
         collectMyATM()
 
         while not abort() do
-            local targetBtn = findAvailableButton()
+            local targetPart, targetModel = findNextPartButton()
 
-            if not targetBtn then
-                -- Chưa thấy nút nào trong danh sách xuất hiện -> cứ 1 giây kiểm tra lại 1 lần
+            if not targetPart then
+                -- Không thấy nút nào -> chờ 1 giây rồi quét lại
                 task.wait(1)
             else
-                -- Có nút -> lướt tới vị trí Part "Button" đó
+                -- Lướt tới đúng cái Part hay đổi tên đó
                 Core.EnableGhostMode(cb); task.wait(0.12); if abort() then break end
-                glideSpeed(targetBtn.CFrame + Vector3.new(0, 2.5, 0), id); if abort() then break end
+                glideSpeed(targetPart.CFrame + Vector3.new(0, 2.5, 0), id); if abort() then break end
                 Core.DisableGhostMode(true, cb); task.wait(0.1)
 
-                -- Đứng giẫm lên nút để mua
-                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if r then
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.CFrame = targetBtn.CFrame + Vector3.new(0, 2.2, 0)
-                end
-                touchPart(targetBtn)
-                if h then
-                    h:MoveTo(targetBtn.Position)
-                    h.Jump = true
-                    h:ChangeState(Enum.HumanoidStateType.Jumping)
+                -- Vòng lặp giẫm lên nút: Hễ Model hoặc Part đổi tên -> lặp lại việc giẫm tiếp!
+                while not abort() and targetPart and targetPart.Parent and targetPart.Transparency < 1 do
+                    local oldModelName = targetModel and targetModel.Name or ""
+                    local oldPartName = targetPart.Name
+
+                    local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                    local h = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if r then
+                        r.AssemblyLinearVelocity = Vector3.zero
+                        r.CFrame = targetPart.CFrame + Vector3.new(0, 2.2, 0)
+                    end
+                    touchPart(targetPart)
+                    if h then
+                        h:MoveTo(targetPart.Position)
+                        h.Jump = true
+                        h:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end
+
+                    -- Chờ 1 giây để xem Model hoặc Part có đổi tên không
+                    local changed = false
+                    local checkEnd = os.clock() + 1.0
+                    while os.clock() < checkEnd and not abort() do
+                        -- Cập nhật lại lịch sử tên nếu nó vừa đổi
+                        partNameHistory[targetPart] = partNameHistory[targetPart] or {}
+                        partNameHistory[targetPart][targetPart.Name] = true
+
+                        if not targetPart.Parent or targetPart.Transparency >= 1 or targetPart.Name ~= oldPartName or (targetModel and targetModel.Name ~= oldModelName) then
+                            changed = true
+                            break
+                        end
+                        touchPart(targetPart)
+                        task.wait(0.08)
+                    end
+
+                    if not changed then
+                        -- Sau 1 giây không đổi tên (thiếu tiền) -> thoát vòng lặp để ra ATM nhảy 2 lần
+                        break
+                    end
+                    task.wait(0.1)
                 end
 
-                -- Đợi 1 giây để kiểm tra xem nút đã được mua chưa (biến mất hoặc ẩn đi)
-                task.wait(1)
-
-                -- Nếu sau 1 giây nút vẫn còn nguyên (do thiếu tiền) -> chạy về ATM nhảy 2 lần
-                if not abort() and targetBtn and targetBtn.Parent and targetBtn.Transparency < 1 then
+                -- Nếu nút vẫn còn mà không đổi tên -> đi ATM nhảy 2 lần lấy tiền
+                if not abort() and targetPart and targetPart.Parent and targetPart.Transparency < 1 then
                     collectMyATM()
                 end
             end
@@ -462,7 +532,7 @@ function Core.ToggleAutoBuild(cb)
 end
 
 _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-print("Loaded Part 1C (Whitelist Auto Build)!")
+print("Loaded Part 1C (Auto Detect Changing Part)!")
 -- ==================== SCRIPT PART 1D (LOAD TYCOON FIXED) ====================
 local P,RS=game:GetService("Players"),game:GetService("RunService")
 local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
