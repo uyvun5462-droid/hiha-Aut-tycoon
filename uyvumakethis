@@ -598,10 +598,9 @@ do
             local sCF=sR and sR.CFrame
             C.EnableGhostMode(cb); task.wait(0.25)
             local tyc=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-            local completedAll=true
 
             for idx,p in ipairs(tgs) do
-                if gId()~=id then completedAll=false break end
+                if gId()~=id then break end
                 if p and p.Parent then
                     if is2nd then
                         C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
@@ -619,7 +618,7 @@ do
                         if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end
                         task.spawn(function() pcall(function() me:RequestStreamAroundAsync(tCF.Position) end) end)
                         gld(tCF+Vector3.new(0,3.5,0),id)
-                        if gId()~=id then completedAll=false break end
+                        if gId()~=id then break end
 
                         for i=1,4 do
                             if gId()~=id then break end
@@ -659,7 +658,7 @@ do
                 end
             end
 
-            if completedAll and gId()==id then
+            if gId()==id then
                 C.InspectTycoon(me,"Load")
                 local bCF=C.ATM[me.Name] or sCF
                 if bCF then
@@ -667,10 +666,12 @@ do
                     if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end
                     task.spawn(function() pcall(function() me:RequestStreamAroundAsync(bCF.Position) end) end)
                     gld(bCF+Vector3.new(0,3.5,0),id); task.wait(0.2)
-                    C.DisableGhostMode(true,cb)
+                    C.DisableGhostMode(true,cb); task.wait(0.1)
                     local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                     if r then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,bCF+Vector3.new(0,3.5,0) end
-                else C.DisableGhostMode(false,cb) end
+                else
+                    C.DisableGhostMode(false,cb)
+                end
                 C.HasLoadedTycoon=true
                 if C.showSystemNotify then C.showSystemNotify(T("Hoàn tất kiểm định toàn bộ Tycoon!","Tycoon verification complete!"),2.5,true) end
                 nId(); sBsy(false); C.Scan("Patrol")
@@ -688,7 +689,7 @@ do
     local P,TS,CG=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
     if not I or not I.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
-    local gId,nId,sBsy,wATM,gld=I.getRunId,I.nextRunId,I.setBusy,I.waitUntilSteppedOnATM,I.glideSpeed
+    local gId,nId,sBsy,sFlt,wATM,gld=I.getRunId,I.nextRunId,I.setBusy,I.setPlayerFloat,I.waitUntilSteppedOnATM,I.glideSpeed
     local function T(v,e) return C.Lang=="EN" and e or v end
 
     local function notify(m,d,ok)
@@ -734,6 +735,7 @@ do
         local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],getTree(tg.Name)
         if not aCF then C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")); nId(); sBsy(false); return end
 
+        local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
         if tWP1 then
             if tSeat then tWP2=CFrame.new(tSeat.Position.X,tWP1.Position.Y,tSeat.Position.Z); C.WhitePart2[tg.Name]=tWP2; local p2=fd:FindFirstChild("WP2_"..tg.Name); if p2 then p2.CFrame=tWP2 end end
             if C.MyWhitePart1 then C.MyWhitePart1=CFrame.new(C.MyWhitePart1.Position.X,tWP1.Position.Y,C.MyWhitePart1.Position.Z); local p1=fd:FindFirstChild("WP1_"..me.Name); if p1 then p1.CFrame=C.MyWhitePart1 end end
@@ -753,43 +755,65 @@ do
 
         task.spawn(function()
             local function ab() return gId()~=id end
-            local function fly(cf,w) if cf and not ab() then if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.1) end gld(cf+Vector3.new(0,3.5,0),id); if w then task.wait(w) end end end
-            local function snap(cf,hT,gh)
+            local function rSpd() local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=oSpd end end
+            local function pull(cf) if cf and not ab() then if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end if not ab() then gld(cf+Vector3.new(0,3.5,0),id) end end end
+            local function tpD(cf,w,hT)
                 if not cf or ab() then return end
+                if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.05) end
                 pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
-                if gh then
-                    if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.1) end
-                    local gr=I.getGhost() and I.getGhost():FindFirstChild("HumanoidRootPart")
-                    if gr then gr.Anchored,gr.CFrame=true,cf+Vector3.new(0,3.5,0); if hT>0 then task.wait(hT) end end
-                else
-                    if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.05) end
-                    local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                    if r then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=true,Vector3.zero,cf+Vector3.new(0,3.5,0); if hT>0 then task.wait(hT) end if r.Parent then r.Anchored=false end end
+                local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r then
+                    r.Anchored,r.AssemblyLinearVelocity,r.AssemblyAngularVelocity,r.CFrame=false,Vector3.zero,Vector3.zero,cf+Vector3.new(0,3.5,0)
+                    if hT and hT>0 then
+                        r.Anchored=true; local e=os.clock()+hT
+                        while os.clock()<e and not ab() do if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end task.wait(0.05) end
+                        if r.Parent then r.Anchored=false end
+                    end
                 end
+                if w and not ab() then task.wait(w) end
+            end
+            local function walk(cf,mT,w)
+                if not cf or ab() then return end
+                if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.1) end
+                local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if not h or not r then return end
+                local sF=sFlt(true,cf.Y+3.5); task.wait(0.1); local dl=os.clock()+(mT or 30)
+                while os.clock()<dl and not ab() do
+                    local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z)
+                    local d=(g-r.Position).Magnitude; if d<=2.2 then break end
+                    h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
+                end
+                h:MoveTo(r.Position); r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z)
+                rSpd(); if sF then sF() end; if w and not ab() then task.wait(w) end
+            end
+            local function jATM()
+                if not wATM(tg,aCF,id,6) then rSpd(); retreat(cb) return false end
+                for i=1,3 do if ab() then rSpd(); return false end local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
+                return not ab()
             end
 
-            C.EnableGhostMode(cb); task.wait(0.15)
             if tSeat and tWP2 then
-                fly(myWP1); fly(tWP1,0.2); fly(tWP2,0.2)
-                snap(tSeat,isMb and 0.65 or 0.25,true); tTree=tTree or getTree(tg.Name)
-                if tTree then snap(tTree,isMb and 1.2 or 0.3,true) end
-                snap(aCF,isMb and 0.5 or 0.2,false)
-                if ab() or not wATM(tg,aCF,id,6) then retreat(cb) return end
-                for i=1,3 do if ab() then return end local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
-                if tTree then snap(tTree,isMb and 0.6 or 0.2,true) end
-                snap(tSeat,0.2,true); snap(tWP2,0.1,true); fly(myWP1)
+                pull(myWP1); if ab() then return end
+                walk(tWP1,30,0.4); walk(tWP2,20,0.4); if ab() then return end
+                tpD(tSeat,0.25,isMb and 0.65 or 0.25)
+                tTree=tTree or getTree(tg.Name)
+                if tTree then tpD(tTree,0.3,isMb and 1.2 or 0.3) end
+                tpD(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
+                if tTree then tpD(tTree,0.25,isMb and 0.6 or 0.2) end
+                tpD(tSeat,0.25,0.2); tpD(tWP2,0.3,0); if ab() then return end
+                walk(myWP1,35)
             else
-                fly(myWP1); fly(tWP1,0.2); fly(CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z),0.2)
-                snap(aCF,isMb and 0.45 or 0.2,false)
-                if ab() or not wATM(tg,aCF,id,6) then retreat(cb) return end
-                for i=1,3 do if ab() then return end local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
-                snap(tWP1,0.1,true); fly(myWP1)
+                local atmTop=CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z)
+                pull(myWP1); if ab() then return end
+                walk(tWP1,30,0.3); walk(atmTop,20,0.3); if ab() then return end
+                tpD(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
+                tpD(tWP1,0.3,0); if ab() then return end
+                walk(myWP1,35)
             end
 
-            C.DisableGhostMode(false,cb); task.wait(0.1)
             local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if myCF and r and not ab() then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,myCF+Vector3.new(0,3.5,0) end
-            if gId()==id then nId(); sBsy(false) end
+            rSpd(); if gId()==id then nId(); sBsy(false) end
         end)
     end
     print("Loaded Part 1E!")
