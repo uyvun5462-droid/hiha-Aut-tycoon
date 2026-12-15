@@ -170,13 +170,13 @@ do
         if not t then
             if lastTyc[p.Name] then
                 lastTyc[p.Name]=nil; C.ClearAllMarkersFor(p.Name)
-                if ctx~="Load" then C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." lost house! Click Load Tycoon.") or (p.Name.." vừa mất nhà! Bấm Load Tycoon.")) end
+                if ctx~="Load" and not C.IsBusy then C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." lost house! Click Load Tycoon.") or (p.Name.." vừa mất nhà! Bấm Load Tycoon.")) end
             end
             return false,"NoTycoon"
         end
         if lastTyc[p.Name] and lastTyc[p.Name]~=t then
             C.ClearAllMarkersFor(p.Name)
-            if ctx~="Load" then C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." changed tycoon! Click Load Tycoon.") or (p.Name.." vừa đổi nhà! Bấm Load Tycoon.")) end
+            if ctx~="Load" and not C.IsBusy then C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." changed tycoon! Click Load Tycoon.") or (p.Name.." vừa đổi nhà! Bấm Load Tycoon.")) end
         end
         lastTyc[p.Name]=t
 
@@ -214,6 +214,7 @@ do
     end
 
     function C.Scan(ctx)
+        if C.IsBusy and ctx=="Patrol" then return end
         local tyc=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
         local act={}
         if tyc then for _,p in ipairs(P:GetPlayers()) do act[p.Name]=true; C.InspectTycoon(p,ctx or "Patrol") end end
@@ -232,7 +233,7 @@ do
         while task.wait(10) do
             if not C.IsBusy then
                 C.Scan("Patrol")
-                if C.HasLoadedTycoon then
+                if C.HasLoadedTycoon and not C.IsBusy then
                     for _,p in ipairs(P:GetPlayers()) do
                         if p~=me and not C.Verified[p.Name] and C.ATM[p.Name] and not C.LockedPlayers[p.Name] then
                             C.LockPlayerName(p.Name,C.Lang=="EN" and ("New player: "..p.Name.."! Locked until Load Tycoon.") or ("Người mới: "..p.Name.."! Đã khóa, bấm Load Tycoon."))
@@ -271,7 +272,10 @@ do
         for _,v in ipairs(workspace:GetChildren()) do if v.Name=="HihaGhostClone" then pcall(function() v:Destroy() end) end end
         local ch=me.Character; local r,h=ch and ch:FindFirstChild("HumanoidRootPart"),ch and ch:FindFirstChildOfClass("Humanoid")
         if h then cam.CameraSubject=h end
-        if r then r.Anchored,r.AssemblyLinearVelocity,r.AssemblyAngularVelocity=false,Vector3.zero,Vector3.zero; if tp and gCF then r.CFrame=gCF end end
+        if r then
+            r.Anchored,r.AssemblyLinearVelocity,r.AssemblyAngularVelocity=false,Vector3.zero,Vector3.zero
+            if tp and gCF then r.CFrame=gCF end
+        end
     end
 
     function C.EnableGhostMode(cb)
@@ -297,9 +301,6 @@ do
             conn=RS.Stepped:Connect(function()
                 if not C.IsGhostMode or not ghost or not ghost.Parent then return end
                 for _,p in ipairs(ghost:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
-                if not gR.Anchored then
-                    gH:Move(h.MoveDirection,false); if UIS:IsKeyDown(Enum.KeyCode.Space) then gH.Jump=true end
-                end
             end)
         else C.DisableGhostMode(false,cb) end
         h.Died:Once(function() C.DisableGhostMode(false,cb) end)
@@ -325,7 +326,7 @@ do
                 end
                 task.wait(0.05)
             end
-            if gR and gR.Parent then gR.Anchored=true end
+            if gR and gR.Parent then gR.Anchored=true; if runId==id then gR.CFrame=cf end end
         end)
     end
 
@@ -564,7 +565,9 @@ do
         return ok
     end
 
-    local function holdAt(cf,dur,id)
+    local function tpGhostAndHold(cf,dur,id)
+        if not cf or gId()~=id then return end
+        pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
         local e=os.clock()+dur
         while os.clock()<e and gId()==id do
             if not C.IsGhostMode then C.EnableGhostMode() end
@@ -596,11 +599,12 @@ do
         task.spawn(function()
             local sR=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             local sCF=sR and sR.CFrame
-            C.EnableGhostMode(cb); task.wait(0.25)
+            C.EnableGhostMode(cb); task.wait(0.2)
             local tyc=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
+            local finishedAll=true
 
             for idx,p in ipairs(tgs) do
-                if gId()~=id then break end
+                if gId()~=id then finishedAll=false break end
                 if p and p.Parent then
                     if is2nd then
                         C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
@@ -615,40 +619,45 @@ do
 
                     if tCF then
                         sBsy(true,"Load ("..idx.."/"..#tgs.."): "..p.Name)
-                        if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end
-                        task.spawn(function() pcall(function() me:RequestStreamAroundAsync(tCF.Position) end) end)
-                        gld(tCF+Vector3.new(0,3.5,0),id)
-                        if gId()~=id then break end
+                        -- TP bóng ma tới trung tâm nhà địch và đợi tải nội thất
+                        tpGhostAndHold(tCF,1.2,id)
+                        if gId()~=id then finishedAll=false break end
 
-                        for i=1,4 do
+                        for i=1,5 do
                             if gId()~=id then break end
-                            task.wait(0.5); C.InspectTycoon(p,"Load"); if C.BeanbagCF[p.Name] then break end
+                            C.InspectTycoon(p,"Load")
+                            if C.BeanbagCF[p.Name] then break end
+                            task.wait(0.4)
                         end
 
+                        -- TP bóng ma tới Seat để tạo Part Trắng 1
                         if C.BeanbagCF[p.Name] and gId()==id then
-                            local scf=C.BeanbagCF[p.Name]; C.SetSmallWhitePart(1,p.Name,scf)
-                            task.spawn(function() pcall(function() me:RequestStreamAroundAsync(scf.Position) end) end)
-                            gld(scf+Vector3.new(0,3.5,0),id)
-                            if C.showSystemNotify then C.showSystemNotify(T("Tạo Part Trắng 1 (Seat): "..p.Name.." (2s)","White Part 1 (Seat): "..p.Name.." (2s)"),2,true) end
-                            holdAt(scf,2.0,id); C.InspectTycoon(p,"Load")
+                            local scf=C.BeanbagCF[p.Name]
+                            C.SetSmallWhitePart(1,p.Name,scf)
+                            if C.showSystemNotify then C.showSystemNotify(T("Tạo Part Trắng 1 (Seat): "..p.Name,"White Part 1 (Seat): "..p.Name),2,true) end
+                            tpGhostAndHold(scf,2.0,id)
+                            C.InspectTycoon(p,"Load")
                         end
 
+                        -- TP bóng ma tới Bồn Cây để tạo Part Trắng 2
                         if C.TreePartCF[p.Name] and gId()==id then
-                            local trcf=C.TreePartCF[p.Name]; C.SetSmallWhitePart(2,p.Name,trcf)
-                            task.spawn(function() pcall(function() me:RequestStreamAroundAsync(trcf.Position) end) end)
-                            gld(trcf+Vector3.new(0,3.5,0),id)
-                            if C.showSystemNotify then C.showSystemNotify(T("Tạo Part Trắng 2 (Bồn Cây): "..p.Name.." (5s)","White Part 2 (Tree): "..p.Name.." (5s)"),2.5,true) end
-                            holdAt(trcf,5.0,id); C.InspectTycoon(p,"Load")
+                            local trcf=C.TreePartCF[p.Name]
+                            C.SetSmallWhitePart(2,p.Name,trcf)
+                            if C.showSystemNotify then C.showSystemNotify(T("Tạo Part Trắng 2 (Bồn Cây): "..p.Name,"White Part 2 (Tree): "..p.Name),2,true) end
+                            tpGhostAndHold(trcf,3.5,id)
+                            C.InspectTycoon(p,"Load")
                         elseif C.BeanbagCF[p.Name] and gId()==id then
-                            holdAt(C.BeanbagCF[p.Name],5.0,id); C.InspectTycoon(p,"Load")
+                            tpGhostAndHold(C.BeanbagCF[p.Name],3.5,id)
+                            C.InspectTycoon(p,"Load")
                             if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2,p.Name,C.TreePartCF[p.Name]) end
                         end
 
+                        if gId()~=id then finishedAll=false break end
                         local ok1=(C.GetSmallWhiteCF(1,p.Name) or C.BeanbagCF[p.Name])~=nil
                         local ok2=(C.GetSmallWhiteCF(2,p.Name) or C.TreePartCF[p.Name])~=nil
                         if (ok1 and ok2) or C.ATM[p.Name] then
                             C.Verified[p.Name],C.LockedPlayers[p.Name]=true,nil
-                            if C.showSystemNotify then C.showSystemNotify(T("OK! Đã tải xong nhà: "..p.Name,"OK! Loaded: "..p.Name),2,true) end
+                            if C.showSystemNotify then C.showSystemNotify(T("OK! Đã tải xong ("..idx.."/"..#tgs.."): "..p.Name,"OK! Loaded ("..idx.."/"..#tgs.."): "..p.Name),1.8,true) end
                         else
                             C.LockPlayerName(p.Name,T("Lỗi: Thiếu ATM nhà "..p.Name,"Error: Missing ATM for "..p.Name))
                         end
@@ -658,22 +667,18 @@ do
                 end
             end
 
-            if gId()==id then
+            if finishedAll and gId()==id then
                 C.InspectTycoon(me,"Load")
                 local bCF=C.ATM[me.Name] or sCF
-                if bCF then
-                    sBsy(true,T("Quay về ATM...","Returning to ATM..."))
-                    if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end
-                    task.spawn(function() pcall(function() me:RequestStreamAroundAsync(bCF.Position) end) end)
-                    gld(bCF+Vector3.new(0,3.5,0),id); task.wait(0.2)
-                    C.DisableGhostMode(true,cb); task.wait(0.1)
-                    local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                    if r then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,bCF+Vector3.new(0,3.5,0) end
-                else
-                    C.DisableGhostMode(false,cb)
+                sBsy(true,T("Quay về ATM...","Returning to ATM..."))
+                C.DisableGhostMode(false,cb); task.wait(0.1)
+                local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r and bCF then
+                    pcall(function() me:RequestStreamAroundAsync(bCF.Position) end)
+                    r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,bCF+Vector3.new(0,3.5,0)
                 end
                 C.HasLoadedTycoon=true
-                if C.showSystemNotify then C.showSystemNotify(T("Hoàn tất kiểm định toàn bộ Tycoon!","Tycoon verification complete!"),2.5,true) end
+                if C.showSystemNotify then C.showSystemNotify(T("Hoàn tất tải toàn bộ Tycoon!","All Tycoons loaded!"),2.5,true) end
                 nId(); sBsy(false); C.Scan("Patrol")
             else
                 C.DisableGhostMode(false,cb)
@@ -756,8 +761,15 @@ do
         task.spawn(function()
             local function ab() return gId()~=id end
             local function rSpd() local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=oSpd end end
-            local function pull(cf) if cf and not ab() then if not C.IsGhostMode then C.EnableGhostMode(cb); task.wait(0.15) end if not ab() then gld(cf+Vector3.new(0,3.5,0),id) end end end
-            local function tpD(cf,w,hT)
+
+            local function pullToMyWP1(cf)
+                if not cf or ab() then return end
+                C.EnableGhostMode(cb); task.wait(0.15)
+                if not ab() then gld(cf+Vector3.new(0,3.5,0),id) end
+                if not ab() then C.DisableGhostMode(true,cb); task.wait(0.15) end
+            end
+
+            local function tpTo(cf,w,hT)
                 if not cf or ab() then return end
                 if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.05) end
                 pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
@@ -772,7 +784,8 @@ do
                 end
                 if w and not ab() then task.wait(w) end
             end
-            local function walk(cf,mT,w)
+
+            local function walkSky(cf,mT,w)
                 if not cf or ab() then return end
                 if C.IsGhostMode then C.DisableGhostMode(true,cb); task.wait(0.1) end
                 local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -780,12 +793,13 @@ do
                 local sF=sFlt(true,cf.Y+3.5); task.wait(0.1); local dl=os.clock()+(mT or 30)
                 while os.clock()<dl and not ab() do
                     local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z)
-                    local d=(g-r.Position).Magnitude; if d<=2.2 then break end
+                    local d=(g-r.Position).Magnitude; if d<=2.5 then break end
                     h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
                 end
                 h:MoveTo(r.Position); r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z)
                 rSpd(); if sF then sF() end; if w and not ab() then task.wait(w) end
             end
+
             local function jATM()
                 if not wATM(tg,aCF,id,6) then rSpd(); retreat(cb) return false end
                 for i=1,3 do if ab() then rSpd(); return false end local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end task.wait(1.05) end
@@ -793,22 +807,22 @@ do
             end
 
             if tSeat and tWP2 then
-                pull(myWP1); if ab() then return end
-                walk(tWP1,30,0.4); walk(tWP2,20,0.4); if ab() then return end
-                tpD(tSeat,0.25,isMb and 0.65 or 0.25)
+                pullToMyWP1(myWP1); if ab() then return end
+                walkSky(tWP1,30,0.3); walkSky(tWP2,20,0.3); if ab() then return end
+                tpTo(tSeat,0.25,isMb and 0.65 or 0.25)
                 tTree=tTree or getTree(tg.Name)
-                if tTree then tpD(tTree,0.3,isMb and 1.2 or 0.3) end
-                tpD(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
-                if tTree then tpD(tTree,0.25,isMb and 0.6 or 0.2) end
-                tpD(tSeat,0.25,0.2); tpD(tWP2,0.3,0); if ab() then return end
-                walk(myWP1,35)
+                if tTree then tpTo(tTree,0.3,isMb and 1.2 or 0.3) end
+                tpTo(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
+                if tTree then tpTo(tTree,0.25,isMb and 0.6 or 0.2) end
+                tpTo(tSeat,0.25,0.2); tpTo(tWP2,0.3,0); if ab() then return end
+                walkSky(myWP1,35,0.2)
             else
                 local atmTop=CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z)
-                pull(myWP1); if ab() then return end
-                walk(tWP1,30,0.3); walk(atmTop,20,0.3); if ab() then return end
-                tpD(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
-                tpD(tWP1,0.3,0); if ab() then return end
-                walk(myWP1,35)
+                pullToMyWP1(myWP1); if ab() then return end
+                walkSky(tWP1,30,0.3); walkSky(atmTop,20,0.3); if ab() then return end
+                tpTo(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
+                tpTo(tWP1,0.3,0); if ab() then return end
+                walkSky(myWP1,35,0.2)
             end
 
             local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
