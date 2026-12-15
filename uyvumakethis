@@ -902,34 +902,121 @@ do
     if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
     local style, makeLbl, makeBtn, drag, sg, ms = UI.style, UI.makeLbl, UI.makeBtn, UI.drag, UI.sg, UI.ms
 
-    local function addM(ord, txt, col) local b = makeBtn(ms, UDim2.new(1,0,0,36), UDim2.new(), txt, col, 12); b.LayoutOrder = ord; return b end
-    UI.godB = addM(1, "Instant ATM: Tắt", Color3.fromRGB(110,50,180))
-    UI.bldB = addM(2, "Tự Động Xây: Tắt", Color3.fromRGB(30,110,180))
-    UI.cardB = addM(3, "Tự Động Mua Thẻ: Tắt", Color3.fromRGB(30,110,180))
-    UI.namB = addM(4, "Hiện Tên Nhà: Tắt", Color3.fromRGB(45,45,58))
-    UI.evsB = addM(5, "Sự Kiện: Tắt", Color3.fromRGB(180,120,30))
+    local function addM(ord, txt, col)
+        local b = makeBtn(ms, UDim2.new(1, 0, 0, 36), UDim2.new(), txt, col, 12)
+        b.LayoutOrder = ord
+        return b
+    end
 
-    local evP = Instance.new("Frame", ms); evP.Size, evP.BackgroundColor3, evP.ClipsDescendants, evP.Visible, evP.LayoutOrder = UDim2.new(1,0,0,0), Color3.fromRGB(8,8,10), true, false, 6; style(evP, 6, Color3.fromRGB(180,120,30))
-    local evLay = Instance.new("UIListLayout", evP); evLay.Padding, evLay.SortOrder = UDim.new(0,4), Enum.SortOrder.LayoutOrder
-    local function addE(ord, txt) local b = makeBtn(evP, UDim2.new(1,0,0,30), UDim2.new(), txt, Color3.fromRGB(60,60,70), 11); b.LayoutOrder = ord; return b end
-    UI.evP, UI.cEvB, UI.pvpB, UI.mRnB = evP, addE(1, "Card Event: Tắt"), addE(2, "PvP: Tắt"), addE(3, "Money Rain: Tắt")
+    UI.godB = addM(1, "Instant ATM: Tắt", Color3.fromRGB(110, 50, 180))
+    UI.bldB = addM(2, "Tự Động Xây: Tắt", Color3.fromRGB(30, 110, 180))
+    UI.cardB = addM(3, "Tự Động Mua Thẻ: Tắt", Color3.fromRGB(30, 110, 180))
+    UI.namB = addM(4, "Hiện Tên Nhà: Tắt", Color3.fromRGB(45, 45, 58))
+    UI.evsB = addM(5, "Sự Kiện: Tắt", Color3.fromRGB(180, 120, 30))
 
-    UI.stB = addM(7, "Người Chơi Đã Dùng", Color3.fromRGB(150,50,200))
-    UI.spdL = makeLbl(ms, UDim2.new(1,0,0,18), UDim2.new(), "Tốc độ của bạn là : "..Core.Speed, Color3.fromRGB(70,230,110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left); UI.spdL.LayoutOrder = 8
-    UI.spdX = Instance.new("TextBox", ms); UI.spdX.Size, UI.spdX.BackgroundColor3, UI.spdX.TextColor3, UI.spdX.PlaceholderColor3, UI.spdX.PlaceholderText, UI.spdX.Text, UI.spdX.Font, UI.spdX.TextSize, UI.spdX.LayoutOrder = UDim2.new(1,0,0,32), Color3.fromRGB(28,28,36), Color3.new(1,1,1), Color3.fromRGB(160,160,180), "Tốc độ:... (tối đa 100)", "", Enum.Font.GothamSemibold, 12, 9; style(UI.spdX, 6, Color3.fromRGB(70,70,90), 1)
+    local evP = Instance.new("Frame", ms)
+    evP.Size = UDim2.new(1, 0, 0, 0)
+    evP.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+    evP.ClipsDescendants = true
+    evP.Visible = false
+    evP.LayoutOrder = 6
+    style(evP, 6, Color3.fromRGB(180, 120, 30))
 
-    local tp = Instance.new("Frame", sg); tp.Size, tp.AnchorPoint, tp.Position, tp.BackgroundColor3, tp.Visible = UDim2.new(0,320,0,132), Vector2.new(0.5,0), UDim2.new(0.5,0,0.03,0), Color3.fromRGB(22,22,28), false; style(tp, 10, Color3.fromRGB(110,50,180), 2); drag(tp, tp)
-    local scr = Instance.new("ScrollingFrame", tp); scr.Size, scr.Position, scr.BackgroundColor3, scr.BorderSizePixel, scr.ScrollBarThickness, scr.ScrollingDirection, scr.AutomaticCanvasSize = UDim2.new(1,-16,0,44), UDim2.new(0,8,0,32), Color3.fromRGB(32,32,40), 0, 3, Enum.ScrollingDirection.X, Enum.AutomaticSize.X; style(scr, 6)
-    local l = Instance.new("UIListLayout", scr); l.FillDirection, l.VerticalAlignment, l.Padding = Enum.FillDirection.Horizontal, Enum.VerticalAlignment.Center, UDim.new(0,6)
-    UI.tp, UI.ttl, UI.scr, UI.emp, UI.ldDoor = tp, makeLbl(tp, UDim2.new(1,0,0,24), UDim2.new(0,0,0,4), "Instant ATM", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 14), scr, makeLbl(tp, UDim2.new(1,-16,0,44), UDim2.new(0,8,0,32), "Không tìm thấy nhà người chơi", Color3.fromRGB(220,120,120), Enum.Font.GothamBold, 12), makeBtn(tp, UDim2.new(1,-16,0,36), UDim2.new(0,8,0,84), "Load Tycoon", Color3.fromRGB(40,130,210), 12)
+    local evLay = Instance.new("UIListLayout", evP)
+    evLay.Padding = UDim.new(0, 4)
+    evLay.SortOrder = Enum.SortOrder.LayoutOrder
 
-    local stF = Instance.new("Frame", sg); stF.Size, stF.Position, stF.BackgroundColor3, stF.Visible = UDim2.new(0,280,0,220), UDim2.new(0.5,-140,0.5,-110), Color3.fromRGB(15,15,18), false; style(stF, 6, Color3.fromRGB(150,50,200)); drag(stF, stF)
-    local scS = Instance.new("ScrollingFrame", stF); scS.Size, scS.Position, scS.BackgroundTransparency, scS.BorderSizePixel, scS.ScrollBarThickness, scS.AutomaticCanvasSize = UDim2.new(1,-10,1,-32), UDim2.new(0,5,0,28), 1, 0, 3, Enum.AutomaticSize.Y; Instance.new("UIListLayout", scS).Padding = UDim.new(0,4)
-    UI.stF, UI.stTitle, UI.clSt, UI.scS = stF, makeLbl(stF, UDim2.new(1,0,0,24), UDim2.new(), "NGƯỜI CHƠI ĐÃ DÙNG", Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13), makeBtn(stF, UDim2.new(0,20,0,20), UDim2.new(1,-24,0,4), "X", Color3.fromRGB(200,50,50), 11, 4), scS
-    UI.ico = Instance.new("ImageButton", sg); UI.ico.Size, UI.ico.Position, UI.ico.BackgroundColor3, UI.ico.Image, UI.ico.ImageColor3, UI.ico.Visible = UDim2.new(0,52,0,52), UDim2.new(0,20,0,20), Color3.fromRGB(12,12,15), "rbxassetid://6031090990", Color3.fromRGB(255,215,0), false; style(UI.ico, 26, Color3.fromRGB(255,215,0), 2); drag(UI.ico, UI.ico)
+    local function addE(ord, txt)
+        local b = makeBtn(evP, UDim2.new(1, 0, 0, 30), UDim2.new(), txt, Color3.fromRGB(60, 60, 70), 11)
+        b.LayoutOrder = ord
+        return b
+    end
+
+    UI.evP = evP
+    UI.cEvB = addE(1, "Card Event: Tắt")
+    UI.pvpB = addE(2, "PvP: Tắt")
+    UI.mRnB = addE(3, "Money Rain: Tắt")
+
+    UI.stB = addM(7, "Người Chơi Đã Dùng", Color3.fromRGB(150, 50, 200))
+    UI.spdL = makeLbl(ms, UDim2.new(1, 0, 0, 18), UDim2.new(), "Tốc độ của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
+    UI.spdL.LayoutOrder = 8
+
+    UI.spdX = Instance.new("TextBox", ms)
+    UI.spdX.Size = UDim2.new(1, 0, 0, 32)
+    UI.spdX.BackgroundColor3 = Color3.fromRGB(28, 28, 36)
+    UI.spdX.TextColor3 = Color3.new(1, 1, 1)
+    UI.spdX.PlaceholderColor3 = Color3.fromRGB(160, 160, 180)
+    UI.spdX.PlaceholderText = "Tốc độ:... (tối đa 100)"
+    UI.spdX.Text = ""
+    UI.spdX.Font = Enum.Font.GothamSemibold
+    UI.spdX.TextSize = 12
+    UI.spdX.LayoutOrder = 9
+    style(UI.spdX, 6, Color3.fromRGB(70, 70, 90), 1)
+
+    local tp = Instance.new("Frame", sg)
+    tp.Size = UDim2.new(0, 320, 0, 132)
+    tp.AnchorPoint = Vector2.new(0.5, 0)
+    tp.Position = UDim2.new(0.5, 0, 0.03, 0)
+    tp.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+    tp.Visible = false
+    style(tp, 10, Color3.fromRGB(110, 50, 180), 2)
+    drag(tp, tp)
+
+    local scr = Instance.new("ScrollingFrame", tp)
+    scr.Size = UDim2.new(1, -16, 0, 44)
+    scr.Position = UDim2.new(0, 8, 0, 32)
+    scr.BackgroundColor3 = Color3.fromRGB(32, 32, 40)
+    scr.BorderSizePixel = 0
+    scr.ScrollBarThickness = 3
+    scr.ScrollingDirection = Enum.ScrollingDirection.X
+    scr.AutomaticCanvasSize = Enum.AutomaticSize.X
+    style(scr, 6)
+
+    local l = Instance.new("UIListLayout", scr)
+    l.FillDirection = Enum.FillDirection.Horizontal
+    l.VerticalAlignment = Enum.VerticalAlignment.Center
+    l.Padding = UDim.new(0, 6)
+
+    UI.tp = tp
+    UI.ttl = makeLbl(tp, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 0, 4), "Instant ATM", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 14)
+    UI.scr = scr
+    UI.emp = makeLbl(tp, UDim2.new(1, -16, 0, 44), UDim2.new(0, 8, 0, 32), "Không tìm thấy nhà người chơi", Color3.fromRGB(220, 120, 120), Enum.Font.GothamBold, 12)
+    UI.ldDoor = makeBtn(tp, UDim2.new(1, -16, 0, 36), UDim2.new(0, 8, 0, 84), "Load Tycoon", Color3.fromRGB(40, 130, 210), 12)
+
+    local stF = Instance.new("Frame", sg)
+    stF.Size = UDim2.new(0, 280, 0, 220)
+    stF.Position = UDim2.new(0.5, -140, 0.5, -110)
+    stF.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+    stF.Visible = false
+    style(stF, 6, Color3.fromRGB(150, 50, 200))
+    drag(stF, stF)
+
+    local scS = Instance.new("ScrollingFrame", stF)
+    scS.Size = UDim2.new(1, -10, 1, -32)
+    scS.Position = UDim2.new(0, 5, 0, 28)
+    scS.BackgroundTransparency = 1
+    scS.BorderSizePixel = 0
+    scS.ScrollBarThickness = 3
+    scS.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    Instance.new("UIListLayout", scS).Padding = UDim.new(0, 4)
+
+    UI.stF = stF
+    UI.stTitle = makeLbl(stF, UDim2.new(1, 0, 0, 24), UDim2.new(), "NGƯỜI CHƠI ĐÃ DÙNG", Color3.fromRGB(255, 215, 0), Enum.Font.GothamBlack, 13)
+    UI.clSt = makeBtn(stF, UDim2.new(0, 20, 0, 20), UDim2.new(1, -24, 0, 4), "X", Color3.fromRGB(200, 50, 50), 11, 4)
+    UI.scS = scS
+
+    UI.ico = Instance.new("ImageButton", sg)
+    UI.ico.Size = UDim2.new(0, 52, 0, 52)
+    UI.ico.Position = UDim2.new(0, 20, 0, 20)
+    UI.ico.BackgroundColor3 = Color3.fromRGB(12, 12, 15)
+    UI.ico.Image = "rbxassetid://6031090990"
+    UI.ico.ImageColor3 = Color3.fromRGB(255, 215, 0)
+    UI.ico.Visible = false
+    style(UI.ico, 26, Color3.fromRGB(255, 215, 0), 2)
+    drag(UI.ico, UI.ico)
+
     print("Loaded Part 2A-3!")
 end
-
 -- ==================== SCRIPT PART 2B-1 ====================
 do
     local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
