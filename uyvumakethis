@@ -311,6 +311,10 @@ do
         local ok,cl=pcall(function() return ch:Clone() end)
         ch.Archivable=oldA
         ghost=(ok and cl and cl:FindFirstChild("HumanoidRootPart")) and cl or buildFallbackGhost(r.CFrame)
+        if ghost and not ghost:FindFirstChildOfClass("Humanoid") then
+            local hum = Instance.new("Humanoid")
+            hum.Parent = ghost
+        end
         ghost.Name="HihaGhostClone"
         for _,v in ipairs(ghost:GetDescendants()) do
             if v:IsA("Script") or v:IsA("LocalScript") or v:IsA("ModuleScript") or v:IsA("Animator") then v:Destroy()
@@ -354,8 +358,7 @@ do
 
     _G.UtilityInternal={glideSpeed=glideSpeed,getGhost=function() return ghost end,getRunId=function() return runId end,nextRunId=function() runId+=1 return runId end}
     print("Loaded Part 1B-1!")
-end
--- ==================== SCRIPT PART 1C ====================
+end-- ==================== SCRIPT PART 1C ====================
 do
     local Players = game:GetService("Players")
     local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -749,7 +752,6 @@ do
         if not tg or not tg.Parent or C.IsBusy or (C.LockedPlayers and C.LockedPlayers[tg.Name]) then return end
 
         local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
-        -- Quét cả nhà mình lẫn nhà địch để đảm bảo có MyWhitePart1
         C.InspectTycoon(me,"Steal")
         if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false); return end
 
@@ -783,10 +785,16 @@ do
             local function ab() return gId()~=id end
             local function rSpd() local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=oSpd end end
 
-            -- Bước 1: Bật bóng ma, lướt bóng ma lên Part Trắng nhà mình, rồi kéo người thật lên đứng trên Part Trắng
             local function ghostUpToWP1()
                 if ab() then return end
-                C.EnableGhostMode(cb); task.wait(0.2)
+                C.EnableGhostMode(cb); task.wait(0.25)
+                if not C.IsGhostMode then
+                    C.EnableGhostMode(cb); task.wait(0.25)
+                end
+                if not C.IsGhostMode then
+                    if C.showSystemNotify then C.showSystemNotify("Không bật được bóng ma! Thử lại.", 2.5, false) end
+                    return
+                end
                 if not ab() and myWP1 then gld(myWP1+Vector3.new(0,3.5,0),id) end
                 if not ab() then C.DisableGhostMode(true,cb); task.wait(0.15) end
             end
@@ -831,7 +839,6 @@ do
             ghostUpToWP1(); if ab() then return end
 
             if tSeat or tTree then
-                -- Nhà có Seat hoặc Bồn Cây (hoặc có cả 2)
                 walkSky(tWP1,30,0.3)
                 if tWP2 then walkSky(tWP2,20,0.3) end
                 if ab() then return end
@@ -847,7 +854,6 @@ do
                 if ab() then return end
                 walkSky(myWP1,35,0.2)
             else
-                -- Nhà chưa có cả Seat lẫn Bồn Cây -> Đi trên trời qua WP1 -> Trên đầu ATM -> TP thẳng xuống ATM
                 local atmTop=CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z)
                 walkSky(tWP1,30,0.3); walkSky(atmTop,20,0.3); if ab() then return end
                 tpTo(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
@@ -861,8 +867,7 @@ do
         end)
     end
     print("Loaded Part 1E!")
-end
--- ==================== SCRIPT PART 2A-1 ====================
+end-- ==================== SCRIPT PART 2A-1 ====================
 do
     local P, CG, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
     local plr, Core = P.LocalPlayer, _G.UtilityCore
