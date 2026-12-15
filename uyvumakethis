@@ -312,7 +312,7 @@ do
             local lastSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
             local tw = TS:Create(gRoot, TweenInfo.new(math.max((cf.Position - gRoot.Position).Magnitude/lastSpd, 0.5), Enum.EasingStyle.Linear), {CFrame = cf})
             tw:Play()
-            while tw.PlaybackState == Enum.PlaybackState.Playing do
+            while tw.PlaybackState == Enum.EasingState.Playing do
                 if runId ~= id then tw:Cancel() break end
                 local curSpd = math.clamp(tonumber(Core.Speed) or 25, 1, 100)
                 if curSpd ~= lastSpd then
@@ -826,14 +826,14 @@ do
 end
 -- ==================== SCRIPT PART 2A-1 ====================
 do
-    local Players, CoreGui, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
-    local plr, Core = Players.LocalPlayer, _G.UtilityCore
+    local P, CG, TS, UIS, Http, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService"), game:GetService("RunService")
+    local plr, Core = P.LocalPlayer, _G.UtilityCore
     if not Core then warn("Chua chay Phan 1!") return end
 
     local URL = "https://firebaseio.com"
     Core.Lang, Core.Device = Core.Lang or "VI", Core.Device or nil
 
-    local gp = pcall(function() return CoreGui.Name end) and CoreGui or plr:WaitForChild("PlayerGui")
+    local gp = pcall(function() return CG.Name end) and CG or plr:WaitForChild("PlayerGui")
     for _, n in ipairs({"HihaLoadingUI","HihaDeviceUI","FullUtilityUI"}) do if gp:FindFirstChild(n) then gp[n]:Destroy() end end
 
     local function style(o, r, col, th) Instance.new("UICorner", o).CornerRadius = UDim.new(0, r); if col then local s = Instance.new("UIStroke", o); s.Color, s.Thickness = col, th or 1.5 end end
@@ -847,7 +847,7 @@ do
 
     local lg = Instance.new("ScreenGui", gp); lg.Name, lg.DisplayOrder, lg.IgnoreGuiInset = "HihaLoadingUI", 999, true
     local bg = Instance.new("Frame", lg); bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency = UDim2.new(1,0,1,0), Color3.new(0,0,0), 1
-    local av = Instance.new("ImageLabel", bg); av.Size, av.Position, av.AnchorPoint, av.BackgroundTransparency = UDim2.new(0,95,0,95), UDim2.new(0.5,0,0.35,0), Vector2.new(0.5,0.5), 1; pcall(function() av.Image = Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
+    local av = Instance.new("ImageLabel", bg); av.Size, av.Position, av.AnchorPoint, av.BackgroundTransparency = UDim2.new(0,95,0,95), UDim2.new(0.5,0,0.35,0), Vector2.new(0.5,0.5), 1; pcall(function() av.Image = P:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
     local wL = makeLbl(bg, UDim2.new(1,0,0,35), UDim2.new(0,0,0.47,0), "Welcome, "..plr.Name, Color3.new(1,1,1), Enum.Font.GothamBlack, 21); wL.TextTransparency = 1
     local sp = Instance.new("ImageLabel", bg); sp.Size, sp.Position, sp.AnchorPoint, sp.BackgroundTransparency, sp.Image, sp.ImageColor3 = UDim2.new(0,38,0,38), UDim2.new(0.5,0,0.58,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0)
     TS:Create(bg, TweenInfo.new(0.4), {BackgroundTransparency=0}):Play(); task.wait(0.4); TS:Create(wL, TweenInfo.new(0.4), {TextTransparency=0}):Play()
@@ -903,22 +903,29 @@ do
     local sIcon = Instance.new("ImageLabel", sTab); sIcon.Size, sIcon.Position, sIcon.AnchorPoint, sIcon.BackgroundTransparency, sIcon.Image = UDim2.new(0,16,0,16), UDim2.new(0.5,0,0.5,0), Vector2.new(0.5,0.5), 1, "rbxassetid://6031280882"
 
     local ms = Instance.new("ScrollingFrame", bp); ms.Size, ms.Position, ms.BackgroundTransparency, ms.BorderSizePixel, ms.ScrollBarThickness, ms.AutomaticCanvasSize = UDim2.new(1,-12,1,-76), UDim2.new(0,6,0,72), 1, 0, 3, Enum.AutomaticSize.Y; local msLay = Instance.new("UIListLayout", ms); msLay.Padding, msLay.SortOrder = UDim.new(0,6), Enum.SortOrder.LayoutOrder
+
     local setFrame = Instance.new("Frame", bp); setFrame.Size, setFrame.Position, setFrame.BackgroundTransparency, setFrame.Visible = UDim2.new(1,-12,1,-76), UDim2.new(0,6,0,72), 1, false
-    local langLbl, mainLangBtn, devInfoLbl = makeLbl(setFrame, UDim2.new(1,0,0,24), UDim2.new(0,0,0,6), "Ngôn Ngữ / Language:", Color3.fromRGB(220,220,235), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left), makeBtn(setFrame, UDim2.new(1,0,0,36), UDim2.new(0,0,0,32), "Vietnamese", Color3.fromRGB(110,45,180), 12, 6), makeLbl(setFrame, UDim2.new(1,0,0,24), UDim2.new(0,0,0,76), "Thiết bị: Chưa chọn", Color3.fromRGB(130,220,150), Enum.Font.GothamSemibold, 11, Enum.TextXAlignment.Left); style(mainLangBtn, 6, Color3.fromRGB(180,100,255), 1)
+    local langLbl = makeLbl(setFrame, UDim2.new(1,0,0,20), UDim2.new(0,0,0,4), "Ngôn Ngữ / Language:", Color3.fromRGB(220,220,235), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
+    local mainLangBtn = makeBtn(setFrame, UDim2.new(1,0,0,34), UDim2.new(0,0,0,26), "Vietnamese", Color3.fromRGB(110,45,180), 12, 6); style(mainLangBtn, 6, Color3.fromRGB(180,100,255), 1)
+    local devInfoLbl = makeLbl(setFrame, UDim2.new(1,0,0,20), UDim2.new(0,0,0,66), "Thiết bị: Chưa chọn", Color3.fromRGB(130,220,150), Enum.Font.GothamSemibold, 11, Enum.TextXAlignment.Left)
+    local stopBtn = makeBtn(setFrame, UDim2.new(1,0,0,36), UDim2.new(0,0,0,92), "Dừng Khẩn Cấp (Reset)", Color3.fromRGB(200,45,45), 12, 6); style(stopBtn, 6, Color3.fromRGB(255,100,100), 1)
+
+    local creditLbl = makeLbl(setFrame, UDim2.new(1,-4,0,58), UDim2.new(0,0,1,-60), "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript", Color3.new(1,1,1), Enum.Font.GothamSemibold, 10, Enum.TextXAlignment.Right)
+    creditLbl.TextYAlignment = Enum.TextYAlignment.Bottom
 
     local bossPvpFrame = Instance.new("Frame", bp); bossPvpFrame.Size, bossPvpFrame.Position, bossPvpFrame.BackgroundTransparency, bossPvpFrame.Visible = UDim2.new(1,-12,1,-76), UDim2.new(0,6,0,72), 1, false
     local bLbl = makeLbl(bossPvpFrame, UDim2.new(1,-8,0,54), UDim2.new(0,4,0,8), "Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", Color3.fromRGB(255,215,0), Enum.Font.GothamBold, 11); bLbl.TextWrapped = true
     local joinBossBtn = makeBtn(bossPvpFrame, UDim2.new(1,-8,0,42), UDim2.new(0,4,0,14), "Join Boss!", Color3.fromRGB(235,25,25), 15, 8); style(joinBossBtn, 8, Color3.fromRGB(255,100,100), 1.5); joinBossBtn.Visible = false
-    local fightBossBtn = makeBtn(bossPvpFrame, UDim2.new(1,-8,0,42), UDim2.new(0,4,0,14), "Fight Boss", Color3.fromRGB(210,110,20), 15, 8); style(fightBossBtn, 8, Color3.fromRGB(255,180,60), 1.5); fightBossBtn.Visible = false
 
     local sepLine = Instance.new("Frame", bossPvpFrame); sepLine.Size, sepLine.Position, sepLine.BackgroundColor3, sepLine.BorderSizePixel = UDim2.new(1,-12,0,2), UDim2.new(0,6,0,74), Color3.new(1,1,1), 0
     local pvpSectionLbl = makeLbl(bossPvpFrame, UDim2.new(1,0,0,24), UDim2.new(0,0,0,84), "PvP Arena", Color3.fromRGB(130,220,255), Enum.Font.GothamBlack, 13)
     local joinPvpBtn = makeBtn(bossPvpFrame, UDim2.new(1,-8,0,42), UDim2.new(0,4,0,114), "Join Game", Color3.fromRGB(40,140,220), 14, 8); style(joinPvpBtn, 8, Color3.fromRGB(110,200,255), 1.5)
 
-    UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl
-    UI.mainTitle, UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.fightBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = mainTitle, bossPvpFrame, bLbl, joinBossBtn, fightBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
+    UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.stopBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, stopBtn
+    UI.mainTitle, UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = mainTitle, bossPvpFrame, bLbl, joinBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
     print("Loaded Part 2A-2!")
 end
+
 -- ==================== SCRIPT PART 2A-3 ====================
 do
     local Core, UI = _G.UtilityCore, _G.UtilityUI
@@ -928,6 +935,7 @@ do
     local function addM(ord, txt, col) local b = makeBtn(ms, UDim2.new(1,0,0,36), UDim2.new(), txt, col, 12); b.LayoutOrder = ord; return b end
     UI.godB = addM(1, "Instant ATM: Tắt", Color3.fromRGB(110,50,180))
     UI.bldB = addM(2, "Tự Động Xây: Tắt", Color3.fromRGB(30,110,180))
+    UI.cardB = addM(3, "Tự Động Mua Thẻ: Tắt", Color3.fromRGB(30,110,180))
     UI.namB = addM(4, "Hiện Tên Nhà: Tắt", Color3.fromRGB(45,45,58))
     UI.evsB = addM(5, "Sự Kiện: Tắt", Color3.fromRGB(180,120,30))
 
@@ -951,51 +959,84 @@ do
     UI.ico = Instance.new("ImageButton", sg); UI.ico.Size, UI.ico.Position, UI.ico.BackgroundColor3, UI.ico.Image, UI.ico.ImageColor3, UI.ico.Visible = UDim2.new(0,52,0,52), UDim2.new(0,20,0,20), Color3.fromRGB(12,12,15), "rbxassetid://6031090990", Color3.fromRGB(255,215,0), false; style(UI.ico, 26, Color3.fromRGB(255,215,0), 2); drag(UI.ico, UI.ico)
     print("Loaded Part 2A-3!")
 end
+
 -- ==================== SCRIPT PART 2B-1 ====================
 do
     local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
     if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
-    local TARGET_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
+    local MAIN_ID, PVP_ID, curTab, isOpen, evOpen = 17766213648, 80489338469659, "Main", true, false
     local function T(vi, en) return (Core.Lang == "EN") and en or vi end
     local function anyEv() return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain end
 
+    local function isBossTime()
+        local t = os.date("!*t", os.time() + 25200)
+        return (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 10)
+    end
+    Core.IsBossTime = isBossTime
+
     local function applyLang()
         local en = (Core.Lang == "EN")
-        UI.mainLangBtn.Text = en and "English" or "Vietnamese"
-        UI.langLbl.Text = en and "Language:" or "Ngôn Ngữ:"
-        UI.devInfoLbl.Text = en and ("Device: "..tostring(Core.Device)) or ("Thiết bị: "..(Core.Device == "Mobile" and "Điện Thoại" or "PC / Máy Tính"))
-        UI.godB.Text = UI.tp.Visible and T("Instant ATM: Bật", "Instant ATM: ON") or T("Instant ATM: Tắt", "Instant ATM: OFF")
-        UI.bldB.Text = Core.AutoBuild and T("Tự Động Xây: Bật", "Auto Build: ON") or T("Tự Động Xây: Tắt", "Auto Build: OFF")
-        UI.namB.Text = Core.ShowNameTycoon and T("Hiện Tên Nhà: Bật", "Show Name Tycoon: ON") or T("Hiện Tên Nhà: Tắt", "Show Name Tycoon: OFF")
-        UI.evsB.Text = evOpen and T("Sự Kiện: Bật", "Events: ON") or T("Sự Kiện: Tắt", "Events: OFF")
-        UI.cEvB.Text = "Card Event: "..(Core.EventStates.CardEvent and T("Bật","ON") or T("Tắt","OFF"))
-        UI.pvpB.Text = "PvP: "..(Core.EventStates.PvP and T("Bật","ON") or T("Tắt","OFF"))
-        UI.mRnB.Text = "Money Rain: "..(Core.EventStates.MoneyRain and T("Bật","ON") or T("Tắt","OFF"))
-        UI.stB.Text = T("Người Chơi Đã Dùng", "All Player Used")
-        UI.stTitle.Text = T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED")
-        UI.spdL.Text = T("Tốc độ của bạn là : ", "Your speed is : ")..Core.Speed
-        UI.spdX.PlaceholderText = T("Tốc độ:... (tối đa 100)", "Speed:... (max 100)")
-        UI.emp.Text = T("Không tìm thấy nhà người chơi", "Not Found Player Tycoon")
-        UI.bLbl.Text = T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00")
+        if UI.mainLangBtn then UI.mainLangBtn.Text = en and "English" or "Vietnamese" end
+        if UI.langLbl then UI.langLbl.Text = en and "Language:" or "Ngôn Ngữ:" end
+        if UI.devInfoLbl then UI.devInfoLbl.Text = en and ("Device: "..tostring(Core.Device)) or ("Thiết bị: "..(Core.Device == "Mobile" and "Điện Thoại" or "PC / Máy Tính")) end
+        if UI.stopBtn then UI.stopBtn.Text = T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)") end
+        if UI.godB then UI.godB.Text = UI.tp.Visible and T("Instant ATM: Bật", "Instant ATM: ON") or T("Instant ATM: Tắt", "Instant ATM: OFF") end
+        if UI.bldB then UI.bldB.Text = Core.AutoBuild and T("Tự Động Xây: Bật", "Auto Build: ON") or T("Tự Động Xây: Tắt", "Auto Build: OFF") end
+        if UI.cardB then
+            UI.cardB.Text = Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật", "Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF")
+            UI.cardB.BackgroundColor3 = Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
+        end
+        if UI.namB then UI.namB.Text = Core.ShowNameTycoon and T("Hiện Tên Nhà: Bật", "Show Name Tycoon: ON") or T("Hiện Tên Nhà: Tắt", "Show Name Tycoon: OFF") end
+        if UI.evsB then UI.evsB.Text = evOpen and T("Sự Kiện: Bật", "Events: ON") or T("Sự Kiện: Tắt", "Events: OFF") end
+        if UI.cEvB then UI.cEvB.Text = "Card Event: "..(Core.EventStates.CardEvent and T("Bật","ON") or T("Tắt","OFF")) end
+        if UI.pvpB then UI.pvpB.Text = "PvP: "..(Core.EventStates.PvP and T("Bật","ON") or T("Tắt","OFF")) end
+        if UI.mRnB then UI.mRnB.Text = "Money Rain: "..(Core.EventStates.MoneyRain and T("Bật","ON") or T("Tắt","OFF")) end
+        if UI.stB then UI.stB.Text = T("Người Chơi Đã Dùng", "All Player Used") end
+        if UI.stTitle then UI.stTitle.Text = T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED") end
+        if UI.spdL then UI.spdL.Text = T("Tốc độ của bạn là : ", "Your speed is : ")..Core.Speed end
+        if UI.spdX then UI.spdX.PlaceholderText = T("Tốc độ:... (tối đa 100)", "Speed:... (max 100)") end
+        if UI.emp then UI.emp.Text = T("Không tìm thấy nhà người chơi", "Not Found Player Tycoon") end
+        if UI.bLbl then UI.bLbl.Text = T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00") end
+        if UI.joinBossBtn then UI.joinBossBtn.Text = T("Tham Gia Boss!", "Join Boss!") end
+        if UI.joinPvpBtn then UI.joinPvpBtn.Text = T("Vào Đấu Trường", "Join Game") end
+        if UI.ldDoor then UI.ldDoor.Text = T("Tải Nhà (Load Tycoon)", "Load Tycoon") end
+        if UI.mTab and game.PlaceId == MAIN_ID then UI.mTab.Text = T("Nhà Chính", "Main Tycoon") end
+        if UI.bTab and game.PlaceId == MAIN_ID then UI.bTab.Text = T("Đánh Boss + Đấu Trường", "Boss Attack + PvP Arena") end
+        if UI.autoAttackB then
+            UI.autoAttackB.Text = Core.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")
+        end
+        if UI.autoKillB then
+            UI.autoKillB.Text = Core.AutoKillPvP and T("Auto Kill: Bật", "Auto Kill: ON") or T("Auto Kill: Tắt", "Auto Kill: OFF")
+        end
     end
 
     local function rLock()
-        local busy = Core.IsBusy or anyEv()
-        local canSteal = (not busy) and (Core.Device == "PC" or Core.HasLoadedTycoon)
-        UI.godB.Active, UI.namB.Active, UI.ldDoor.Active, UI.bldB.Active = true, true, true, true
-        UI.godB.TextTransparency = busy and 0.45 or 0
-        UI.namB.TextTransparency = busy and 0.45 or 0
-        UI.ldDoor.TextTransparency = busy and 0.45 or 0
-        UI.bldB.TextTransparency = ((not busy) or Core.AutoBuild) and 0 or 0.45
+        local busy = Core.IsBusy
+        local evBusy = busy or anyEv()
+        local canSteal = (not evBusy) and (Core.Device == "PC" or Core.HasLoadedTycoon)
 
-        UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180)
-        UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210)
-        for _, b in ipairs(UI.scr:GetChildren()) do
-            if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSteal and 0 or 0.45 end
+        if UI.godB then UI.godB.TextTransparency = evBusy and 0.45 or 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
+        if UI.namB then UI.namB.TextTransparency = busy and 0.45 or 0 end
+        if UI.ldDoor then UI.ldDoor.TextTransparency = busy and 0.45 or 0; UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
+        if UI.bldB then UI.bldB.TextTransparency = ((not evBusy) or Core.AutoBuild) and 0 or 0.45 end
+        if UI.cardB then UI.cardB.TextTransparency = ((not evBusy) or Core.AutoBuyCard) and 0 or 0.45 end
+        if UI.evsB then UI.evsB.TextTransparency = busy and 0.45 or 0 end
+        if UI.stB then UI.stB.TextTransparency = busy and 0.45 or 0 end
+        if UI.joinBossBtn then UI.joinBossBtn.TextTransparency = busy and 0.45 or 0 end
+        if UI.joinPvpBtn then UI.joinPvpBtn.TextTransparency = busy and 0.45 or 0 end
+        if UI.stopBtn then UI.stopBtn.Active = true; UI.stopBtn.TextTransparency = 0 end
+
+        if UI.scr then
+            for _, b in ipairs(UI.scr:GetChildren()) do
+                if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSteal and 0 or 0.45 end
+            end
         end
         for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
-            it[1].BackgroundColor3 = Core.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
+            if it[1] then
+                it[1].BackgroundColor3 = Core.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
+                it[1].TextTransparency = busy and 0.45 or 0
+            end
         end
         applyLang()
     end
@@ -1016,18 +1057,23 @@ do
     UI.mbBtn.MouseButton1Click:Connect(function() selectDev("Mobile") end)
 
     local function updateBossUI()
+        if not UI.bossPvpFrame or not UI.bossPvpFrame.Parent then return end
         local showB = (curTab == "Boss")
         UI.bossPvpFrame.Visible = showB
         if not showB then return end
-        local t = os.date("!*t", os.time() + 25200)
-        local inT = (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 10)
+
+        local inMain = (game.PlaceId == MAIN_ID)
+        local inT = inMain and isBossTime()
         UI.bLbl.Visible = not inT
-        if UI.joinBossBtn then UI.joinBossBtn.Visible = inT and (game.PlaceId == TARGET_ID) end
-        if UI.fightBossBtn then UI.fightBossBtn.Visible = inT and (game.PlaceId ~= TARGET_ID) end
+        if UI.joinBossBtn then UI.joinBossBtn.Visible = inT end
     end
     task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updateBossUI() end end)
 
     local function swTab(tab)
+        if Core.IsBusy and tab ~= "Settings" then
+            if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể mở Cài Đặt để Dừng Khẩn Cấp.", "Busy! Only Settings can be opened for Emergency Stop."), 2.5, false) end
+            return
+        end
         curTab, UI.ms.Visible, UI.setFrame.Visible = tab, (tab == "Main"), (tab == "Settings")
         updateBossUI()
         TS:Create(UI.mTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Main") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
@@ -1040,7 +1086,7 @@ do
     UI.mainLangBtn.MouseButton1Click:Connect(function() Core.Lang = (Core.Lang == "VI") and "EN" or "VI"; applyLang() end)
 
     UI.togB.MouseButton1Click:Connect(function()
-        if game.PlaceId == 80489338469659 then return end
+        if game.PlaceId ~= MAIN_ID then return end
         isOpen = not isOpen; UI.togB.Text = isOpen and "v" or "^"
         TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,245,0,isOpen and 360 or 42)}):Play()
     end)
@@ -1053,6 +1099,7 @@ do
     UI.clSt.MouseButton1Click:Connect(function() UI.stF.Visible = false end)
 
     UI.evsB.MouseButton1Click:Connect(function()
+        if Core.IsBusy then return end
         evOpen = not evOpen; UI.evsB.BackgroundColor3 = evOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
         if evOpen then
             UI.tp.Visible, UI.evP.Visible = false, true
@@ -1066,93 +1113,93 @@ do
 
     print("Loaded Part 2B-1!")
 end
+
 -- ==================== SCRIPT PART 2B-2 ====================
 do
-    local Players, Core, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
-    if not Core or not Core.RLock then warn("Chua chay 2B-1!") return end
-    local me, T, anyEv, rLock, applyLang = Players.LocalPlayer, Core.T, Core.AnyEv, Core.RLock, Core.ApplyLanguage
+    local P, C, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
+    if not C or not C.RLock then warn("Chua chay 2B-1!") return end
+    local me, T, anyEv, rLk, apLg = P.LocalPlayer, C.T, C.AnyEv, C.RLock, C.ApplyLanguage
+
+    local function blk()
+        if C.IsBusy then
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
+            return true
+        end
+    end
 
     UI.godB.MouseButton1Click:Connect(function()
-        if anyEv() then if Core.showSystemNotify then Core.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
+        if blk() then return end
+        if anyEv() then if C.showSystemNotify then C.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
         UI.tp.Visible = not UI.tp.Visible
-        if UI.tp.Visible and not Core.IsBusy then Core.Scan("Patrol") end
-        rLock()
+        if UI.tp.Visible then C.Scan("Patrol") end; rLk()
     end)
 
     for _, v in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
         v[1].MouseButton1Click:Connect(function()
-            if Core.IsBusy and not Core.AutoBuild then
-                if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác!", "Busy with another task!"), 2, false) end
-                return
-            end
-            Core.EventStates[v[2]] = not Core.EventStates[v[2]]
-            if Core.EventStates[v[2]] then UI.tp.Visible = false end
-            rLock()
+            if blk() then return end
+            C.EventStates[v[2]] = not C.EventStates[v[2]]
+            if C.EventStates[v[2]] then UI.tp.Visible = false end; rLk()
         end)
     end
 
     UI.namB.MouseButton1Click:Connect(function()
-        UI.namB.BackgroundColor3 = Core.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
-        applyLang()
+        if blk() then return end
+        UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
+        apLg()
     end)
 
     UI.bldB.MouseButton1Click:Connect(function()
-        if Core.IsBusy and not Core.AutoBuild then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác, hãy đợi xong!", "Busy with another task!"), 2.5, false) end
-            return
-        end
-        Core.ToggleAutoBuild()
-        rLock()
+        if C.IsBusy and not C.AutoBuild then blk() return end
+        C.ToggleAutoBuild(); rLk()
     end)
 
     UI.ldDoor.MouseButton1Click:Connect(function()
-        if Core.IsBusy then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang chạy tác vụ, vui lòng đợi!", "Task running, please wait!"), 2.5, false) end
-            return
-        end
-        Core.LoadDoorSequence()
+        if not blk() then C.LoadDoorSequence() end
     end)
 
+    if UI.stopBtn then
+        UI.stopBtn.MouseButton1Click:Connect(function()
+            C.AutoAttackDragon, C.AutoKillPvP = false, false
+            C.CancelAll(); rLk()
+            if C.showSystemNotify then C.showSystemNotify(T("Đã dừng toàn bộ tác vụ & mở khóa nhân vật!", "Stopped all tasks & unlocked character!"), 2.5, true) end
+        end)
+    end
+
     UI.spdX.FocusLost:Connect(function()
+        if C.IsBusy then UI.spdX.Text = "" return end
         local n = tonumber((UI.spdX.Text:gsub("%s+","")))
         if n and n > 0 and n <= 100 then
-            Core.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); applyLang()
+            C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
         elseif UI.spdX.Text ~= "" then
             UI.spdL.Text, UI.spdL.TextColor3 = T("Lỗi Tốc Độ (1-100)", "Error Speed (1-100)"), Color3.fromRGB(255,80,80)
-            task.delay(2, function() UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); applyLang() end)
+            task.delay(2, function() UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg() end)
         end
         UI.spdX.Text = ""
     end)
 
-    Core.OnBusyChanged = function(b, nm)
-        UI.ttl.Text = b and tostring(nm) or "Instant ATM"
-        UI.ttl.TextColor3 = b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0)
-        UI.bldB.BackgroundColor3 = Core.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
-        rLock()
+    C.OnBusyChanged = function(b, nm)
+        if UI.ttl and UI.ttl.Parent then UI.ttl.Text, UI.ttl.TextColor3 = b and tostring(nm) or "Instant ATM", b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0) end
+        if UI.bldB and UI.bldB.Parent then UI.bldB.BackgroundColor3 = C.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
+        rLk()
     end
 
     local function refreshPlayers()
-        if Core.IsBusy then return end
+        if C.IsBusy or not UI.scr or not UI.scr.Parent then return end
         for _, c in ipairs(UI.scr:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-        local cnt, baseCan = 0, (not Core.IsBusy) and (not anyEv()) and (Core.Device == "PC" or Core.HasLoadedTycoon)
-        for _, p in ipairs(Players:GetPlayers()) do
+        local cnt, baseCan = 0, (not C.IsBusy) and (not anyEv()) and (C.Device == "PC" or C.HasLoadedTycoon)
+        for _, p in ipairs(P:GetPlayers()) do
             if p ~= me then
                 cnt += 1
-                local isLocked = Core.LockedPlayers and Core.LockedPlayers[p.Name]
-                local dispName = p.DisplayName or p.Name
-                local btnCol = isLocked and Color3.fromRGB(45, 45, 50) or Color3.fromRGB(55, 55, 72)
-                local b = UI.makeBtn(UI.scr, UDim2.new(0,110,0,34), UDim2.new(), dispName, btnCol, 12, 6)
-                UI.style(b, 6, isLocked and Color3.fromRGB(75, 75, 85) or Color3.fromRGB(110, 110, 140), 1)
-                b.TextColor3 = isLocked and Color3.fromRGB(130, 130, 140) or Color3.new(1, 1, 1)
-                b.ZIndex, b.Active, b.TextTransparency = 5, true, (baseCan and not isLocked) and 0 or 0.35
+                local lk = C.LockedPlayers and C.LockedPlayers[p.Name]
+                local b = UI.makeBtn(UI.scr, UDim2.new(0,110,0,34), UDim2.new(), p.DisplayName or p.Name, lk and Color3.fromRGB(45,45,50) or Color3.fromRGB(55,55,72), 12, 6)
+                UI.style(b, 6, lk and Color3.fromRGB(75,75,85) or Color3.fromRGB(110,110,140), 1)
+                b.TextColor3, b.ZIndex, b.Active, b.TextTransparency = lk and Color3.fromRGB(130,130,140) or Color3.new(1,1,1), 5, true, (baseCan and not lk) and 0 or 0.35
                 b.MouseButton1Click:Connect(function()
-                    if anyEv() then if Core.showSystemNotify then Core.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
-                    if Core.Device == "Mobile" and not Core.HasLoadedTycoon then if Core.showSystemNotify then Core.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end return end
-                    if Core.LockedPlayers and Core.LockedPlayers[p.Name] then
-                        if Core.showSystemNotify then Core.showSystemNotify(T("Nhà "..p.Name.." bị lỗi Seat/Bồn Cây! Bấm Load Tycoon để mở.", "Seat/Tree changed for "..p.Name.."! Click Load Tycoon."), 3, false) end
-                        return
-                    end
-                    if not Core.IsBusy then Core.InstantATMSequence(p) end
+                    if blk() then return end
+                    if anyEv() then if C.showSystemNotify then C.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
+                    if C.Device == "Mobile" and not C.HasLoadedTycoon then if C.showSystemNotify then C.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end return end
+                    if C.LockedPlayers and C.LockedPlayers[p.Name] then if C.showSystemNotify then C.showSystemNotify(T("Nhà "..p.Name.." bị lỗi Seat/Bồn Cây! Bấm Load Tycoon để mở.", "Seat/Tree changed for "..p.Name.."! Click Load Tycoon."), 3, false) end return end
+                    C.InstantATMSequence(p)
                 end)
             end
         end
@@ -1160,6 +1207,7 @@ do
     end
 
     UI.stB.MouseButton1Click:Connect(function()
+        if blk() then return end
         UI.stF.Visible = not UI.stF.Visible; if not UI.stF.Visible then return end
         for _, c in ipairs(UI.scS:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
         task.spawn(function() pcall(function()
@@ -1175,27 +1223,47 @@ do
         end) end)
     end)
 
-    Core.OnListUpdated = refreshPlayers
-    Players.PlayerAdded:Connect(function() if not Core.IsBusy then Core.Scan("Patrol") end end)
-    Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
-    refreshPlayers(); rLock()
+    C.OnListUpdated = refreshPlayers
+    P.PlayerAdded:Connect(function() if not C.IsBusy then C.Scan("Patrol") end end)
+    P.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
+    refreshPlayers(); rLk()
     print("Loaded FULL Part 2B-2!")
 end
+
 -- ==================== SCRIPT PART 2C ====================
 do
-    local Players, TeleportService = game:GetService("Players"), game:GetService("TeleportService")
-    local Core, Int, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
-    if not Core or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
+    local P, TS = game:GetService("Players"), game:GetService("TeleportService")
+    local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+    if not C or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
 
-    local me, fighting = Players.LocalPlayer, false
-    local function T(vi, en) return (Core.Lang == "EN") and en or vi end
+    local me, MAIN_ID = P.LocalPlayer, 17766213648
+    local function T(vi, en) return (C.Lang == "EN") and en or vi end
+
+    local MY_SCRIPT_URL = "DAN_LINK_RAW_SCRIPT_CUA_BAN_VAO_DAY"
+    local function qTele()
+        local q = (syn and syn.queue_on_teleport) or queue_on_teleport or (fluxus and fluxus.queue_on_teleport)
+        if q and MY_SCRIPT_URL ~= "" and not MY_SCRIPT_URL:find("DAN_LINK") then
+            pcall(function() q('loadstring(game:HttpGet("' .. MY_SCRIPT_URL .. '"))()') end)
+        end
+    end
+    C.QueueScriptOnTeleport = qTele
 
     UI.joinBossBtn.MouseButton1Click:Connect(function()
-        if Core.IsBusy then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác, hãy đợi xong!", "Busy with another task, please wait!"), 2.5, false) end
+        if game.PlaceId ~= MAIN_ID then return end
+        if C.IsBusy then
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
             return
         end
-        if Core.showSystemNotify then Core.showSystemNotify(T("Đang tìm cổng / dịch chuyển tới khu vực Boss...", "Finding portal / teleporting to Boss area..."), 3, true) end
+        if not (C.IsBossTime and C.IsBossTime()) then
+            if C.showSystemNotify then C.showSystemNotify(T("Chưa đến giờ đánh Boss!", "Not Boss time yet!"), 2.5, false) end
+            return
+        end
+
+        qTele()
+        local id = I.nextRunId()
+        I.setBusy(true, "Join Boss")
+        if C.showSystemNotify then C.showSystemNotify(T("Đang tìm cổng Boss... Đã khóa nút khác (trừ Dừng Khẩn Cấp).", "Finding Boss portal... Other buttons locked."), 3, true) end
+
         task.spawn(function()
             local portal, world = nil, workspace:FindFirstChild("World")
             if world then
@@ -1206,384 +1274,300 @@ do
                     end
                 end
             end
-            if portal then
-                local id = Int.nextRunId(); Int.setBusy(true, "Join Boss"); Core.EnableGhostMode(); task.wait(0.15)
-                Int.glideSpeed(portal.CFrame + Vector3.new(0,3,0), id); Core.DisableGhostMode(true); task.wait(0.5)
-                if Int.getRunId() == id then Int.nextRunId(); Int.setBusy(false) end
+
+            if portal and I.getRunId() == id then
+                C.EnableGhostMode(); task.wait(0.15)
+                if I.getRunId() == id then
+                    pcall(function() me:RequestStreamAroundAsync(portal.Position) end)
+                    I.glideSpeed(portal.CFrame + Vector3.new(0, 2.5, 0), id)
+                end
+                if I.getRunId() == id then
+                    C.DisableGhostMode(true); task.wait(0.2)
+                    local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                    if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, portal.CFrame + Vector3.new(0, 2.5, 0) end
+                end
             else
                 local BOSS_PLACE_ID = 0
-                if BOSS_PLACE_ID > 0 then TeleportService:Teleport(BOSS_PLACE_ID, me)
-                elseif Core.showSystemNotify then Core.showSystemNotify(T("Hãy bước vào cổng Boss hoặc điền BOSS_PLACE_ID!", "Step into Boss portal or set BOSS_PLACE_ID!"), 3, false) end
+                if BOSS_PLACE_ID > 0 and I.getRunId() == id then TS:Teleport(BOSS_PLACE_ID, me)
+                elseif I.getRunId() == id and C.showSystemNotify then
+                    C.showSystemNotify(T("Hãy bước vào cổng Boss hoặc điền BOSS_PLACE_ID!", "Step into Boss portal or set BOSS_PLACE_ID!"), 3, false)
+                end
             end
+
+            task.wait(0.5)
+            if I.getRunId() == id then I.nextRunId(); I.setBusy(false) end
         end)
     end)
 
-    UI.fightBossBtn.MouseButton1Click:Connect(function()
-        fighting = not fighting
-        UI.fightBossBtn.Text = fighting and "Fight Boss: ON" or "Fight Boss"
-        UI.fightBossBtn.BackgroundColor3 = fighting and Color3.fromRGB(46,160,67) or Color3.fromRGB(210,110,20)
-        if not fighting then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đã tắt tự động đánh Boss!", "Auto Fight Boss disabled!"), 2, false) end
-            return
-        end
-        if Core.showSystemNotify then Core.showSystemNotify(T("Bắt đầu tự động tìm & đánh Boss!", "Started Auto Fight Boss!"), 2.5, true) end
-        task.spawn(function()
-            while fighting and UI.sg and UI.sg.Parent do
-                local char = me.Character
-                local root, tool = char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Tool")
-                if not tool and me:FindFirstChild("Backpack") then
-                    local bpT = me.Backpack:FindFirstChildOfClass("Tool")
-                    if bpT and char and char:FindFirstChildOfClass("Humanoid") then
-                        char:FindFirstChildOfClass("Humanoid"):EquipTool(bpT); tool = bpT
-                    end
-                end
-                local bRoot, bHum = nil, nil
-                for _, m in ipairs(workspace:GetDescendants()) do
-                    if m:IsA("Model") and m ~= char and not Players:GetPlayerFromCharacter(m) then
-                        local h, r = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
-                        if h and r and h.Health > 0 and (m.Name:lower():find("boss") or h.MaxHealth >= 500) then bRoot, bHum = r, h; break end
-                    end
-                end
-                if root and bRoot and bHum then
-                    root.AssemblyLinearVelocity, root.CFrame = Vector3.zero, bRoot.CFrame * CFrame.new(0,4,7)
-                    if tool then tool:Activate() end
-                end
-                task.wait(0.15)
-            end
-        end)
-    end)
     print("Loaded FULL Part 2C!")
 end
+
 -- ==================== SCRIPT PART 2D ====================
 do
-    local Players, VirtualUser, TeleportService = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
-    local Core, UI = _G.UtilityCore, _G.UtilityUI
-    if not Core or not UI or not UI.fightBossBtn then warn("Chua chay 2C!") return end
+    local P, VU, TS = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
+    local C, UI = _G.UtilityCore, _G.UtilityUI
+    if not C or not UI or not UI.sg then warn("Chua chay 2C!") return end
 
-    local me = Players.LocalPlayer
-    local MAIN_PLACE_ID = 17766213648
-    local PVP_PLACE_ID = 80489338469659
-    local function T(vi, en) return (Core.Lang == "EN") and en or vi end
+    local me, MAIN_ID, PVP_ID = P.LocalPlayer, 17766213648, 80489338469659
+    local function T(vi, en) return (C.Lang == "EN") and en or vi end
 
     me.Idled:Connect(function()
-        pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+        pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
     end)
 
     task.spawn(function()
-        local wasBossAlive = false
+        local wasAlive = false
         while task.wait(2) and UI.sg and UI.sg.Parent do
-            if game.PlaceId ~= MAIN_PLACE_ID and game.PlaceId ~= PVP_PLACE_ID then
-                local bossFound = false
+            if game.PlaceId ~= MAIN_ID and game.PlaceId ~= PVP_ID then
+                local found = false
                 for _, m in ipairs(workspace:GetDescendants()) do
-                    if m:IsA("Model") and not Players:GetPlayerFromCharacter(m) then
+                    if m:IsA("Model") and not P:GetPlayerFromCharacter(m) then
                         local h = m:FindFirstChildOfClass("Humanoid")
-                        if h and h.Health > 0 and (m.Name:lower():find("boss") or h.MaxHealth >= 500) then
-                            bossFound = true; wasBossAlive = true; break
+                        if h and h.Health > 0 and (m.Name:lower():find("dragon") or m.Name:lower():find("boss") or h.MaxHealth >= 500) then
+                            found, wasAlive = true, true; break
                         end
                     end
                 end
-                if wasBossAlive and not bossFound then
-                    wasBossAlive = false
-                    if Core.showSystemNotify then
-                        Core.showSystemNotify(T("Boss đã bị hạ gục! Đang quay về Tycoon...", "Boss defeated! Returning to Tycoon..."), 3, true)
-                    end
-                    task.wait(3)
-                    TeleportService:Teleport(MAIN_PLACE_ID, me)
+                if wasAlive and not found then
+                    wasAlive, C.AutoAttackDragon = false, false
+                    if C.showSystemNotify then C.showSystemNotify(T("Boss đã bị hạ gục! Đang quay về Tycoon...", "Boss defeated! Returning to Tycoon..."), 3, true) end
+                    task.wait(3); TS:Teleport(MAIN_ID, me)
                 end
             end
         end
     end)
-
-    if UI.setFrame and UI.makeBtn and UI.style then
-        local stopBtn = UI.makeBtn(UI.setFrame, UDim2.new(1, 0, 0, 36), UDim2.new(0, 0, 0, 108), T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)"), Color3.fromRGB(200, 45, 45), 12, 6)
-        UI.style(stopBtn, 6, Color3.fromRGB(255, 100, 100), 1)
-        stopBtn.MouseButton1Click:Connect(function()
-            Core.CancelAll()
-            if Core.showSystemNotify then
-                Core.showSystemNotify(T("Đã dừng toàn bộ tác vụ & mở khóa nhân vật!", "Stopped all tasks & unlocked character!"), 2.5, true)
-            end
-        end)
-
-        local oldApply = Core.ApplyLanguage
-        Core.ApplyLanguage = function()
-            if oldApply then oldApply() end
-            stopBtn.Text = T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)")
-        end
-    end
 
     print("Loaded FULL Part 2D!")
 end
 -- ==================== SCRIPT PART 2E ====================
 do
-    local P,RS=game:GetService("Players"),game:GetService("ReplicatedStorage")
-    local Core,Int,UI=_G.UtilityCore,_G.UtilityInternal,_G.UtilityUI
-    if not Core or not Int or not UI or not UI.bldB then warn("Chua chay du cac phan truoc!") return end
+    local P, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
+    local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+    if not C or not I or not UI or not UI.cardB then warn("Chua chay 2D!") return end
 
-    local me,CARD_CF,db=P.LocalPlayer,CFrame.new(-80.38,3.82,-232.13),false
-    Core.AutoBuyCard=false
-    local function T(v,e) return (Core.Lang=="EN") and e or v end
-
-    local MY_SCRIPT_URL = "DAN_LINK_RAW_SCRIPT_CUA_BAN_VAO_DAY"
-
-    local function queueScriptOnTeleport()
-        local q = (syn and syn.queue_on_teleport) or queue_on_teleport or (fluxus and fluxus.queue_on_teleport)
-        if q and MY_SCRIPT_URL ~= "" and not MY_SCRIPT_URL:find("DAN_LINK") then
-            pcall(function() q('loadstring(game:HttpGet("' .. MY_SCRIPT_URL .. '"))()') end)
-        end
-    end
+    local me, CARD_CF, db, MAIN_ID = P.LocalPlayer, CFrame.new(-80.38, 3.82, -232.13), false, 17766213648
+    C.AutoBuyCard = false
+    local function T(v, e) return (C.Lang == "EN") and e or v end
 
     if UI.joinPvpBtn then
         UI.joinPvpBtn.MouseButton1Click:Connect(function()
-            if Core.IsBusy then
-                if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác!","Busy with another task!"),2.5,false) end
+            if game.PlaceId ~= MAIN_ID then return end
+            if C.IsBusy then
+                if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
                 return
             end
             local gate = workspace:FindFirstChild("Gate")
             local model = gate and gate:FindFirstChild("Model")
             local targetPart = model and model:GetChildren()[9]
             if not targetPart or not targetPart:IsA("BasePart") then
-                if Core.showSystemNotify then Core.showSystemNotify(T("Không tìm thấy cổng PvP (Gate.Model[9])!","PvP Gate not found!"),2.5,false) end
+                if C.showSystemNotify then C.showSystemNotify(T("Không tìm thấy cổng PvP (Gate.Model[9])!", "PvP Gate not found!"), 2.5, false) end
                 return
             end
 
-            queueScriptOnTeleport()
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang kéo tới cổng PvP Arena...","Gliding to PvP Arena Gate..."),2.5,true) end
+            if C.QueueScriptOnTeleport then C.QueueScriptOnTeleport() end
+            local id = I.nextRunId()
+            I.setBusy(true, "Join PvP")
+            if C.showSystemNotify then C.showSystemNotify(T("Đang kéo tới cổng PvP... Đã khóa nút khác (trừ Dừng Khẩn Cấp).", "Gliding to PvP Gate... Other buttons locked."), 2.5, true) end
 
-            local id = Int.nextRunId()
-            Int.setBusy(true, "Join PvP")
             task.spawn(function()
-                Core.EnableGhostMode(); task.wait(0.15)
-                if Int.getRunId() == id then
+                C.EnableGhostMode(); task.wait(0.15)
+                if I.getRunId() == id then
                     pcall(function() me:RequestStreamAroundAsync(targetPart.Position) end)
-                    Int.glideSpeed(targetPart.CFrame + Vector3.new(0, 2.5, 0), id)
+                    I.glideSpeed(targetPart.CFrame + Vector3.new(0, 2.5, 0), id)
                 end
-                if Int.getRunId() == id then
-                    Core.DisableGhostMode(true); task.wait(0.2)
+                if I.getRunId() == id then
+                    C.DisableGhostMode(true); task.wait(0.2)
                     local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                     if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, targetPart.CFrame + Vector3.new(0, 2.5, 0) end
                 end
                 task.wait(0.5)
-                if Int.getRunId() == id then Int.nextRunId(); Int.setBusy(false) end
+                if I.getRunId() == id then I.nextRunId(); I.setBusy(false) end
             end)
         end)
     end
 
-    if not UI.cardB then
-        UI.cardB=UI.makeBtn(UI.ms,UDim2.new(1,0,0,36),UDim2.new(),T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF"),Color3.fromRGB(30,110,180),12)
-        UI.cardB.LayoutOrder=3
-    end
-    local cardB=UI.cardB
-
-    local oAp,oLk,oCn=Core.ApplyLanguage,Core.RLock,Core.CancelAll
-    Core.ApplyLanguage=function()
-        if oAp then oAp() end
-        if cardB and cardB.Parent then
-            cardB.Text=Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật","Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt","Auto Buy Card: OFF")
-            cardB.BackgroundColor3=Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
-        end
-    end
-    Core.RLock=function()
-        if oLk then oLk() end
-        if cardB and cardB.Parent then
-            local b=Core.IsBusy or (Core.AnyEv and Core.AnyEv())
-            cardB.Active=true
-            cardB.TextTransparency=((not b) or Core.AutoBuyCard) and 0 or 0.45
-        end
-    end
-    Core.CancelAll=function(cb)
-        Core.AutoBuyCard=false
+    local oCn = C.CancelAll
+    C.CancelAll = function(cb)
+        C.AutoBuyCard = false
         if oCn then oCn(cb) end
-        Core.ApplyLanguage()
+        if C.ApplyLanguage then C.ApplyLanguage() end
     end
 
-    cardB.MouseButton1Click:Connect(function()
-        if db then return end; db=true; task.delay(0.45,function() db=false end)
-        if Core.IsBusy and not Core.AutoBuyCard then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ khác!","Busy with another task!"),2,false) end
+    UI.cardB.MouseButton1Click:Connect(function()
+        if db then return end; db = true; task.delay(0.45, function() db = false end)
+        if C.IsBusy and not C.AutoBuyCard then
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2, false) end
             return
         end
-        Core.AutoBuyCard=not Core.AutoBuyCard
-        if not Core.AutoBuyCard then
-            Int.nextRunId(); Core.DisableGhostMode(true); Int.setBusy(false); Core.ApplyLanguage()
+        C.AutoBuyCard = not C.AutoBuyCard
+        if not C.AutoBuyCard then
+            I.nextRunId(); C.DisableGhostMode(true); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end
             return
         end
-        local id=Int.nextRunId(); Int.setBusy(true,"Auto Buy Card"); Core.ApplyLanguage()
+        local id = I.nextRunId(); I.setBusy(true, "Auto Buy Card"); if C.ApplyLanguage then C.ApplyLanguage() end
         task.spawn(function()
-            local function ab() return Int.getRunId()~=id or not Core.AutoBuyCard end
-            Core.EnableGhostMode(); task.wait(0.15)
-            if not ab() then pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end); Int.glideSpeed(CARD_CF,id) end
-            if not ab() then Core.DisableGhostMode(true); task.wait(0.15) end
-            local e=os.clock()+1.8
-            while os.clock()<e and not ab() do
-                local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if r and (r.Position-CARD_CF.Position).Magnitude>4 then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CARD_CF end
+            local function ab() return I.getRunId() ~= id or not C.AutoBuyCard end
+            C.EnableGhostMode(); task.wait(0.15)
+            if not ab() then pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end); I.glideSpeed(CARD_CF, id) end
+            if not ab() then C.DisableGhostMode(true); task.wait(0.15) end
+            local e = os.clock() + 1.8
+            while os.clock() < e and not ab() do
+                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                if r and (r.Position - CARD_CF.Position).Magnitude > 4 then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, CARD_CF end
                 task.wait(0.05)
             end
             if not ab() then
-                local pick,ev=math.random(1,5),RS:FindFirstChild("Events")
+                local pick, ev = math.random(1, 5), RS:FindFirstChild("Events")
                 pcall(function()
-                    local t=ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin"))
-                    if t and t:IsA("RemoteEvent") then if t.Name=="GachaSpin" and pick==1 then t:FireServer() end; t:FireServer(pick) end
+                    local t = ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin"))
+                    if t and t:IsA("RemoteEvent") then if t.Name == "GachaSpin" and pick == 1 then t:FireServer() end; t:FireServer(pick) end
                 end)
-                if Core.showSystemNotify then Core.showSystemNotify(T("Đã Bóc Lá số : "..pick,"Opened Card No : "..pick),2.5,true) end
+                if C.showSystemNotify then C.showSystemNotify(T("Đã Bóc Lá số : "..pick, "Opened Card No : "..pick), 2.5, true) end
             end
-            if Int.getRunId()==id then Core.AutoBuyCard=false; Int.nextRunId(); Int.setBusy(false); Core.ApplyLanguage() end
+            if I.getRunId() == id then C.AutoBuyCard = false; I.nextRunId(); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end end
         end)
     end)
 
-    Core.ApplyLanguage()
+    if C.ApplyLanguage then C.ApplyLanguage() end
     print("Loaded Part 2E!")
 end
--- ==================== SCRIPT PART 2E-1 (STRICT PVP ARENA 80489338469659) ====================
+-- ==================== SCRIPT PART 2E-1 ====================
 do
-    local Players, RunService, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("TweenService")
-    local Core, UI = _G.UtilityCore, _G.UtilityUI
-    if not Core or not UI or not UI.sg then return end
+    local P, RS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("TweenService")
+    local C, UI = _G.UtilityCore, _G.UtilityUI
+    if not C or not UI or not UI.sg then return end
 
-    if game.PlaceId ~= 80489338469659 then return end
+    local MAIN_ID, PVP_ID, curPlace = 17766213648, 80489338469659, game.PlaceId
+    if curPlace == MAIN_ID then return end
 
-    local localPlayer = Players.LocalPlayer
-    local defaultOcclusionMode = localPlayer.DevCameraOcclusionMode
+    local me = P.LocalPlayer
+    local defOcc = me.DevCameraOcclusionMode
+    local function T(vi, en) return (C.Lang == "EN") and en or vi end
 
-    if UI.devGui then UI.devGui:Destroy() end
-    if UI.tp then UI.tp:Destroy() end
-    if UI.stF then UI.stF:Destroy() end
-    if UI.bTab then UI.bTab:Destroy() end
-    if UI.sTab then UI.sTab:Destroy() end
-    if UI.bossPvpFrame then UI.bossPvpFrame:Destroy() end
-    if UI.setFrame then UI.setFrame:Destroy() end
-
+    for _, obj in ipairs({UI.devGui, UI.tp, UI.stF, UI.bTab, UI.sTab, UI.bossPvpFrame, UI.setFrame}) do
+        if obj then obj:Destroy() end
+    end
     for _, child in ipairs(UI.ms:GetChildren()) do
-        if not child:IsA("UIListLayout") then
-            child:Destroy()
-        end
+        if not child:IsA("UIListLayout") then child:Destroy() end
     end
 
-    UI.sg.Enabled = true
-    UI.bp.Visible = true
+    UI.sg.Enabled, UI.bp.Visible, UI.ms.Visible = true, true, true
     UI.bp.Size = UDim2.new(0, 245, 0, 128)
+    UI.mTab.Size, UI.mTab.Position, UI.mTab.BackgroundColor3 = UDim2.new(1, -12, 0, 24), UDim2.new(0, 6, 0, 44), Color3.fromRGB(30, 110, 180)
 
-    if UI.mainTitle then
-        UI.mainTitle.Text = "Hiha Aut Tycoon (Pvp Arena)"
-        UI.mainTitle.TextSize = 10
-    end
-
-    UI.mTab.Size = UDim2.new(1, -12, 0, 24)
-    UI.mTab.Position = UDim2.new(0, 6, 0, 44)
-    UI.mTab.Text = "Main Pvp"
-    UI.mTab.BackgroundColor3 = Color3.fromRGB(30, 110, 180)
-    UI.ms.Visible = true
-
-    local autoKillBtn = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 38), UDim2.new(), "Auto Kill: OFF", Color3.fromRGB(200, 50, 50), 13, 6)
-    UI.style(autoKillBtn, 6, Color3.fromRGB(255, 100, 100), 1)
-    UI.autoKillB = autoKillBtn
-
-    local pvpOpen = true
+    local open = true
     UI.togB.Text = "v"
     UI.togB.MouseButton1Click:Connect(function()
-        pvpOpen = not pvpOpen
-        UI.togB.Text = pvpOpen and "v" or "^"
-        TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, 245, 0, pvpOpen and 128 or 42)
-        }):Play()
+        open = not open; UI.togB.Text = open and "v" or "^"
+        TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, 245, 0, open and 128 or 42)}):Play()
     end)
 
-    local function getLowestHealthPlayer()
-        local lowestPlayer, lowestHealth = nil, math.huge
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= localPlayer and player.Character then
-                local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-                local rootPart = player.Character:FindFirstChild("HumanoidRootPart")
-                if humanoid and rootPart and humanoid.Health > 0 and humanoid.Health < lowestHealth then
-                    lowestHealth = humanoid.Health
-                    lowestPlayer = player
+    -- 1. MAP PVP ARENA (80489338469659) -> Main Pvp + Auto Kill
+    if curPlace == PVP_ID then
+        if UI.mainTitle then UI.mainTitle.Text, UI.mainTitle.TextSize = "Hiha Aut Tycoon (Pvp Arena)", 10 end
+        UI.mTab.Text = "Main Pvp"
+
+        local btn = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 38), UDim2.new(), T("Auto Kill: Tắt", "Auto Kill: OFF"), Color3.fromRGB(200, 50, 50), 13, 6)
+        UI.style(btn, 6, Color3.fromRGB(255, 100, 100), 1)
+        UI.autoKillB, C.AutoKillPvP = btn, false
+
+        local rayP = RaycastParams.new(); rayP.FilterType = Enum.RaycastFilterType.Exclude
+        local hb, savedCF = nil, nil
+
+        local function stopKill(mode)
+            C.AutoKillPvP = false
+            if btn and btn.Parent then btn.Text, btn.BackgroundColor3 = T("Auto Kill: Tắt", "Auto Kill: OFF"), Color3.fromRGB(200, 50, 50) end
+            me.DevCameraOcclusionMode = defOcc
+            if hb then hb:Disconnect(); hb = nil end
+            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if r then
+                r.AssemblyLinearVelocity = Vector3.zero
+                if mode == "low_hp" then r.CFrame = CFrame.new(r.Position + Vector3.new(0, 200, 0))
+                elseif mode == "manual" and savedCF then r.CFrame = savedCF end
+            end
+            savedCF = nil
+        end
+
+        btn.MouseButton1Click:Connect(function()
+            if C.AutoKillPvP then stopKill("manual") return end
+            local c = me.Character
+            local r, h = c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid")
+            if not r or not h then return end
+            if h.Health <= 30 then stopKill("low_hp") return end
+
+            savedCF, C.AutoKillPvP = r.CFrame, true
+            btn.Text, btn.BackgroundColor3 = T("Auto Kill: Bật", "Auto Kill: ON"), Color3.fromRGB(50, 200, 50)
+            me.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+
+            hb = RS.Heartbeat:Connect(function()
+                local mc = me.Character
+                local mr, mh = mc and mc:FindFirstChild("HumanoidRootPart"), mc and mc:FindFirstChildOfClass("Humanoid")
+                if not mr or not mh or mh.Health <= 0 then return end
+                if mh.Health <= 30 then stopKill("low_hp") return end
+
+                local tg, low = nil, math.huge
+                for _, pl in ipairs(P:GetPlayers()) do
+                    if pl ~= me and pl.Character then
+                        local ph, pr = pl.Character:FindFirstChildOfClass("Humanoid"), pl.Character:FindFirstChild("HumanoidRootPart")
+                        if ph and pr and ph.Health > 0 and ph.Health < low then low, tg = ph.Health, pl end
+                    end
                 end
-            end
-        end
-        return lowestPlayer
-    end
-
-    local rayParams = RaycastParams.new()
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-
-    local function getGroundYBelowTarget(targetChar, targetRoot)
-        local filterList = {targetChar}
-        if localPlayer.Character then table.insert(filterList, localPlayer.Character) end
-        rayParams.FilterDescendantsInstances = filterList
-        local rayResult = workspace:Raycast(targetRoot.Position, Vector3.new(0, -50, 0), rayParams)
-        return rayResult and rayResult.Position.Y or targetRoot.Position.Y
-    end
-
-    local isAutoKill, heartbeatConnection, savedCFrame = false, nil, nil
-
-    local function stopAutoKill(mode)
-        isAutoKill = false
-        if autoKillBtn and autoKillBtn.Parent then
-            autoKillBtn.Text = "Auto Kill: OFF"
-            autoKillBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-        end
-        localPlayer.DevCameraOcclusionMode = defaultOcclusionMode
-        if heartbeatConnection then
-            heartbeatConnection:Disconnect()
-            heartbeatConnection = nil
-        end
-        local char = localPlayer.Character
-        local rootPart = char and char:FindFirstChild("HumanoidRootPart")
-        if rootPart then
-            rootPart.AssemblyLinearVelocity = Vector3.zero
-            if mode == "low_hp" then
-                rootPart.CFrame = CFrame.new(rootPart.Position + Vector3.new(0, 200, 0))
-            elseif mode == "manual" and savedCFrame then
-                rootPart.CFrame = savedCFrame
-            end
-        end
-        savedCFrame = nil
-    end
-
-    autoKillBtn.MouseButton1Click:Connect(function()
-        if isAutoKill then
-            stopAutoKill("manual")
-        else
-            local char = localPlayer.Character
-            local rootPart = char and char:FindFirstChild("HumanoidRootPart")
-            local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-            if not rootPart or not humanoid then return end
-
-            if humanoid.Health <= 30 then
-                stopAutoKill("low_hp")
-                return
-            end
-
-            savedCFrame = rootPart.CFrame
-            isAutoKill = true
-            autoKillBtn.Text = "Auto Kill: ON"
-            autoKillBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
-            localPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-
-            heartbeatConnection = RunService.Heartbeat:Connect(function()
-                local myChar = localPlayer.Character
-                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-                local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid")
-                if not myRoot or not myHumanoid or myHumanoid.Health <= 0 then return end
-
-                if myHumanoid.Health <= 30 then
-                    stopAutoKill("low_hp")
-                    return
-                end
-
-                local target = getLowestHealthPlayer()
-                if target and target.Character then
-                    local targetRoot = target.Character:FindFirstChild("HumanoidRootPart")
-                    if targetRoot then
-                        myRoot.AssemblyLinearVelocity = Vector3.zero
-                        local groundY = getGroundYBelowTarget(target.Character, targetRoot)
-                        local underPosition = Vector3.new(targetRoot.Position.X, groundY - 15, targetRoot.Position.Z)
-                        myRoot.CFrame = CFrame.new(underPosition) * CFrame.Angles(math.rad(90), 0, 0)
+                if tg and tg.Character then
+                    local tr = tg.Character:FindFirstChild("HumanoidRootPart")
+                    if tr then
+                        mr.AssemblyLinearVelocity = Vector3.zero
+                        rayP.FilterDescendantsInstances = {tg.Character, mc}
+                        local res = workspace:Raycast(tr.Position, Vector3.new(0, -50, 0), rayP)
+                        local gY = res and res.Position.Y or tr.Position.Y
+                        mr.CFrame = CFrame.new(tr.Position.X, gY - 15, tr.Position.Z) * CFrame.Angles(math.rad(90), 0, 0)
                     end
                 end
             end)
-        end
-    end)
+        end)
+        print("Loaded Part 2E-1 (PvP Arena)!")
 
-    print("Loaded Part 2E-1 (PvP Arena 80489338469659)!")
+    -- 2. MAP BOSS (PlaceId khác Tycoon & PvP) -> Main Fight + Auto Attack Dragon
+    else
+        if UI.mainTitle then UI.mainTitle.Text, UI.mainTitle.TextSize = "Hiha Aut Tycoon (Boss Fight)", 10 end
+        UI.mTab.Text = "Main Fight"
+
+        local btn = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 38), UDim2.new(), T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF"), Color3.fromRGB(200, 50, 50), 12, 6)
+        UI.style(btn, 6, Color3.fromRGB(255, 100, 100), 1)
+        UI.autoAttackB, C.AutoAttackDragon = btn, false
+
+        btn.MouseButton1Click:Connect(function()
+            C.AutoAttackDragon = not C.AutoAttackDragon
+            btn.Text = C.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")
+            btn.BackgroundColor3 = C.AutoAttackDragon and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(200, 50, 50)
+            if not C.AutoAttackDragon then
+                if C.showSystemNotify then C.showSystemNotify(T("Đã tắt Auto Attack Dragon!", "Auto Attack Dragon disabled!"), 2, false) end
+                return
+            end
+            if C.showSystemNotify then C.showSystemNotify(T("Bắt đầu Auto Attack Dragon!", "Started Auto Attack Dragon!"), 2.5, true) end
+            task.spawn(function()
+                while C.AutoAttackDragon and UI.sg and UI.sg.Parent do
+                    local c = me.Character
+                    local r, tool = c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Tool")
+                    if not tool and me:FindFirstChild("Backpack") then
+                        local bpT = me.Backpack:FindFirstChildOfClass("Tool")
+                        if bpT and c and c:FindFirstChildOfClass("Humanoid") then c:FindFirstChildOfClass("Humanoid"):EquipTool(bpT); tool = bpT end
+                    end
+                    local bR, bH = nil, nil
+                    for _, m in ipairs(workspace:GetDescendants()) do
+                        if m:IsA("Model") and m ~= c and not P:GetPlayerFromCharacter(m) then
+                            local h, hr = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
+                            local n = m.Name:lower()
+                            if h and hr and h.Health > 0 and (n:find("dragon") or n:find("boss") or h.MaxHealth >= 500) then bR, bH = hr, h; break end
+                        end
+                    end
+                    if r and bR and bH then
+                        r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, bR.CFrame * CFrame.new(0, 4, 7)
+                        if tool then tool:Activate() end
+                    end
+                    task.wait(0.15)
+                end
+            end)
+        end)
+        print("Loaded Part 2E-1 (Boss Fight - Main Fight)!")
+    end
 end
