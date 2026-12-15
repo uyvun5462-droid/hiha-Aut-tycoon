@@ -74,11 +74,29 @@ do
         local anySeat = (parts and parts:FindFirstChildWhichIsA("Seat", true)) or t:FindFirstChildWhichIsA("Seat", true)
         if anySeat and anySeat:IsA("BasePart") then return anySeat.CFrame end
         for _, obj in ipairs(t:GetDescendants()) do
-            if obj:IsA("BasePart") and (obj.Name:lower():find("seat") or obj.Name:lower():find("beanbag")) then return obj.CFrame end
+            if obj:IsA("BasePart") and (obj.Name:lower():find("seat") or obj.Name:lower():find("beanbag") or obj.Name:lower():find("chair")) then
+                return obj.CFrame
+            end
         end
         return nil
     end
-    Core.FindSeatCF = findSeatCF
+
+    local function findTreeCF(t)
+        if not t then return nil end
+        local pts = t:FindFirstChild("Parts")
+        local tp = pts and pts:FindFirstChild("PlantDecor1") and pts.PlantDecor1:FindFirstChild("Tree") and pts.PlantDecor1.Tree:FindFirstChild("Part")
+        if tp and tp:IsA("BasePart") then return tp.CFrame end
+        if pts then
+            for _, d in ipairs(pts:GetDescendants()) do
+                if d:IsA("Model") and (d.Name:lower():find("plant") or d.Name:lower():find("tree")) then
+                    local bp = d:FindFirstChild("Part") or d:FindFirstChildWhichIsA("BasePart", true)
+                    if bp then return bp.CFrame end
+                end
+            end
+        end
+        return nil
+    end
+    Core.FindSeatCF, Core.FindTreeCF = findSeatCF, findTreeCF
 
     function Core.SyncMarkersFor(p)
         local world = workspace:FindFirstChild("World")
@@ -110,21 +128,26 @@ do
             mkPart("WP1_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp1CF
 
             local seatCF = Core.GetSmallWhiteCF(1, p.Name) or findSeatCF(t) or Core.BeanbagCF[p.Name]
+            local treeCF = Core.GetSmallWhiteCF(2, p.Name) or findTreeCF(t) or Core.TreePartCF[p.Name]
+
             if seatCF then
                 Core.BeanbagCF[p.Name] = seatCF
                 Core.SetSmallWhitePart(1, p.Name, seatCF)
-                local wp2CF = CFrame.new(seatCF.Position.X, wp1CF.Position.Y, seatCF.Position.Z)
+            end
+            if treeCF then
+                Core.TreePartCF[p.Name] = treeCF
+                Core.SetSmallWhitePart(2, p.Name, treeCF)
+            end
+
+            -- Tạo WP2 trên trời theo Seat (ưu tiên) hoặc theo Bồn Cây (nếu nhà chỉ có Bồn Cây)
+            local dropTarget = seatCF or treeCF
+            if dropTarget then
+                local wp2CF = CFrame.new(dropTarget.Position.X, wp1CF.Position.Y, dropTarget.Position.Z)
                 Core.WhitePart2[p.Name] = wp2CF
                 mkPart("WP2_"..p.Name, Vector3.new(12,1,12), Color3.fromRGB(255,255,255), 0.2, true).CFrame = wp2CF
             else
                 if wp2 then wp2:Destroy() end
                 Core.WhitePart2[p.Name] = nil
-            end
-
-            local treeCF = Core.GetSmallWhiteCF(2, p.Name) or Core.TreePartCF[p.Name]
-            if treeCF then
-                Core.TreePartCF[p.Name] = treeCF
-                Core.SetSmallWhitePart(2, p.Name, treeCF)
             end
         end
 
@@ -133,7 +156,7 @@ do
                 inPart = mkPart("Inside_"..p.Name, Vector3.new(3,1.5,3), (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(0,180,255), 0, false)
                 inPart.Material = Enum.Material.Neon
                 local bg = Instance.new("BillboardGui", inPart)
-                bg.Size, bg.StudsOffset, bg.AlwaysOnTop = UDim2.new(0,180,0,34), Vector3.new(0,2.8,0), true
+                bg.Size, bg.StudsOffset, bg.AlwaysOnTop = UDim2.new(0,180,0,34), Vector2.new(0,2.8,0), true
                 local lbl = Instance.new("TextLabel", bg)
                 lbl.Size, lbl.BackgroundTransparency, lbl.Text = UDim2.new(1,0,1,0), 1, (p.Name:gsub("%-tycoon$",""))
                 lbl.TextColor3, lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,220,0), 0, Enum.Font.GothamBlack, 14
@@ -189,13 +212,12 @@ do
 
         local sSeat,sTree=C.GetSmallWhiteCF(1,p.Name),C.GetSmallWhiteCF(2,p.Name)
         local cSeat=C.FindSeatCF and C.FindSeatCF(t)
-        local tp=pts and pts:FindFirstChild("PlantDecor1") and pts.PlantDecor1:FindFirstChild("Tree") and pts.PlantDecor1.Tree:FindFirstChild("Part")
-        local cTree=(tp and tp:IsA("BasePart")) and tp.CFrame or nil
+        local cTree=C.FindTreeCF and C.FindTreeCF(t)
 
         if p~=me and ctx~="Load" and not C.IsBusy then
             if (cSeat and not sSeat) or (cTree and not sTree) then
                 C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." built new Seat/Tree! Click Load Tycoon.") or (p.Name.." vừa có Seat/Bồn Cây mới! Bấm Load Tycoon."))
-            elseif sSeat and pts and #pts:GetChildren()<=2 then
+            elseif (sSeat or sTree) and pts and #pts:GetChildren()<=2 then
                 C.ClearAllMarkersFor(p.Name); C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." lost Seat/Tree! Click Load Tycoon.") or (p.Name.." bị mất Seat/Bồn Cây! Bấm Load Tycoon."))
             elseif sSeat and cSeat and (sSeat.Position-cSeat.Position).Magnitude>5 then
                 C.ClearAllMarkersFor(p.Name); C.LockPlayerName(p.Name,C.Lang=="EN" and (p.Name.." Seat changed! Click Load Tycoon.") or (p.Name.." đổi vị trí Seat! Bấm Load Tycoon."))
@@ -210,7 +232,7 @@ do
         local cc=t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
         local atm=cc and cc:FindFirstChild("CollectorPart")
         C.ATM[p.Name]=atm and (atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()) or (cc and cc:GetPivot())
-        C.SyncMarkersFor(p); return true,(C.BeanbagCF[p.Name] and "HasSeat" or "NoSeat")
+        C.SyncMarkersFor(p); return true,(C.BeanbagCF[p.Name] and "HasSeat" or (C.TreePartCF[p.Name] and "HasTree" or "NoSeat"))
     end
 
     function C.Scan(ctx)
@@ -721,31 +743,30 @@ do
         end)
     end
 
-    local function getTree(n)
-        local cf=C.GetSmallWhiteCF(2,n) or C.TreePartCF[n]; if cf then return cf end
-        local t=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons") and workspace.World.Tycoons:FindFirstChild(n.."-tycoon")
-        local p=t and t:FindFirstChild("Parts") and t.Parts:FindFirstChild("PlantDecor1") and t.Parts.PlantDecor1:FindFirstChild("Tree") and t.Parts.PlantDecor1.Tree:FindFirstChild("Part")
-        if p and p:IsA("BasePart") then C.TreePartCF[n]=p.CFrame; C.SetSmallWhitePart(2,n,p.CFrame); return p.CFrame end
-    end
-
     function C.InstantATMSequence(tg,cb)
         if C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain then notify(T("Tắt hết Sự Kiện trước!","Turn off Events!"),2.5,false) return end
         if C.Device=="Mobile" and not C.HasLoadedTycoon then notify(T("Bấm Load Tycoon trước!","Load Tycoon first!"),2.5,false) return end
         if not tg or not tg.Parent or C.IsBusy or (C.LockedPlayers and C.LockedPlayers[tg.Name]) then return end
 
         local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
+        -- Quét cả nhà mình lẫn nhà địch để đảm bảo có MyWhitePart1
+        C.InspectTycoon(me,"Steal")
         if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false); return end
 
         local tWP1,tWP2,aCF,myCF=C.WhitePart1[tg.Name],C.WhitePart2[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
-        local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],getTree(tg.Name)
+        local tSeat=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name]
+        local tTree=C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
         if not aCF then C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")); nId(); sBsy(false); return end
 
         local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
-        if tWP1 then
-            if tSeat then tWP2=CFrame.new(tSeat.Position.X,tWP1.Position.Y,tSeat.Position.Z); C.WhitePart2[tg.Name]=tWP2; local p2=fd:FindFirstChild("WP2_"..tg.Name); if p2 then p2.CFrame=tWP2 end end
-            if C.MyWhitePart1 then C.MyWhitePart1=CFrame.new(C.MyWhitePart1.Position.X,tWP1.Position.Y,C.MyWhitePart1.Position.Z); local p1=fd:FindFirstChild("WP1_"..me.Name); if p1 then p1.CFrame=C.MyWhitePart1 end end
+        local r0=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        local myWP1=C.MyWhitePart1 or (r0 and CFrame.new(r0.Position.X, (tWP1 and tWP1.Position.Y or r0.Position.Y+500), r0.Position.Z))
+        if tWP1 and myWP1 then
+            myWP1=CFrame.new(myWP1.Position.X,tWP1.Position.Y,myWP1.Position.Z)
+            C.MyWhitePart1=myWP1
+            local p1=fd:FindFirstChild("WP1_"..me.Name); if p1 then p1.CFrame=myWP1 end
         end
-        local myWP1,isMb=C.MyWhitePart1,C.Device=="Mobile"
+        local isMb=C.Device=="Mobile"
 
         task.spawn(function()
             local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local hp=h and h.Health or 100
@@ -762,10 +783,11 @@ do
             local function ab() return gId()~=id end
             local function rSpd() local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=oSpd end end
 
-            local function pullToMyWP1(cf)
-                if not cf or ab() then return end
-                C.EnableGhostMode(cb); task.wait(0.15)
-                if not ab() then gld(cf+Vector3.new(0,3.5,0),id) end
+            -- Bước 1: Bật bóng ma, lướt bóng ma lên Part Trắng nhà mình, rồi kéo người thật lên đứng trên Part Trắng
+            local function ghostUpToWP1()
+                if ab() then return end
+                C.EnableGhostMode(cb); task.wait(0.2)
+                if not ab() and myWP1 then gld(myWP1+Vector3.new(0,3.5,0),id) end
                 if not ab() then C.DisableGhostMode(true,cb); task.wait(0.15) end
             end
 
@@ -806,19 +828,27 @@ do
                 return not ab()
             end
 
-            if tSeat and tWP2 then
-                pullToMyWP1(myWP1); if ab() then return end
-                walkSky(tWP1,30,0.3); walkSky(tWP2,20,0.3); if ab() then return end
-                tpTo(tSeat,0.25,isMb and 0.65 or 0.25)
-                tTree=tTree or getTree(tg.Name)
+            ghostUpToWP1(); if ab() then return end
+
+            if tSeat or tTree then
+                -- Nhà có Seat hoặc Bồn Cây (hoặc có cả 2)
+                walkSky(tWP1,30,0.3)
+                if tWP2 then walkSky(tWP2,20,0.3) end
+                if ab() then return end
+
+                if tSeat then tpTo(tSeat,0.25,isMb and 0.65 or 0.25) end
                 if tTree then tpTo(tTree,0.3,isMb and 1.2 or 0.3) end
+
                 tpTo(aCF,0.3,isMb and 0.5 or 0.2); rSpd(); if ab() or not jATM() then return end
+
                 if tTree then tpTo(tTree,0.25,isMb and 0.6 or 0.2) end
-                tpTo(tSeat,0.25,0.2); tpTo(tWP2,0.3,0); if ab() then return end
+                if tSeat then tpTo(tSeat,0.25,0.2) end
+                if tWP2 then tpTo(tWP2,0.3,0) elseif tWP1 then tpTo(tWP1,0.3,0) end
+                if ab() then return end
                 walkSky(myWP1,35,0.2)
             else
+                -- Nhà chưa có cả Seat lẫn Bồn Cây -> Đi trên trời qua WP1 -> Trên đầu ATM -> TP thẳng xuống ATM
                 local atmTop=CFrame.new(aCF.Position.X,tWP1.Position.Y,aCF.Position.Z)
-                pullToMyWP1(myWP1); if ab() then return end
                 walkSky(tWP1,30,0.3); walkSky(atmTop,20,0.3); if ab() then return end
                 tpTo(aCF,0.3,isMb and 0.45 or 0.2); rSpd(); if ab() or not jATM() then return end
                 tpTo(tWP1,0.3,0); if ab() then return end
