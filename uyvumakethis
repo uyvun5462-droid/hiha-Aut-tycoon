@@ -1743,37 +1743,40 @@ do
         end)
         print("Loaded Part 2E-1 (Boss Fight - Main Fight)!")
     end
-end-- ==================== SCRIPT PART 2E-2 (LOAD & STEAL BLACK OVERLAY - FIXED) ====================
+end-- ==================== SCRIPT PART 2E-2 (LOAD & STEAL BLACK OVERLAY - FIXED DISPLAY) ====================
 do
     local P, CG, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("RunService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
     if not C or not I then warn("Chua chay 2E-1!") return end
 
-    local gp = pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
+    local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
 
-    local bGui = Instance.new("ScreenGui", gp)
+    local bGui = Instance.new("ScreenGui")
     bGui.Name = "HihaActionBlackScreen"
-    bGui.DisplayOrder = 1005
+    bGui.DisplayOrder = 9999
     bGui.IgnoreGuiInset = true
     bGui.ResetOnSpawn = false
     bGui.Enabled = false
+    bGui.Parent = gp
 
     local bg = Instance.new("Frame", bGui)
     bg.Size = UDim2.new(1, 0, 1, 0)
     bg.BackgroundColor3 = Color3.new(0, 0, 0)
     bg.BackgroundTransparency = 0
     bg.BorderSizePixel = 0
+    bg.ZIndex = 10
 
-    -- Text trên cùng màu trắng (tự đổi theo Load Tycoon hoặc Steal ATM + ngôn ngữ)
+    -- Text trên cùng màu trắng
     local topTitle = Instance.new("TextLabel", bg)
     topTitle.Size = UDim2.new(1, -40, 0, 44)
     topTitle.Position = UDim2.new(0, 20, 0, 38)
     topTitle.BackgroundTransparency = 1
-    topTitle.Text = "Loading Every Tycoon"
+    topTitle.Text = "Tải Nhà Cho Điện Thoại"
     topTitle.TextColor3 = Color3.new(1, 1, 1)
     topTitle.Font = Enum.Font.GothamBlack
     topTitle.TextSize = 24
+    topTitle.ZIndex = 11
 
     -- Biểu tượng xoay tròn ở giữa màn hình
     local spinner = Instance.new("ImageLabel", bg)
@@ -1783,8 +1786,9 @@ do
     spinner.BackgroundTransparency = 1
     spinner.Image = "rbxassetid://4965945816"
     spinner.ImageColor3 = Color3.fromRGB(0, 255, 0)
+    spinner.ZIndex = 11
 
-    -- Text Credit góc dưới cùng bên phải (tự đổi Tiếng Việt / Tiếng Anh)
+    -- Text Credit góc dưới cùng bên phải
     local creditTxt = Instance.new("TextLabel", bg)
     creditTxt.Size = UDim2.new(0, 260, 0, 68)
     creditTxt.AnchorPoint = Vector2.new(1, 1)
@@ -1796,17 +1800,19 @@ do
     creditTxt.TextSize = 12
     creditTxt.TextXAlignment = Enum.TextXAlignment.Right
     creditTxt.TextYAlignment = Enum.TextYAlignment.Bottom
+    creditTxt.ZIndex = 11
 
     local spinConn = nil
     local isBlackShowing = false
-    local currentMode = "Load" -- "Load" hoặc "Steal"
+    local currentMode = "Load"
+    local showStartTime = 0
 
     local function updateTexts()
         local en = (C.Lang == "EN")
         if currentMode == "Load" then
-            topTitle.Text = en and "Loading Every Tycoon" or "Đang Tải Tất Cả Tycoon"
+            topTitle.Text = en and "Load Tycoon For Mobile" or "Tải Nhà Cho Điện Thoại"
         else
-            topTitle.Text = en and "Steal ATM" or "Đang Cướp ATM"
+            topTitle.Text = en and "Stealing Atm" or "Đang Cướp ATM"
         end
         creditTxt.Text = en
             and "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript"
@@ -1817,17 +1823,26 @@ do
     local function setBlackScreen(show, mode)
         if mode then currentMode = mode end
         updateTexts()
-        if show == isBlackShowing then return end
-        isBlackShowing = show
         if show then
+            showStartTime = os.clock()
+            if isBlackShowing then return end
+            isBlackShowing = true
             bGui.Enabled = true
             if spinConn then spinConn:Disconnect() end
             spinConn = Run.RenderStepped:Connect(function()
                 if spinner.Parent then spinner.Rotation += 5 end
             end)
         else
-            bGui.Enabled = false
-            if spinConn then spinConn:Disconnect(); spinConn = nil end
+            if not isBlackShowing then return end
+            local elapsed = os.clock() - showStartTime
+            local remain = math.max(0, 0.8 - elapsed)
+            task.delay(remain, function()
+                if not C.IsBusy then
+                    isBlackShowing = false
+                    bGui.Enabled = false
+                    if spinConn then spinConn:Disconnect(); spinConn = nil end
+                end
+            end)
         end
     end
 
@@ -1837,21 +1852,23 @@ do
         if oldNotify then oldNotify(m, d, ok) end
     end
 
-    -- Khi bấm Load Tycoon -> Hiện màn hình đen "Loading Every Tycoon" / "Đang Tải Tất Cả Tycoon"
     local oldLoad = C.LoadDoorSequence
     if oldLoad then
         C.LoadDoorSequence = function(cb)
+            if C.IsBusy then return end
             setBlackScreen(true, "Load")
             oldLoad(cb)
+            if not C.IsBusy then setBlackScreen(false) end
         end
     end
 
-    -- Khi bấm Cướp ATM -> Hiện màn hình đen "Steal ATM" / "Đang Cướp ATM"
     local oldSteal = C.InstantATMSequence
     if oldSteal then
         C.InstantATMSequence = function(tg, cb)
+            if C.IsBusy then return end
             setBlackScreen(true, "Steal")
             oldSteal(tg, cb)
+            if not C.IsBusy then setBlackScreen(false) end
         end
     end
 
@@ -1863,5 +1880,8 @@ do
         end
     end
 
-    print("Loaded Part 2E-2 (Load & Steal Black Overlay - Fixed)!")
+    -- Cập nhật lại danh sách nút người chơi để nhận hàm mới
+    if C.OnListUpdated then C.OnListUpdated() end
+
+    print("Loaded Part 2E-2 (Fixed Display)!")
 end
