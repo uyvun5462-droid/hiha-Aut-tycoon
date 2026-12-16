@@ -881,7 +881,7 @@ do
 
     _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
     print("Loaded Part 2A-1!")
-end-- ==================== SCRIPT PART 2A-2 ====================
+end-- ==================== SCRIPT PART 2A-2 (FIXED CREDIT) ====================
 do
     local Core, UI = _G.UtilityCore, _G.UtilityUI
     if not Core or not UI then warn("Chua chay 2A-1!") return end
@@ -926,8 +926,9 @@ do
     local devInfoLbl = makeLbl(setFrame, UDim2.new(1,0,0,20), UDim2.new(0,0,0,66), "Thiết bị: Chưa chọn", Color3.fromRGB(130,220,150), Enum.Font.GothamSemibold, 11, Enum.TextXAlignment.Left)
     local stopBtn = makeBtn(setFrame, UDim2.new(1,0,0,36), UDim2.new(0,0,0,92), "Dừng Khẩn Cấp (Reset)", Color3.fromRGB(200,45,45), 12, 6); style(stopBtn, 6, Color3.fromRGB(255,100,100), 1)
 
-    local creditLbl = makeLbl(setFrame, UDim2.new(1,-4,0,58), UDim2.new(0,0,1,-60), "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript", Color3.new(1,1,1), Enum.Font.GothamSemibold, 10, Enum.TextXAlignment.Right)
+    local creditLbl = makeLbl(setFrame, UDim2.new(1,-6,0,64), UDim2.new(0,3,1,-66), "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript", Color3.new(1,1,1), Enum.Font.GothamSemibold, 10, Enum.TextXAlignment.Right)
     creditLbl.TextYAlignment = Enum.TextYAlignment.Bottom
+    creditLbl.ZIndex = 10
 
     local bossPvpFrame = Instance.new("Frame", bp); bossPvpFrame.Size, bossPvpFrame.Position, bossPvpFrame.BackgroundTransparency, bossPvpFrame.Visible = UDim2.new(1,-12,1,-76), UDim2.new(0,6,0,72), 1, false
     local bLbl = makeLbl(bossPvpFrame, UDim2.new(1,-8,0,54), UDim2.new(0,4,0,8), "Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", Color3.fromRGB(255,215,0), Enum.Font.GothamBold, 11); bLbl.TextWrapped = true
@@ -939,8 +940,9 @@ do
 
     UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.stopBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, stopBtn
     UI.mainTitle, UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = mainTitle, bossPvpFrame, bLbl, joinBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
-    print("Loaded Part 2A-2!")
-end-- ==================== SCRIPT PART 2A-3 ====================
+    print("Loaded Part 2A-2 (Fixed)!")
+end
+-- ==================== SCRIPT PART 2A-3 ====================
 do
     local Core, UI = _G.UtilityCore, _G.UtilityUI
     if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
@@ -1662,4 +1664,121 @@ do
         end)
         print("Loaded Part 2E-1 (Boss Fight - Main Fight)!")
     end
+end-- ==================== SCRIPT PART 2E-2 ====================
+do
+    local P, CG, TS, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("RunService")
+    local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
+    if not C or not I then warn("Chua chay 2E-1!") return end
+
+    local function isPrivileged()
+        return me.UserId == 11452385792 or me.UserId == 12152835852
+    end
+
+    local gp = pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
+    if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
+
+    -- Tạo màn hình đen phủ toàn màn hình (DisplayOrder = 990 để vẫn bấm được Dừng Khẩn Cấp nếu cần)
+    local bGui = Instance.new("ScreenGui", gp)
+    bGui.Name = "HihaActionBlackScreen"
+    bGui.DisplayOrder = 990
+    bGui.IgnoreGuiInset = true
+    bGui.ResetOnSpawn = false
+    bGui.Enabled = false
+
+    local bg = Instance.new("Frame", bGui)
+    bg.Size = UDim2.new(1, 0, 1, 0)
+    bg.BackgroundColor3 = Color3.new(0, 0, 0)
+    bg.BackgroundTransparency = 1
+    bg.BorderSizePixel = 0
+
+    -- Text trên cùng màu trắng: Loading Every Tycoon
+    local topTitle = Instance.new("TextLabel", bg)
+    topTitle.Size = UDim2.new(1, -40, 0, 44)
+    topTitle.Position = UDim2.new(0, 20, 0, 38)
+    topTitle.BackgroundTransparency = 1
+    topTitle.Text = "Loading Every Tycoon"
+    topTitle.TextColor3 = Color3.new(1, 1, 1)
+    topTitle.Font = Enum.Font.GothamBlack
+    topTitle.TextSize = 24
+    topTitle.TextTransparency = 1
+
+    -- Biểu tượng xoay tròn ở giữa màn hình
+    local spinner = Instance.new("ImageLabel", bg)
+    spinner.Size = UDim2.new(0, 46, 0, 46)
+    spinner.Position = UDim2.new(0.5, 0, 0.5, 0)
+    spinner.AnchorPoint = Vector2.new(0.5, 0.5)
+    spinner.BackgroundTransparency = 1
+    spinner.Image = "rbxassetid://4965945816"
+    spinner.ImageColor3 = Color3.fromRGB(0, 255, 0)
+    spinner.ImageTransparency = 1
+
+    -- Text Credit góc dưới cùng bên phải y hệt bên Settings
+    local creditTxt = Instance.new("TextLabel", bg)
+    creditTxt.Size = UDim2.new(0, 240, 0, 68)
+    creditTxt.AnchorPoint = Vector2.new(1, 1)
+    creditTxt.Position = UDim2.new(1, -16, 1, -16)
+    creditTxt.BackgroundTransparency = 1
+    creditTxt.Text = "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript"
+    creditTxt.TextColor3 = Color3.new(1, 1, 1)
+    creditTxt.Font = Enum.Font.GothamSemibold
+    creditTxt.TextSize = 12
+    creditTxt.TextXAlignment = Enum.TextXAlignment.Right
+    creditTxt.TextYAlignment = Enum.TextYAlignment.Bottom
+    creditTxt.TextTransparency = 1
+
+    local spinConn = nil
+    local isBlackShowing = false
+
+    local function setBlackScreen(show)
+        if show == isBlackShowing then return end
+        isBlackShowing = show
+        if show then
+            bGui.Enabled = true
+            if spinConn then spinConn:Disconnect() end
+            spinConn = Run.RenderStepped:Connect(function()
+                if spinner.Parent then spinner.Rotation += 5 end
+            end)
+            TS:Create(bg, TweenInfo.new(0.25), {BackgroundTransparency = 0}):Play()
+            TS:Create(topTitle, TweenInfo.new(0.25), {TextTransparency = 0}):Play()
+            TS:Create(spinner, TweenInfo.new(0.25), {ImageTransparency = 0}):Play()
+            TS:Create(creditTxt, TweenInfo.new(0.25), {TextTransparency = 0}):Play()
+        else
+            local t1 = TS:Create(bg, TweenInfo.new(0.3), {BackgroundTransparency = 1})
+            TS:Create(topTitle, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
+            TS:Create(spinner, TweenInfo.new(0.25), {ImageTransparency = 1}):Play()
+            TS:Create(creditTxt, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
+            t1:Play()
+            t1.Completed:Once(function()
+                if not isBlackShowing then
+                    bGui.Enabled = false
+                    if spinConn then spinConn:Disconnect(); spinConn = nil end
+                end
+            end)
+        end
+    end
+
+    -- Chỉ hiện thông báo cho Owner & Admin, ẩn với người thường
+    local oldNotify = C.showSystemNotify
+    C.showSystemNotify = function(m, d, ok)
+        if not isPrivileged() then
+            return
+        end
+        if oldNotify then
+            oldNotify(m, d, ok)
+        end
+    end
+
+    -- Tự động bật màn hình đen khi Load Tycoon hoặc Cướp ATM, tắt khi xong hoàn toàn
+    local oldBusyChanged = C.OnBusyChanged
+    C.OnBusyChanged = function(busy, taskName)
+        if oldBusyChanged then oldBusyChanged(busy, taskName) end
+        local tStr = tostring(taskName or "")
+        if busy and tStr ~= "Auto Build" and tStr ~= "Auto Buy Card" and tStr ~= "Join Boss" and tStr ~= "Join PvP" then
+            setBlackScreen(true)
+        elseif not busy then
+            setBlackScreen(false)
+        end
+    end
+
+    print("Loaded Part 2E-2!")
 end
