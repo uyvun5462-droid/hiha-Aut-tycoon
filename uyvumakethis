@@ -1062,122 +1062,99 @@ do
     drag(UI.ico, UI.ico)
 
     print("Loaded Part 2A-3!")
-end-- ==================== SCRIPT PART 2B-1 ====================
+end-- ==================== SCRIPT PART 2B-1 (COMPACT) ====================
 do
-    local TS, Core, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
-    if not Core or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
+    local TS, C, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
+    if not C or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
-    local MAIN_ID, PVP_ID, curTab, isOpen, evOpen = 17766213648, 80489338469659, "Main", true, false
-    local function T(vi, en) return (Core.Lang == "EN") and en or vi end
-    local function anyEv() return Core.EventStates.CardEvent or Core.EventStates.PvP or Core.EventStates.MoneyRain end
+    local MAIN_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
+    local function T(vi, en) return (C.Lang == "EN") and en or vi end
+    local function anyEv() return C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain end
 
-    local function isBossTime()
+    C.IsBossTime = function()
         local t = os.date("!*t", os.time() + 25200)
         return (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 10)
     end
-    Core.IsBossTime = isBossTime
 
     local function applyLang()
-        local en = (Core.Lang == "EN")
-        if UI.mainLangBtn then UI.mainLangBtn.Text = en and "English" or "Vietnamese" end
-        if UI.langLbl then UI.langLbl.Text = en and "Language:" or "Ngôn Ngữ:" end
-        if UI.devInfoLbl then UI.devInfoLbl.Text = en and ("Device: "..tostring(Core.Device)) or ("Thiết bị: "..(Core.Device == "Mobile" and "Điện Thoại" or "PC / Máy Tính")) end
-        if UI.stopBtn then UI.stopBtn.Text = T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)") end
-        if UI.godB then UI.godB.Text = UI.tp.Visible and T("Instant ATM: Bật", "Instant ATM: ON") or T("Instant ATM: Tắt", "Instant ATM: OFF") end
-        if UI.bldB then UI.bldB.Text = Core.AutoBuild and T("Tự Động Xây: Bật", "Auto Build: ON") or T("Tự Động Xây: Tắt", "Auto Build: OFF") end
-        if UI.cardB then
-            UI.cardB.Text = Core.AutoBuyCard and T("Tự Động Mua Thẻ: Bật", "Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF")
-            UI.cardB.BackgroundColor3 = Core.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180)
-        end
-        if UI.namB then UI.namB.Text = Core.ShowNameTycoon and T("Hiện Tên Nhà: Bật", "Show Name Tycoon: ON") or T("Hiện Tên Nhà: Tắt", "Show Name Tycoon: OFF") end
-        if UI.evsB then UI.evsB.Text = evOpen and T("Sự Kiện: Bật", "Events: ON") or T("Sự Kiện: Tắt", "Events: OFF") end
-        if UI.cEvB then UI.cEvB.Text = "Card Event: "..(Core.EventStates.CardEvent and T("Bật","ON") or T("Tắt","OFF")) end
-        if UI.pvpB then UI.pvpB.Text = "PvP: "..(Core.EventStates.PvP and T("Bật","ON") or T("Tắt","OFF")) end
-        if UI.mRnB then UI.mRnB.Text = "Money Rain: "..(Core.EventStates.MoneyRain and T("Bật","ON") or T("Tắt","OFF")) end
-        if UI.stB then UI.stB.Text = T("Người Chơi Đã Dùng", "All Player Used") end
-        if UI.stTitle then UI.stTitle.Text = T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED") end
-        if UI.spdL then UI.spdL.Text = T("Tốc độ của bạn là : ", "Your speed is : ")..Core.Speed end
+        local en = (C.Lang == "EN")
+        local map = {
+            {UI.mainLangBtn, en and "English" or "Vietnamese"},
+            {UI.langLbl, T("Ngôn Ngữ:", "Language:")},
+            {UI.devInfoLbl, T("Thiết bị: "..(C.Device=="Mobile" and "Điện Thoại" or "PC / Máy Tính"), "Device: "..tostring(C.Device))},
+            {UI.stopBtn, T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)")},
+            {UI.godB, UI.tp.Visible and T("Cướp ATM: Bật", "Steal ATM: ON") or T("Cướp ATM: Tắt", "Steal ATM: OFF")},
+            {UI.bldB, C.AutoBuild and T("Tự Động Xây: Bật", "Auto Build: ON") or T("Tự Động Xây: Tắt", "Auto Build: OFF")},
+            {UI.cardB, C.AutoBuyCard and T("Tự Động Mua Thẻ: Bật", "Auto Buy Card: ON") or T("Tự Động Mua Thẻ: Tắt", "Auto Buy Card: OFF")},
+            {UI.namB, C.ShowNameTycoon and T("Hiện Tên Nhà: Bật", "Show Name Tycoon: ON") or T("Hiện Tên Nhà: Tắt", "Show Name Tycoon: OFF")},
+            {UI.evsB, evOpen and T("Sự Kiện: Bật", "Events: ON") or T("Sự Kiện: Tắt", "Events: OFF")},
+            {UI.cEvB, "Card Event: "..(C.EventStates.CardEvent and T("Bật","ON") or T("Tắt","OFF"))},
+            {UI.pvpB, "PvP: "..(C.EventStates.PvP and T("Bật","ON") or T("Tắt","OFF"))},
+            {UI.mRnB, "Money Rain: "..(C.EventStates.MoneyRain and T("Bật","ON") or T("Tắt","OFF"))},
+            {UI.stB, T("Người Chơi Đã Dùng", "All Player Used")},
+            {UI.stTitle, T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED")},
+            {UI.spdL, T("Tốc độ của bạn là : ", "Your speed is : ")..C.Speed},
+            {UI.emp, T("Không tìm thấy nhà người chơi", "Not Found Player Tycoon")},
+            {UI.bLbl, T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00")},
+            {UI.joinBossBtn, T("Tham Gia Boss!", "Join Boss!")},
+            {UI.joinPvpBtn, T("Vào Đấu Trường", "Join Game")},
+            {UI.ldDoor, T("Tải Nhà (Load Tycoon)", "Load Tycoon")},
+            {UI.autoAttackB, C.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")},
+            {UI.autoKillB, C.AutoKillPvP and T("Auto Kill: Bật", "Auto Kill: ON") or T("Auto Kill: Tắt", "Auto Kill: OFF")}
+        }
+        for _, v in ipairs(map) do if v[1] then v[1].Text = v[2] end end
+        if UI.ttl and not C.IsBusy then UI.ttl.Text = T("Cướp ATM", "Steal ATM") end
         if UI.spdX then UI.spdX.PlaceholderText = T("Tốc độ:... (tối đa 100)", "Speed:... (max 100)") end
-        if UI.emp then UI.emp.Text = T("Không tìm thấy nhà người chơi", "Not Found Player Tycoon") end
-        if UI.bLbl then UI.bLbl.Text = T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00") end
-        if UI.joinBossBtn then UI.joinBossBtn.Text = T("Tham Gia Boss!", "Join Boss!") end
-        if UI.joinPvpBtn then UI.joinPvpBtn.Text = T("Vào Đấu Trường", "Join Game") end
-        if UI.ldDoor then UI.ldDoor.Text = T("Tải Nhà (Load Tycoon)", "Load Tycoon") end
-        if UI.mTab and game.PlaceId == MAIN_ID then UI.mTab.Text = T("Nhà Chính", "Main Tycoon") end
-        if UI.bTab and game.PlaceId == MAIN_ID then UI.bTab.Text = T("Đánh Boss + Đấu Trường", "Boss Attack + PvP Arena") end
-        if UI.autoAttackB then
-            UI.autoAttackB.Text = Core.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")
+        if UI.cardB then UI.cardB.BackgroundColor3 = C.AutoBuyCard and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
+        if game.PlaceId == MAIN_ID then
+            if UI.mTab then UI.mTab.Text = T("Nhà Chính", "Main Tycoon") end
+            if UI.bTab then UI.bTab.Text = T("Đánh Boss + Đấu Trường", "Boss Attack + PvP Arena") end
         end
-        if UI.autoKillB then
-            UI.autoKillB.Text = Core.AutoKillPvP and T("Auto Kill: Bật", "Auto Kill: ON") or T("Auto Kill: Tắt", "Auto Kill: OFF")
-        end
+        local cr = en and "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript" or "Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript"
+        if UI.setFrame then for _, ch in ipairs(UI.setFrame:GetChildren()) do if ch:IsA("TextLabel") and ch.Text:find("UyVuScript") then ch.Text = cr end end end
+        if C.UpdateBlackOverlayLang then C.UpdateBlackOverlayLang() end
     end
 
     local function rLock()
-        local busy = Core.IsBusy
-        local evBusy = busy or anyEv()
-        local canSteal = (not evBusy) and (Core.Device == "PC" or Core.HasLoadedTycoon)
-
-        if UI.godB then UI.godB.TextTransparency = evBusy and 0.45 or 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
-        if UI.namB then UI.namB.TextTransparency = busy and 0.45 or 0 end
+        local busy, evB = C.IsBusy, C.IsBusy or anyEv()
+        local canSt = (not evB) and (C.Device == "PC" or C.HasLoadedTycoon)
+        if UI.godB then UI.godB.TextTransparency = evB and 0.45 or 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
         if UI.ldDoor then UI.ldDoor.TextTransparency = busy and 0.45 or 0; UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
-        if UI.bldB then UI.bldB.TextTransparency = ((not evBusy) or Core.AutoBuild) and 0 or 0.45 end
-        if UI.cardB then UI.cardB.TextTransparency = ((not evBusy) or Core.AutoBuyCard) and 0 or 0.45 end
-        if UI.evsB then UI.evsB.TextTransparency = busy and 0.45 or 0 end
-        if UI.stB then UI.stB.TextTransparency = busy and 0.45 or 0 end
-        if UI.joinBossBtn then UI.joinBossBtn.TextTransparency = busy and 0.45 or 0 end
-        if UI.joinPvpBtn then UI.joinPvpBtn.TextTransparency = busy and 0.45 or 0 end
-        if UI.stopBtn then UI.stopBtn.Active = true; UI.stopBtn.TextTransparency = 0 end
-
-        if UI.scr then
-            for _, b in ipairs(UI.scr:GetChildren()) do
-                if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSteal and 0 or 0.45 end
-            end
-        end
+        if UI.bldB then UI.bldB.TextTransparency = ((not evB) or C.AutoBuild) and 0 or 0.45 end
+        if UI.cardB then UI.cardB.TextTransparency = ((not evB) or C.AutoBuyCard) and 0 or 0.45 end
+        for _, b in ipairs({UI.namB, UI.evsB, UI.stB, UI.joinBossBtn, UI.joinPvpBtn}) do if b then b.TextTransparency = busy and 0.45 or 0 end end
+        if UI.stopBtn then UI.stopBtn.Active, UI.stopBtn.TextTransparency = true, 0 end
+        if UI.scr then for _, b in ipairs(UI.scr:GetChildren()) do if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSt and 0 or 0.45 end end end
         for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
-            if it[1] then
-                it[1].BackgroundColor3 = Core.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
-                it[1].TextTransparency = busy and 0.45 or 0
-            end
+            if it[1] then it[1].BackgroundColor3 = C.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70); it[1].TextTransparency = busy and 0.45 or 0 end
         end
         applyLang()
     end
 
-    Core.ApplyLanguage, Core.RLock, Core.T, Core.AnyEv = applyLang, rLock, T, anyEv
+    C.ApplyLanguage, C.RLock, C.T, C.AnyEv = applyLang, rLock, T, anyEv
 
     local function selectDev(dev)
-        Core.Device = dev
-        if UI.devGui then UI.devGui:Destroy() end
-        UI.sg.Enabled = true
-        local mb = (dev == "Mobile")
-        UI.ldDoor.Visible = mb
-        UI.tp.Size = mb and UDim2.new(0,320,0,132) or UDim2.new(0,320,0,86)
-        if not mb then Core.HasLoadedTycoon = true end
-        rLock(); Core.Scan("Patrol")
+        C.Device = dev; if UI.devGui then UI.devGui:Destroy() end; UI.sg.Enabled = true
+        local mb = (dev == "Mobile"); UI.ldDoor.Visible = mb; UI.tp.Size = mb and UDim2.new(0,320,0,132) or UDim2.new(0,320,0,86)
+        if not mb then C.HasLoadedTycoon = true end; rLock(); C.Scan("Patrol")
     end
     UI.pcBtn.MouseButton1Click:Connect(function() selectDev("PC") end)
     UI.mbBtn.MouseButton1Click:Connect(function() selectDev("Mobile") end)
 
-    local function updateBossUI()
+    local function updBoss()
         if not UI.bossPvpFrame or not UI.bossPvpFrame.Parent then return end
-        local showB = (curTab == "Boss")
-        UI.bossPvpFrame.Visible = showB
-        if not showB then return end
-
-        local inMain = (game.PlaceId == MAIN_ID)
-        local inT = inMain and isBossTime()
-        UI.bLbl.Visible = not inT
-        if UI.joinBossBtn then UI.joinBossBtn.Visible = inT end
+        UI.bossPvpFrame.Visible = (curTab == "Boss"); if curTab ~= "Boss" then return end
+        local inT = (game.PlaceId == MAIN_ID) and C.IsBossTime()
+        UI.bLbl.Visible = not inT; if UI.joinBossBtn then UI.joinBossBtn.Visible = inT end
     end
-    task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updateBossUI() end end)
+    task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updBoss() end end)
 
     local function swTab(tab)
-        if Core.IsBusy and tab ~= "Settings" then
-            if Core.showSystemNotify then Core.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể mở Cài Đặt để Dừng Khẩn Cấp.", "Busy! Only Settings can be opened for Emergency Stop."), 2.5, false) end
+        if C.IsBusy and tab ~= "Settings" then
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể mở Cài Đặt để Dừng Khẩn Cấp.", "Busy! Only Settings can be opened for Emergency Stop."), 2.5, false) end
             return
         end
-        curTab, UI.ms.Visible, UI.setFrame.Visible = tab, (tab == "Main"), (tab == "Settings")
-        updateBossUI()
+        curTab, UI.ms.Visible, UI.setFrame.Visible = tab, (tab=="Main"), (tab=="Settings"); updBoss()
         TS:Create(UI.mTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Main") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
         TS:Create(UI.bTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Boss") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
         TS:Create(UI.sTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Settings") and Color3.fromRGB(110,45,180) or Color3.fromRGB(45,45,58)}):Play()
@@ -1185,7 +1162,7 @@ do
     UI.mTab.MouseButton1Click:Connect(function() swTab("Main") end)
     UI.bTab.MouseButton1Click:Connect(function() swTab("Boss") end)
     UI.sTab.MouseButton1Click:Connect(function() swTab("Settings") end)
-    UI.mainLangBtn.MouseButton1Click:Connect(function() Core.Lang = (Core.Lang == "VI") and "EN" or "VI"; applyLang() end)
+    UI.mainLangBtn.MouseButton1Click:Connect(function() C.Lang = (C.Lang=="VI") and "EN" or "VI"; applyLang() end)
 
     UI.togB.MouseButton1Click:Connect(function()
         if game.PlaceId ~= MAIN_ID then return end
@@ -1193,21 +1170,14 @@ do
         TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,245,0,isOpen and 360 or 42)}):Play()
     end)
     UI.minB.MouseButton1Click:Connect(function() UI.bp.Visible, UI.tp.Visible, UI.stF.Visible, UI.ico.Visible = false, false, false, true end)
-    UI.ico.MouseButton1Click:Connect(function()
-        TS:Create(UI.ico, TweenInfo.new(0.1), {Size=UDim2.new(0,40,0,40)}):Play()
-        task.delay(0.12, function() TS:Create(UI.ico, TweenInfo.new(0.15), {Size=UDim2.new(0,52,0,52)}):Play() end)
-        UI.bp.Visible, UI.ico.Visible = true, false; rLock()
-    end)
+    UI.ico.MouseButton1Click:Connect(function() UI.bp.Visible, UI.ico.Visible = true, false; rLock() end)
     UI.clSt.MouseButton1Click:Connect(function() UI.stF.Visible = false end)
 
     UI.evsB.MouseButton1Click:Connect(function()
-        if Core.IsBusy then return end
-        evOpen = not evOpen
-        UI.evsB.BackgroundColor3 = evOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
+        if C.IsBusy then return end
+        evOpen = not evOpen; UI.evsB.BackgroundColor3 = evOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
         if evOpen then
-            UI.tp.Visible = false
-            UI.evP.Visible = true
-            UI.evP.Size = UDim2.new(1,0,0,0)
+            UI.tp.Visible, UI.evP.Visible, UI.evP.Size = false, true, UDim2.new(1,0,0,0)
             TS:Create(UI.evP, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,105)}):Play()
         else
             local tw = TS:Create(UI.evP, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,0)})
@@ -1215,9 +1185,9 @@ do
         end
         rLock(); applyLang()
     end)
-
-    print("Loaded Part 2B-1!")
-end-- ==================== SCRIPT PART 2B-2 ====================
+    print("Loaded Part 2B-1 (Compact)!")
+end
+-- ==================== SCRIPT PART 2B-2 (STEAL ATM) ====================
 do
     local P, C, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
     if not C or not C.RLock then warn("Chua chay 2B-1!") return end
@@ -1241,8 +1211,7 @@ do
             if blk() then return end
             C.EventStates[v[2]] = not C.EventStates[v[2]]
             if C.EventStates[v[2]] then UI.tp.Visible = false end
-            rLk()
-            apLg()
+            rLk(); apLg()
         end)
     end
 
@@ -1282,7 +1251,10 @@ do
     end)
 
     C.OnBusyChanged = function(b, nm)
-        if UI.ttl and UI.ttl.Parent then UI.ttl.Text, UI.ttl.TextColor3 = b and tostring(nm) or "Instant ATM", b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0) end
+        if UI.ttl and UI.ttl.Parent then
+            UI.ttl.Text = b and tostring(nm) or T("Cướp ATM", "Steal ATM")
+            UI.ttl.TextColor3 = b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0)
+        end
         if UI.bldB and UI.bldB.Parent then UI.bldB.BackgroundColor3 = C.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
         rLk()
     end
@@ -1331,8 +1303,9 @@ do
     P.PlayerAdded:Connect(function() if not C.IsBusy then C.Scan("Patrol") end end)
     P.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
     refreshPlayers(); rLk()
-    print("Loaded FULL Part 2B-2!")
-end-- ==================== SCRIPT PART 2C ====================
+    print("Loaded FULL Part 2B-2 (Steal ATM)!")
+end
+-- ==================== SCRIPT PART 2C ====================
 do
     local P, TS = game:GetService("Players"), game:GetService("TeleportService")
     local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
@@ -1664,23 +1637,18 @@ do
         end)
         print("Loaded Part 2E-1 (Boss Fight - Main Fight)!")
     end
-end-- ==================== SCRIPT PART 2E-2 ====================
+end-- ==================== SCRIPT PART 2E-2 (LOAD & STEAL BLACK OVERLAY) ====================
 do
-    local P, CG, TS, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("RunService")
+    local P, CG, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("RunService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
     if not C or not I then warn("Chua chay 2E-1!") return end
-
-    local function isPrivileged()
-        return me.UserId == 11452385792 or me.UserId == 12152835852
-    end
 
     local gp = pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
 
-    -- Tạo màn hình đen phủ toàn màn hình (DisplayOrder = 990 để vẫn bấm được Dừng Khẩn Cấp nếu cần)
     local bGui = Instance.new("ScreenGui", gp)
     bGui.Name = "HihaActionBlackScreen"
-    bGui.DisplayOrder = 990
+    bGui.DisplayOrder = 1005
     bGui.IgnoreGuiInset = true
     bGui.ResetOnSpawn = false
     bGui.Enabled = false
@@ -1688,10 +1656,10 @@ do
     local bg = Instance.new("Frame", bGui)
     bg.Size = UDim2.new(1, 0, 1, 0)
     bg.BackgroundColor3 = Color3.new(0, 0, 0)
-    bg.BackgroundTransparency = 1
+    bg.BackgroundTransparency = 0
     bg.BorderSizePixel = 0
 
-    -- Text trên cùng màu trắng: Loading Every Tycoon
+    -- Text trên cùng màu trắng (tự đổi theo Load Tycoon hoặc Steal ATM + ngôn ngữ)
     local topTitle = Instance.new("TextLabel", bg)
     topTitle.Size = UDim2.new(1, -40, 0, 44)
     topTitle.Position = UDim2.new(0, 20, 0, 38)
@@ -1700,7 +1668,6 @@ do
     topTitle.TextColor3 = Color3.new(1, 1, 1)
     topTitle.Font = Enum.Font.GothamBlack
     topTitle.TextSize = 24
-    topTitle.TextTransparency = 1
 
     -- Biểu tượng xoay tròn ở giữa màn hình
     local spinner = Instance.new("ImageLabel", bg)
@@ -1710,26 +1677,40 @@ do
     spinner.BackgroundTransparency = 1
     spinner.Image = "rbxassetid://4965945816"
     spinner.ImageColor3 = Color3.fromRGB(0, 255, 0)
-    spinner.ImageTransparency = 1
 
-    -- Text Credit góc dưới cùng bên phải y hệt bên Settings
+    -- Text Credit góc dưới cùng bên phải (tự đổi Tiếng Việt / Tiếng Anh)
     local creditTxt = Instance.new("TextLabel", bg)
-    creditTxt.Size = UDim2.new(0, 240, 0, 68)
+    creditTxt.Size = UDim2.new(0, 260, 0, 68)
     creditTxt.AnchorPoint = Vector2.new(1, 1)
     creditTxt.Position = UDim2.new(1, -16, 1, -16)
     creditTxt.BackgroundTransparency = 1
-    creditTxt.Text = "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript"
+    creditTxt.Text = "Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript"
     creditTxt.TextColor3 = Color3.new(1, 1, 1)
     creditTxt.Font = Enum.Font.GothamSemibold
     creditTxt.TextSize = 12
     creditTxt.TextXAlignment = Enum.TextXAlignment.Right
     creditTxt.TextYAlignment = Enum.TextYAlignment.Bottom
-    creditTxt.TextTransparency = 1
 
     local spinConn = nil
     local isBlackShowing = false
+    local currentMode = "Load" -- "Load" hoặc "Steal"
 
-    local function setBlackScreen(show)
+    local function updateTexts()
+        local en = (Core.Lang == "EN")
+        if currentMode == "Load" then
+            topTitle.Text = en and "Loading Every Tycoon" or "Đang Tải Tất Cả Tycoon"
+        else
+            topTitle.Text = en and "Steal ATM" or "Đang Cướp ATM"
+        end
+        creditTxt.Text = en
+            and "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript"
+            or  "Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript"
+    end
+    C.UpdateBlackOverlayLang = updateTexts
+
+    local function setBlackScreen(show, mode)
+        if mode then currentMode = mode end
+        updateTexts()
         if show == isBlackShowing then return end
         isBlackShowing = show
         if show then
@@ -1738,47 +1719,43 @@ do
             spinConn = Run.RenderStepped:Connect(function()
                 if spinner.Parent then spinner.Rotation += 5 end
             end)
-            TS:Create(bg, TweenInfo.new(0.25), {BackgroundTransparency = 0}):Play()
-            TS:Create(topTitle, TweenInfo.new(0.25), {TextTransparency = 0}):Play()
-            TS:Create(spinner, TweenInfo.new(0.25), {ImageTransparency = 0}):Play()
-            TS:Create(creditTxt, TweenInfo.new(0.25), {TextTransparency = 0}):Play()
         else
-            local t1 = TS:Create(bg, TweenInfo.new(0.3), {BackgroundTransparency = 1})
-            TS:Create(topTitle, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
-            TS:Create(spinner, TweenInfo.new(0.25), {ImageTransparency = 1}):Play()
-            TS:Create(creditTxt, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
-            t1:Play()
-            t1.Completed:Once(function()
-                if not isBlackShowing then
-                    bGui.Enabled = false
-                    if spinConn then spinConn:Disconnect(); spinConn = nil end
-                end
-            end)
+            bGui.Enabled = false
+            if spinConn then spinConn:Disconnect(); spinConn = nil end
         end
     end
 
-    -- Chỉ hiện thông báo cho Owner & Admin, ẩn với người thường
     local oldNotify = C.showSystemNotify
     C.showSystemNotify = function(m, d, ok)
-        if not isPrivileged() then
-            return
-        end
-        if oldNotify then
-            oldNotify(m, d, ok)
+        if isBlackShowing then return end
+        if oldNotify then oldNotify(m, d, ok) end
+    end
+
+    -- Khi bấm Load Tycoon -> Hiện màn hình đen "Loading Every Tycoon" / "Đang Tải Tất Cả Tycoon"
+    local oldLoad = C.LoadDoorSequence
+    if oldLoad then
+        C.LoadDoorSequence = function(cb)
+            setBlackScreen(true, "Load")
+            oldLoad(cb)
         end
     end
 
-    -- Tự động bật màn hình đen khi Load Tycoon hoặc Cướp ATM, tắt khi xong hoàn toàn
-    local oldBusyChanged = C.OnBusyChanged
+    -- Khi bấm Cướp ATM -> Hiện màn hình đen "Steal ATM" / "Đang Cướp ATM"
+    local oldSteal = C.InstantATMSequence
+    if oldSteal then
+        C.InstantATMSequence = function(tg, cb)
+            setBlackScreen(true, "Steal")
+            oldSteal(tg, cb)
+        end
+    end
+
+    local oldBusy = C.OnBusyChanged
     C.OnBusyChanged = function(busy, taskName)
-        if oldBusyChanged then oldBusyChanged(busy, taskName) end
-        local tStr = tostring(taskName or "")
-        if busy and tStr ~= "Auto Build" and tStr ~= "Auto Buy Card" and tStr ~= "Join Boss" and tStr ~= "Join PvP" then
-            setBlackScreen(true)
-        elseif not busy then
+        if oldBusy then oldBusy(busy, taskName) end
+        if not busy then
             setBlackScreen(false)
         end
     end
 
-    print("Loaded Part 2E-2!")
+    print("Loaded Part 2E-2 (Load & Steal Black Overlay)!")
 end
