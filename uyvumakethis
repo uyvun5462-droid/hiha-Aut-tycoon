@@ -1,7 +1,7 @@
--- ==================== SCRIPT PART 1A ====================
+-- ==================== SCRIPT PART 1A (FIXED) ====================
 do
     while not game:IsLoaded() do task.wait(0.1) end
-    local Players, RunService, UIS, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
+    local Players, CG = game:GetService("Players"), game:GetService("CoreGui")
     local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
     local function isAdmin() return me.UserId == 11452385792 or me.UserId == 12152835852 end
@@ -22,6 +22,11 @@ do
     local markerFolder = Instance.new("Folder", workspace)
     markerFolder.Name = "HihaTycoonMarkers"
 
+    local gp = pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
+    if gp:FindFirstChild("HihaTycoonNameTags") then gp.HihaTycoonNameTags:Destroy() end
+    local tagFolder = Instance.new("Folder", gp)
+    tagFolder.Name = "HihaTycoonNameTags"
+
     local function mkPart(name, sz, col, tr, canCol)
         local p = markerFolder:FindFirstChild(name) or Instance.new("Part", markerFolder)
         p.Name, p.Size, p.Anchored, p.CanCollide, p.Material, p.Color, p.Transparency = name, sz, true, canCol, Enum.Material.SmoothPlastic, col, tr
@@ -32,7 +37,7 @@ do
         local mName = "WhiteSmall" .. tostring(num) .. "_" .. playerName
         local old = markerFolder:FindFirstChild(mName)
         if not cf then if old then old:Destroy() end return nil end
-        local p = mkPart(mName, Vector3.new(2, 0.6, 2), Color3.fromRGB(255, 255, 255), 0.15, false)
+        local p = mkPart(mName, Vector3.new(2.5, 0.6, 2.5), Color3.fromRGB(255, 255, 255), 0.15, false)
         p.CFrame = cf
         return p
     end
@@ -55,6 +60,8 @@ do
             local m = markerFolder:FindFirstChild(prefix .. playerName)
             if m then m:Destroy() end
         end
+        local tg = tagFolder:FindFirstChild("Tag_" .. playerName)
+        if tg then tg:Destroy() end
         Core.Front[playerName], Core.Inside[playerName], Core.ATM[playerName] = nil, nil, nil
         Core.WhitePart1[playerName], Core.WhitePart2[playerName] = nil, nil
         Core.BeanbagCF[playerName], Core.TreePartCF[playerName] = nil, nil
@@ -71,11 +78,12 @@ do
             local seat = chair:FindFirstChild("Seat") or chair:FindFirstChildWhichIsA("Seat", true) or chair:FindFirstChildWhichIsA("BasePart", true)
             if seat and seat:IsA("BasePart") then return seat.CFrame end
         end
-        local anySeat = (parts and parts:FindFirstChildWhichIsA("Seat", true)) or t:FindFirstChildWhichIsA("Seat", true)
-        if anySeat and anySeat:IsA("BasePart") then return anySeat.CFrame end
-        for _, obj in ipairs(t:GetDescendants()) do
-            if obj:IsA("BasePart") and (obj.Name:lower():find("seat") or obj.Name:lower():find("beanbag") or obj.Name:lower():find("chair")) then
-                return obj.CFrame
+        if parts then
+            for _, obj in ipairs(parts:GetDescendants()) do
+                if obj:IsA("Model") and obj.Name:lower():find("beanbag") then
+                    local bp = obj:FindFirstChild("Seat") or obj:FindFirstChildWhichIsA("BasePart", true)
+                    if bp then return bp.CFrame end
+                end
             end
         end
         return nil
@@ -117,7 +125,9 @@ do
         Core.Front[p.Name] = Core.Front[p.Name] or insideCF
 
         local wp1CF = CFrame.new(insideCF.Position + Vector3.new(0, Core.OffsetY, 0))
-        local inPart, wp2 = markerFolder:FindFirstChild("Inside_"..p.Name), markerFolder:FindFirstChild("WP2_"..p.Name)
+        local inPart = markerFolder:FindFirstChild("Inside_"..p.Name)
+        local oldGui = tagFolder:FindFirstChild("Tag_"..p.Name)
+        local wp2 = markerFolder:FindFirstChild("WP2_"..p.Name)
 
         if p == me then
             Core.MyWhitePart1 = wp1CF
@@ -152,16 +162,34 @@ do
 
         if Core.ShowNameTycoon then
             if not inPart then
-                inPart = mkPart("Inside_"..p.Name, Vector3.new(3,1.5,3), (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(0,180,255), 0, false)
+                inPart = mkPart("Inside_"..p.Name, Vector3.new(3.5,1.5,3.5), (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(0,180,255), 0.1, false)
                 inPart.Material = Enum.Material.Neon
-                local bg = Instance.new("BillboardGui", inPart)
-                bg.Size, bg.StudsOffset, bg.AlwaysOnTop = UDim2.new(0,180,0,34), Vector2.new(0,2.8,0), true
-                local lbl = Instance.new("TextLabel", bg)
-                lbl.Size, lbl.BackgroundTransparency, lbl.Text = UDim2.new(1,0,1,0), 1, (p.Name:gsub("%-tycoon$",""))
-                lbl.TextColor3, lbl.TextStrokeTransparency, lbl.Font, lbl.TextSize = (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,220,0), 0, Enum.Font.GothamBlack, 14
             end
-            inPart.CFrame = insideCF
-        elseif inPart then inPart:Destroy() end
+            inPart.CFrame = CFrame.new(insideCF.Position + Vector3.new(0, 4, 0))
+
+            if not oldGui then
+                oldGui = Instance.new("BillboardGui", tagFolder)
+                oldGui.Name = "Tag_"..p.Name
+                oldGui.Adornee = inPart
+                oldGui.Size = UDim2.new(0, 220, 0, 42)
+                oldGui.StudsOffset = Vector3.new(0, 3.5, 0)
+                oldGui.AlwaysOnTop = true
+                oldGui.MaxDistance = math.huge
+
+                local lbl = Instance.new("TextLabel", oldGui)
+                lbl.Size = UDim2.new(1, 0, 1, 0)
+                lbl.BackgroundTransparency = 1
+                lbl.Text = (p.DisplayName or p.Name):gsub("%-tycoon$", "")
+                lbl.TextColor3 = (p==me) and Color3.fromRGB(0,255,140) or Color3.fromRGB(255,225,0)
+                lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+                lbl.TextStrokeTransparency = 0
+                lbl.Font = Enum.Font.GothamBlack
+                lbl.TextSize = 15
+            end
+        else
+            if inPart then inPart:Destroy() end
+            if oldGui then oldGui:Destroy() end
+        end
     end
 
     function Core.ToggleShowNameTycoon()
@@ -171,8 +199,9 @@ do
     end
 
     _G.UtilityCore, _G.UtilityMarkerFolder, _G.IsHihaAdmin = Core, markerFolder, isAdmin
-    print("Loaded Part 1A!")
-end-- ==================== SCRIPT PART 1B (FIXED) ====================
+    print("Loaded Part 1A (Fixed)!")
+end
+-- ==================== SCRIPT PART 1B (FIXED) ====================
 do
     local P=game:GetService("Players")
     local me,C=P.LocalPlayer,_G.UtilityCore
@@ -212,7 +241,6 @@ do
         local cSeat=C.FindSeatCF and C.FindSeatCF(t)
         local cTree=C.FindTreeCF and C.FindTreeCF(t)
 
-        -- Chỉ cập nhật thêm nếu tìm thấy mới, KHÔNG khóa ngược khi bị Roblox stream-out
         if cSeat then C.BeanbagCF[p.Name]=cSeat; if ctx=="Load" or not sSeat then C.SetSmallWhitePart(1,p.Name,cSeat) end end
         if cTree then C.TreePartCF[p.Name]=cTree; if ctx=="Load" or not sTree then C.SetSmallWhitePart(2,p.Name,cTree) end end
 
@@ -533,7 +561,7 @@ do
 
     _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C!")
-end-- ==================== SCRIPT PART 1D (FIXED STREAM) ====================
+end-- ==================== SCRIPT PART 1D (FIXED) ====================
 do
     local P,RS=game:GetService("Players"),game:GetService("RunService")
     local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
@@ -613,7 +641,6 @@ do
         end
 
         task.spawn(function()
-            -- Lưu sẵn vị trí ATM nhà mình trước khi đi load
             C.InspectTycoon(me,"Load")
             local sR=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             local myHomeATM=C.ATM[me.Name] or (sR and sR.CFrame)
@@ -625,7 +652,6 @@ do
             for idx,p in ipairs(tgs) do
                 if gId()~=id then finishedAll=false break end
                 if p and p.Parent then
-                    C.ClearAllMarkersFor(p.Name)
                     C.InspectTycoon(p,"Load")
                     local t=tyc and tyc:FindFirstChild(p.Name.."-tycoon")
                     local showNameCF=C.Inside[p.Name] or (t and t:GetPivot())
@@ -635,8 +661,10 @@ do
                         ghostHold(showNameCF, 3.0, id)
                         if gId()~=id then finishedAll=false break end
 
-                        -- Xóa trắng biến tạm trước khi quét chính thức sau 3s
-                        C.BeanbagCF[p.Name],C.TreePartCF[p.Name]=nil,nil
+                        C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
+                        C.BeanbagCF[p.Name],C.TreePartCF[p.Name],C.WhitePart2[p.Name]=nil,nil,nil
+                        local fd=_G.UtilityMarkerFolder; local ow=fd and fd:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
+
                         C.InspectTycoon(p,"Load")
 
                         local hasSeat = C.BeanbagCF[p.Name] ~= nil
@@ -680,9 +708,9 @@ do
     end
 
     I.setPlayerFloat,I.waitUntilSteppedOnATM=sFlt,wATM
-    print("Loaded Part 1D (Fixed Stream)!")
+    print("Loaded Part 1D (Fixed)!")
 end
--- ==================== SCRIPT PART 1E (COMPACT) ====================
+-- ==================== SCRIPT PART 1E (FIXED) ====================
 do
     local P,TS,CG=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -752,9 +780,14 @@ do
         local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false); return end
 
-        local tWP1,tWP2,aCF,myCF=C.WhitePart1[tg.Name],C.WhitePart2[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
-        local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
+        local tWP1,aCF,myCF=C.WhitePart1[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
+        local tSeat=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name]
+        local tTree=C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
         if not aCF then C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")); nId(); sBsy(false); return end
+
+        local wp2Obj=fd and fd:FindFirstChild("WP2_"..tg.Name)
+        local dropRef=tSeat or tTree
+        local tWP2=(wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (dropRef and tWP1 and CFrame.new(dropRef.Position.X,tWP1.Position.Y,dropRef.Position.Z))
 
         local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
         local r0=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -784,7 +817,10 @@ do
                 return not ab()
             end
 
-            tpTo(myWP1,0.2,ab); walkTo(tWP1,30,true,ab,rSpd); if tWP2 then tpTo(tWP2,0.25,ab) end
+            tpTo(myWP1,0.2,ab)
+            walkTo(tWP1,30,true,ab,rSpd)
+            if tWP2 then tpTo(tWP2,0.35,ab) end
+
             if tSeat and tTree then
                 tpTo(tSeat,0.6,ab); tpTo(tTree,0.6,ab); tpTo(aCF,0.25,ab); rSpd(); if ab() or not jATM() then return end
                 tpTo(tTree,0.6,ab); tpTo(tSeat,0.6,ab)
@@ -797,12 +833,13 @@ do
             else
                 tpTo(aCF,0.25,ab); rSpd(); if ab() or not jATM() then return end
             end
-            if tWP2 then tpTo(tWP2,0.25,ab) elseif tWP1 then tpTo(tWP1,0.25,ab) end
+
+            if tWP2 then tpTo(tWP2,0.35,ab) elseif tWP1 then tpTo(tWP1,0.3,ab) end
             walkTo(myWP1,35,true,ab,rSpd); tpTo(myCF,0.1,ab)
             rSpd(); if gId()==id then nId(); sBsy(false) end
         end)
     end
-    print("Loaded Part 1E (Compact)!")
+    print("Loaded Part 1E (Fixed)!")
 end
 -- ==================== SCRIPT PART 2A-1 ====================
 do
