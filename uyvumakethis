@@ -1786,3 +1786,210 @@ do
 
     print("Loaded Part 2E-2 (Load & Steal Black Overlay - Fixed)!")
 end
+-- ==================== SCRIPT PART 2F (AUTO REBIRTH ADD-ON) ====================
+do
+    local P, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
+    local me, C, I, UI = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+    if not C or not I or not UI or not UI.ms then warn("Chua chay 2E-2!") return end
+
+    local T = C.T or function(v, e) return (C.Lang == "EN") and e or v end
+    C.AutoRebirth = false
+    C.IsRebirthing = false
+    local rbRunId = 0
+
+    -- 1. Tạo nút Auto Rebirth trong Main Tycoon (ngay dưới Tự Động Xây)
+    if UI.rebB and UI.rebB.Parent then UI.rebB:Destroy() end
+    local rebB = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 36), UDim2.new(), T("Auto Rebirth: Tắt", "Auto Rebirth: OFF"), Color3.fromRGB(180, 70, 30), 12)
+    rebB.LayoutOrder = 3
+    if UI.cardB then UI.cardB.LayoutOrder = 4 end
+    if UI.namB then UI.namB.LayoutOrder = 5 end
+    if UI.evsB then UI.evsB.LayoutOrder = 6 end
+    if UI.evP then UI.evP.LayoutOrder = 7 end
+    if UI.stB then UI.stB.LayoutOrder = 8 end
+    if UI.spdL then UI.spdL.LayoutOrder = 9 end
+    if UI.spdX then UI.spdX.LayoutOrder = 10 end
+    UI.rebB = rebB
+
+    -- 2. Tìm Part workspace.World.Tycoons["<Tên>-tycoon"].Buttons.RebirthButton.Button
+    local function getMyRebirthButton()
+        local world = workspace:FindFirstChild("World")
+        local tycoons = world and world:FindFirstChild("Tycoons")
+        if not tycoons then return nil end
+
+        local t = tycoons:FindFirstChild(me.Name .. "-tycoon")
+        if not t then
+            local low = me.Name:lower()
+            for _, ch in ipairs(tycoons:GetChildren()) do
+                if ch.Name:lower():find(low, 1, true) then t = ch break end
+            end
+        end
+
+        local btns = t and t:FindFirstChild("Buttons")
+        local rbFolder = btns and btns:FindFirstChild("RebirthButton")
+        local btnPart = rbFolder and rbFolder:FindFirstChild("Button")
+        if btnPart and btnPart:IsA("BasePart") and btnPart.Transparency < 1 then
+            return btnPart
+        end
+        return nil
+    end
+
+    -- 3. Chặn bật lại Auto Build khi đang Rebirth
+    local oldToggleBuild = C.ToggleAutoBuild
+    C.ToggleAutoBuild = function(cb)
+        if C.IsRebirthing then
+            if C.showSystemNotify then
+                C.showSystemNotify(T("Đang Rebirth, không thể bật Tự Động Xây!", "Rebirthing in progress, cannot start Auto Build!"), 2.5, false)
+            end
+            return
+        end
+        if oldToggleBuild then oldToggleBuild(cb) end
+    end
+
+    -- 4. Đồng bộ ngôn ngữ & màu nút
+    local oldApplyLang = C.ApplyLanguage
+    C.ApplyLanguage = function()
+        if oldApplyLang then oldApplyLang() end
+        if UI.rebB and UI.rebB.Parent then
+            UI.rebB.Text = C.AutoRebirth and T("Auto Rebirth: Bật", "Auto Rebirth: ON") or T("Auto Rebirth: Tắt", "Auto Rebirth: OFF")
+            UI.rebB.BackgroundColor3 = C.AutoRebirth and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(180, 70, 30)
+        end
+        if UI.bldB and UI.bldB.Parent and C.IsRebirthing then
+            UI.bldB.TextTransparency = 0.45
+        end
+    end
+
+    local oldRLock = C.RLock
+    C.RLock = function()
+        if oldRLock then oldRLock() end
+        if UI.bldB and UI.bldB.Parent and C.IsRebirthing then
+            UI.bldB.TextTransparency = 0.45
+        end
+    end
+
+    -- 5. Hỗ trợ Dừng Khẩn Cấp (Emergency Stop)
+    local oldCancelAll = C.CancelAll
+    C.CancelAll = function(cb)
+        C.AutoRebirth = false
+        C.IsRebirthing = false
+        rbRunId += 1
+        if oldCancelAll then oldCancelAll(cb) end
+        if C.ApplyLanguage then C.ApplyLanguage() end
+    end
+
+    -- 6. Vòng lặp kiểm tra mỗi 0.5s -> Tắt Auto Build -> TP & Nhảy vô hạn + FireServer(true) mỗi 0.5s
+    rebB.MouseButton1Click:Connect(function()
+        if C.IsBusy and not C.AutoBuild and not C.IsRebirthing then
+            if C.showSystemNotify then
+                C.showSystemNotify(T("Đang bận tác vụ khác! Bấm Dừng Khẩn Cấp trước.", "Busy with another task! Press Emergency Stop first."), 2.5, false)
+            end
+            return
+        end
+
+        C.AutoRebirth = not C.AutoRebirth
+        rbRunId += 1
+        local myLoopId = rbRunId
+
+        if not C.AutoRebirth then
+            if C.IsRebirthing then
+                C.IsRebirthing = false
+                I.nextRunId()
+                C.DisableGhostMode(true)
+                I.setBusy(false)
+            end
+            if C.ApplyLanguage then C.ApplyLanguage() end
+            return
+        end
+
+        if C.ApplyLanguage then C.ApplyLanguage() end
+        if C.showSystemNotify then
+            C.showSystemNotify(T("Đã bật Auto Rebirth (Quét mỗi 0.5s)!", "Auto Rebirth Enabled (Checking every 0.5s)!"), 2, true)
+        end
+
+        task.spawn(function()
+            while C.AutoRebirth and rbRunId == myLoopId and UI.sg and UI.sg.Parent do
+                local rbPart = getMyRebirthButton()
+
+                if rbPart and rbPart.Parent then
+                    C.IsRebirthing = true
+                    if C.AutoBuild then
+                        C.AutoBuild = false
+                        I.nextRunId()
+                        C.DisableGhostMode(false)
+                    end
+
+                    local taskId = I.nextRunId()
+                    I.setBusy(true, "Auto Rebirth")
+                    if C.RLock then C.RLock() end
+
+                    local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+                    if r0 and (r0.Position - rbPart.Position).Magnitude > 12 then
+                        C.EnableGhostMode()
+                        task.wait(0.12)
+                        if C.AutoRebirth and rbRunId == myLoopId and I.getRunId() == taskId then
+                            I.glideSpeed(rbPart.CFrame + Vector3.new(0, 2.5, 0), taskId)
+                        end
+                        C.DisableGhostMode(true)
+                        task.wait(0.1)
+                    end
+
+                    local lastFire = 0
+                    while C.AutoRebirth and rbRunId == myLoopId and I.getRunId() == taskId do
+                        local currentBtn = getMyRebirthButton()
+                        if not currentBtn or not currentBtn.Parent then
+                            break
+                        end
+
+                        local ch = me.Character
+                        local r = ch and ch:FindFirstChild("HumanoidRootPart")
+                        local h = ch and ch:FindFirstChildOfClass("Humanoid")
+
+                        if r then
+                            r.AssemblyLinearVelocity = Vector3.zero
+                            if (r.Position - currentBtn.Position).Magnitude > 5 then
+                                r.CFrame = currentBtn.CFrame + Vector3.new(0, 2.5, 0)
+                            end
+                            if firetouchinterest then
+                                pcall(function()
+                                    firetouchinterest(r, currentBtn, 0)
+                                    firetouchinterest(r, currentBtn, 1)
+                                end)
+                            end
+                        end
+
+                        if h and h.Health > 0 then
+                            h.Jump = true
+                            h:ChangeState(Enum.HumanoidStateType.Jumping)
+                        end
+
+                        if os.clock() - lastFire >= 0.5 then
+                            lastFire = os.clock()
+                            pcall(function()
+                                local remotes = RS:FindFirstChild("Remotes")
+                                local ev = remotes and remotes:FindFirstChild("RebirthConfirm")
+                                if ev and ev:IsA("RemoteEvent") then
+                                    ev:FireServer(true)
+                                end
+                            end)
+                        end
+
+                        task.wait(0.1)
+                    end
+
+                    local hEnd = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if hEnd then hEnd.Jump = false end
+                    C.IsRebirthing = false
+                    if I.getRunId() == taskId then
+                        I.nextRunId()
+                        I.setBusy(false)
+                    end
+                    if C.RLock then C.RLock() end
+                end
+
+                task.wait(0.5)
+            end
+        end)
+    end)
+
+    if C.ApplyLanguage then C.ApplyLanguage() end
+    print("Loaded Part 2F (Auto Rebirth Add-on)!")
+end
