@@ -540,12 +540,12 @@ do
 
     _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C!")
-end-- ==================== SCRIPT PART 1D (FIXED) ====================
+end-- ==================== SCRIPT PART 1D (GHOST LOAD) ====================
 do
     local P,RS=game:GetService("Players"),game:GetService("RunService")
     local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
     if not I or not I.setBusy then warn("Chua chay 1C!") return end
-    local gId,nId,sBsy=I.getRunId,I.nextRunId,I.setBusy
+    local gId,nId,sBsy,getGhost,setGhostCF=I.getRunId,I.nextRunId,I.setBusy,I.getGhost,I.setGhostCF
 
     C.HasLoadedTycoon=false
     C.Verified=C.Verified or {}
@@ -586,18 +586,16 @@ do
         return ok
     end
 
-    local function tpToHold(cf,dur,id)
+    local function ghostHold(cf,dur,id)
         if not cf or gId()~=id then return end
+        if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
         pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
-        local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if not r then return end
-        r.Anchored,r.AssemblyLinearVelocity,r.AssemblyAngularVelocity,r.CFrame=true,Vector3.zero,Vector3.zero,cf+Vector3.new(0,3.5,0)
+        setGhostCF(cf)
         local e=os.clock()+dur
         while os.clock()<e and gId()==id do
-            if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end
+            setGhostCF(cf)
             task.wait(0.05)
         end
-        if r.Parent then r.Anchored=false end
     end
 
     function C.LoadDoorSequence(cb)
@@ -623,6 +621,9 @@ do
             local tyc=workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
             local finishedAll=true
 
+            -- Bật bóng trước khi đi load từng nhà
+            C.EnableGhostMode(cb); task.wait(0.15)
+
             for idx,p in ipairs(tgs) do
                 if gId()~=id then finishedAll=false break end
                 if p and p.Parent then
@@ -636,27 +637,23 @@ do
 
                     if showNameCF then
                         sBsy(true,"Load ("..idx.."/"..#tgs.."): "..p.Name)
-                        -- TP qua vị trí Part Show Name và giữ yên 3 giây
-                        tpToHold(showNameCF, 3.0, id)
+                        -- Đưa bóng tới vị trí Part Show Name và giữ yên 3 giây
+                        ghostHold(showNameCF, 3.0, id)
                         if gId()~=id then finishedAll=false break end
 
-                        -- Quét lại nhà sau khi đứng 3s để lấy Seat, Bồn Cây và ATM
+                        -- Kiểm tra Seat, Bồn Cây và ATM sau khi load
                         C.InspectTycoon(p,"Load")
 
                         local hasSeat = C.BeanbagCF[p.Name] ~= nil
                         local hasTree = C.TreePartCF[p.Name] ~= nil
 
-                        if hasSeat then
-                            C.SetSmallWhitePart(1, p.Name, C.BeanbagCF[p.Name])
-                        end
-                        if hasTree then
-                            C.SetSmallWhitePart(2, p.Name, C.TreePartCF[p.Name])
-                        end
+                        if hasSeat then C.SetSmallWhitePart(1, p.Name, C.BeanbagCF[p.Name]) end
+                        if hasTree then C.SetSmallWhitePart(2, p.Name, C.TreePartCF[p.Name]) end
                         C.SyncMarkersFor(p)
 
                         if C.ATM[p.Name] then
                             C.Verified[p.Name],C.LockedPlayers[p.Name]=true,nil
-                            local stTxt = (hasSeat and hasTree) and "Seat + Bồn Cây" or (hasTree and "Chỉ Bồn Cây" or (hasSeat and "Chỉ Seat" or "Không nội thất (ATM thẳng)"))
+                            local stTxt = (hasSeat and hasTree) and "Seat + Bồn Cây" or (hasTree and "Chỉ Bồn Cây" or (hasSeat and "Chỉ Seat" or "Không có 2 Part (ATM thẳng)"))
                             if C.showSystemNotify then
                                 C.showSystemNotify(T("OK ("..idx.."/"..#tgs..") "..p.Name..": "..stTxt,"OK ("..idx.."/"..#tgs..") "..p.Name..": "..stTxt),2,true)
                             end
@@ -668,6 +665,9 @@ do
                     end
                 end
             end
+
+            -- Tắt bóng (không TP theo bóng) và đảm bảo nhân vật đứng ở ATM nhà mình
+            C.DisableGhostMode(false, cb)
 
             if finishedAll and gId()==id then
                 C.InspectTycoon(me,"Load")
@@ -687,7 +687,7 @@ do
     end
 
     I.setPlayerFloat,I.waitUntilSteppedOnATM=sFlt,wATM
-    print("Loaded Part 1D (Fixed)!")
+    print("Loaded Part 1D (Ghost Load)!")
 end
 -- ==================== SCRIPT PART 1E (COMPACT) ====================
 do
