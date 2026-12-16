@@ -376,11 +376,11 @@ do
 
     _G.UtilityInternal={glideSpeed=glideSpeed,getGhost=function() return ghost end,getRunId=function() return runId end,nextRunId=function() runId+=1 return runId end}
     print("Loaded Part 1B-1!")
-end-- ==================== SCRIPT PART 1C ====================
+end-- ==================== SCRIPT PART 1C (AUTO BUILD BY PLAYER NAME) ====================
 do
     local Players = game:GetService("Players")
     local me, Core, Internal = Players.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
-    if not Core or not Internal then warn("Chua chay 1B!") return end
+    if not Core or not Internal then warn("Chua chay 1B-1!") return end
     local glideSpeed, getGhost, getRunId, nextRunId = Internal.glideSpeed, Internal.getGhost, Internal.getRunId, Internal.nextRunId
 
     local function setBusy(state, name) Core.IsBusy = state; if Core.OnBusyChanged then Core.OnBusyChanged(state, name) end end
@@ -448,6 +448,35 @@ do
         return nil
     end
 
+    -- Tìm đúng thư mục Buttons theo tên người đang chạy script (bỏ qua folder Gamepass)
+    local function getMyNormalButtonsFolder()
+        local world = workspace:FindFirstChild("World")
+        local tycoons = world and world:FindFirstChild("Tycoons")
+        if not tycoons then return nil end
+
+        local t = tycoons:FindFirstChild(me.Name .. "-tycoon")
+        if not t then
+            local low = me.Name:lower()
+            for _, ch in ipairs(tycoons:GetChildren()) do
+                if ch.Name:lower():find(low, 1, true) then t = ch break end
+            end
+        end
+
+        local buttonsRoot = t and t:FindFirstChild("Buttons")
+        if not buttonsRoot then return nil end
+
+        -- Trong Buttons có 2 folder: bỏ folder Gamepass, lấy folder nút thường (PartButtons / Buttons)
+        for _, folder in ipairs(buttonsRoot:GetChildren()) do
+            local fName = folder.Name:lower()
+            if not fName:find("gamepass") and not fName:find("pass") and not fName:find("robux") then
+                if fName:find("button") or fName:find("part") then
+                    return folder
+                end
+            end
+        end
+        return buttonsRoot:FindFirstChild("PartButtons")
+    end
+
     function Core.ToggleAutoBuild(cb)
         Core.AutoBuild = not Core.AutoBuild
         if not Core.AutoBuild then nextRunId(); Core.DisableGhostMode(true, cb); setBusy(false) return end
@@ -490,13 +519,10 @@ do
             end
 
             local function findNextPartButton()
-                local world = workspace:FindFirstChild("World")
-                local tycoons = world and world:FindFirstChild("Tycoons")
-                local t = tycoons and tycoons:FindFirstChild(me.Name .. "-tycoon")
-                local partButtons = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("PartButtons")
-                if not partButtons then return nil, nil end
+                local btnFolder = getMyNormalButtonsFolder()
+                if not btnFolder then return nil, nil end
 
-                for _, model in ipairs(partButtons:GetChildren()) do
+                for _, model in ipairs(btnFolder:GetChildren()) do
                     local targetPart = getChangingPartInModel(model)
                     if targetPart then
                         return targetPart, model
@@ -560,8 +586,9 @@ do
     end
 
     _G.UtilityInternal.setBusy, _G.UtilityInternal.setGhostCF = setBusy, setGhostCF
-    print("Loaded Part 1C!")
-end-- ==================== SCRIPT PART 1D (FIXED) ====================
+    print("Loaded Part 1C (Auto Build by Player Name)!")
+end
+-- ==================== SCRIPT PART 1D (FIXED) ====================
 do
     local P,RS=game:GetService("Players"),game:GetService("RunService")
     local me,C,I=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal
@@ -1637,7 +1664,7 @@ do
         end)
         print("Loaded Part 2E-1 (Boss Fight - Main Fight)!")
     end
-end-- ==================== SCRIPT PART 2E-2 (LOAD & STEAL BLACK OVERLAY) ====================
+end-- ==================== SCRIPT PART 2E-2 (LOAD & STEAL BLACK OVERLAY - FIXED) ====================
 do
     local P, CG, Run = game:GetService("Players"), game:GetService("CoreGui"), game:GetService("RunService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -1696,7 +1723,7 @@ do
     local currentMode = "Load" -- "Load" hoặc "Steal"
 
     local function updateTexts()
-        local en = (Core.Lang == "EN")
+        local en = (C.Lang == "EN")
         if currentMode == "Load" then
             topTitle.Text = en and "Loading Every Tycoon" or "Đang Tải Tất Cả Tycoon"
         else
@@ -1757,5 +1784,5 @@ do
         end
     end
 
-    print("Loaded Part 2E-2 (Load & Steal Black Overlay)!")
+    print("Loaded Part 2E-2 (Load & Steal Black Overlay - Fixed)!")
 end
