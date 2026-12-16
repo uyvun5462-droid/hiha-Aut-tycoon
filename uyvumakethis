@@ -1790,17 +1790,23 @@ end
 do
     local P, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
     local me, C, I, UI = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
-    if not C or not I or not UI or not UI.ms then warn("Chua chay 2E-2!") return end
+    if not C or not I or not UI or not UI.ms then warn("Chua chay du cac phan truoc!") return end
 
     local T = C.T or function(v, e) return (C.Lang == "EN") and e or v end
     C.AutoRebirth = false
     C.IsRebirthing = false
     local rbRunId = 0
 
-    -- 1. Tạo nút Auto Rebirth trong Main Tycoon (ngay dưới Tự Động Xây)
+    -- 1. Tạo nút Auto Rebirth và đặt chính giữa Tự Động Xây (2) & Tự Động Mua Thẻ (4)
     if UI.rebB and UI.rebB.Parent then UI.rebB:Destroy() end
+    if UI.godB then UI.godB.LayoutOrder = 1 end
+    if UI.bldB then UI.bldB.LayoutOrder = 2 end
+
     local rebB = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 36), UDim2.new(), T("Auto Rebirth: Tắt", "Auto Rebirth: OFF"), Color3.fromRGB(180, 70, 30), 12)
+    rebB.Name = "AutoRebirthBtn"
     rebB.LayoutOrder = 3
+    UI.rebB = rebB
+
     if UI.cardB then UI.cardB.LayoutOrder = 4 end
     if UI.namB then UI.namB.LayoutOrder = 5 end
     if UI.evsB then UI.evsB.LayoutOrder = 6 end
@@ -1808,7 +1814,6 @@ do
     if UI.stB then UI.stB.LayoutOrder = 8 end
     if UI.spdL then UI.spdL.LayoutOrder = 9 end
     if UI.spdX then UI.spdX.LayoutOrder = 10 end
-    UI.rebB = rebB
 
     -- 2. Tìm Part workspace.World.Tycoons["<Tên>-tycoon"].Buttons.RebirthButton.Button
     local function getMyRebirthButton()
