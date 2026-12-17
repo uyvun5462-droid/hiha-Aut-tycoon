@@ -491,13 +491,14 @@ do
     if not I or not I.setBusy then return end
     local gId, nId, sBsy, getG, setGCF = I.getRunId, I.nextRunId, I.setBusy, I.getGhost, I.setGhostCF
 
+    C.NoBlackGui = false
     local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
-    local bGui = Instance.new("ScreenGui", gp); bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", 9999, true, false, false
-    local bg = Instance.new("Frame", bGui); bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, 10
-    local topT = Instance.new("TextLabel", bg); topT.Size, topT.Position, topT.BackgroundTransparency, topT.TextColor3, topT.Font, topT.TextSize, topT.ZIndex = UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), 1, Color3.new(1,1,1), Enum.Font.GothamBlack, 24, 11
-    local spin = Instance.new("ImageLabel", bg); spin.Size, spin.Position, spin.AnchorPoint, spin.BackgroundTransparency, spin.Image, spin.ImageColor3, spin.ZIndex = UDim2.new(0,46,0,46), UDim2.new(0.5,0,0.5,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0), 11
-    local cred = Instance.new("TextLabel", bg); cred.Size, cred.AnchorPoint, cred.Position, cred.BackgroundTransparency, cred.TextColor3, cred.Font, cred.TextSize, cred.TextXAlignment, cred.TextYAlignment, cred.ZIndex = UDim2.new(0,260,0,68), Vector2.new(1,1), UDim2.new(1,-16,1,-16), 1, Color3.new(1,1,1), Enum.Font.GothamSemibold, 12, Enum.TextXAlignment.Right, Enum.TextYAlignment.Bottom, 11
+    local bGui = Instance.new("ScreenGui", gp); bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", 10, true, false, false
+    local bg = Instance.new("Frame", bGui); bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, 1
+    local topT = Instance.new("TextLabel", bg); topT.Size, topT.Position, topT.BackgroundTransparency, topT.TextColor3, topT.Font, topT.TextSize, topT.ZIndex = UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), 1, Color3.new(1,1,1), Enum.Font.GothamBlack, 24, 2
+    local spin = Instance.new("ImageLabel", bg); spin.Size, spin.Position, spin.AnchorPoint, spin.BackgroundTransparency, spin.Image, spin.ImageColor3, spin.ZIndex = UDim2.new(0,46,0,46), UDim2.new(0.5,0,0.5,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0), 2
+    local cred = Instance.new("TextLabel", bg); cred.Size, cred.AnchorPoint, cred.Position, cred.BackgroundTransparency, cred.TextColor3, cred.Font, cred.TextSize, cred.TextXAlignment, cred.TextYAlignment, cred.ZIndex = UDim2.new(0,260,0,68), Vector2.new(1,1), UDim2.new(1,-16,1,-16), 1, Color3.new(1,1,1), Enum.Font.GothamSemibold, 12, Enum.TextXAlignment.Right, Enum.TextYAlignment.Bottom, 2
 
     local sConn, mode = nil, "Load"
     local function updBL()
@@ -508,9 +509,17 @@ do
     C.UpdateBlackOverlayLang = updBL
 
     function C.SetBlackOverlay(show, m)
-        if m then mode = m end; updBL(); C.IsBlackShowing = show; bGui.Enabled = show
-        if show then if sConn then sConn:Disconnect() end; sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
-        else if sConn then sConn:Disconnect(); sConn = nil end end
+        if m then mode = m end
+        updBL()
+        if show and C.NoBlackGui then show = false end
+        C.IsBlackShowing = show
+        bGui.Enabled = show
+        if show then
+            if sConn then sConn:Disconnect() end
+            sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
+        else
+            if sConn then sConn:Disconnect(); sConn = nil end
+        end
     end
 
     C.HasLoadedTycoon, C.Verified, C.LockedPlayers = false, C.Verified or {}, C.LockedPlayers or {}
@@ -606,10 +615,9 @@ do
     local function T(v, e) return C.Lang == "EN" and e or v end
 
     local function notify(m, d, ok)
-        if C.IsBlackShowing then return end
-        local gp = pcall(function() return CG.Name end) and CG or me:WaitForChild("PlayerGui")
+        local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
         if gp:FindFirstChild("TycoonSystemNotify") then gp.TycoonSystemNotify:Destroy() end
-        local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn = "TycoonSystemNotify", false
+        local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn, sg.DisplayOrder = "TycoonSystemNotify", false, 200
         local bx = Instance.new("Frame", sg); bx.Size, bx.AnchorPoint, bx.Position, bx.BackgroundColor3, bx.BackgroundTransparency = UDim2.new(0,310,0,72), Vector2.new(1,1), UDim2.new(1,330,1,-18), Color3.fromRGB(16,16,22), 0.06; Instance.new("UICorner", bx).CornerRadius = UDim.new(0,8)
         Instance.new("UIStroke", bx).Color = ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80)
         local tL = Instance.new("TextLabel", bx); tL.Size, tL.Position, tL.BackgroundTransparency, tL.Text, tL.TextColor3, tL.Font, tL.TextSize, tL.TextXAlignment = UDim2.new(1,-20,0,20), UDim2.new(0,10,0,6), 1, ok and T("Thành Công","Success") or T("Cảnh Báo","Warning"), ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0), Enum.Font.GothamBlack, 13, Enum.TextXAlignment.Left
@@ -749,7 +757,7 @@ do
 
     _G.UtilityUI = { gp=gp, style=style, makeLbl=makeLbl, makeBtn=makeBtn, drag=drag, URL=URL, Http=Http }
     print("Loaded Part 2A-1!")
-end-- ==================== SCRIPT PART 2A-2 (FIXED CREDIT) ====================
+end-- ==================== SCRIPT PART 2A-2 (FIXED + ADMIN NO BLACK GUI) ====================
 do
     local Core, UI = _G.UtilityCore, _G.UtilityUI
     if not Core or not UI then warn("Chua chay 2A-1!") return end
@@ -774,7 +782,7 @@ do
         devLangBtn.Text, devTitle.Text, pcLbl.Text, mbLbl.Text = en and "English" or "Vietnamese", en and "Which Device Are You On?" or "Bạn Đang ở Thiết Bị Nào?", en and "PC / Desktop" or "PC / Máy Tính", en and "Mobile / Phone" or "Điện Thoại"
     end)
 
-    local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn, sg.Enabled = "FullUtilityUI", false, false
+    local sg = Instance.new("ScreenGui", gp); sg.Name, sg.ResetOnSpawn, sg.Enabled, sg.DisplayOrder = "FullUtilityUI", false, false, 100
     local bp = Instance.new("Frame", sg); bp.Size, bp.AnchorPoint, bp.Position, bp.BackgroundColor3, bp.ClipsDescendants = UDim2.new(0,245,0,360), Vector2.new(1,0.5), UDim2.new(1,-6,0.5,0), Color3.fromRGB(12,12,15), true; style(bp, 10, Color3.fromRGB(80,80,100))
     local hdr = Instance.new("Frame", bp); hdr.Size, hdr.BackgroundTransparency = UDim2.new(1,0,0,42), 1; drag(bp, hdr)
     local togB = makeBtn(hdr, UDim2.new(0,26,0,26), UDim2.new(0,6,0,8), "v", Color3.fromRGB(28,28,36), 12)
@@ -792,7 +800,16 @@ do
     local langLbl = makeLbl(setFrame, UDim2.new(1,0,0,20), UDim2.new(0,0,0,4), "Ngôn Ngữ / Language:", Color3.fromRGB(220,220,235), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
     local mainLangBtn = makeBtn(setFrame, UDim2.new(1,0,0,34), UDim2.new(0,0,0,26), "Vietnamese", Color3.fromRGB(110,45,180), 12, 6); style(mainLangBtn, 6, Color3.fromRGB(180,100,255), 1)
     local devInfoLbl = makeLbl(setFrame, UDim2.new(1,0,0,20), UDim2.new(0,0,0,66), "Thiết bị: Chưa chọn", Color3.fromRGB(130,220,150), Enum.Font.GothamSemibold, 11, Enum.TextXAlignment.Left)
-    local stopBtn = makeBtn(setFrame, UDim2.new(1,0,0,36), UDim2.new(0,0,0,92), "Dừng Khẩn Cấp (Reset)", Color3.fromRGB(200,45,45), 12, 6); style(stopBtn, 6, Color3.fromRGB(255,100,100), 1)
+
+    -- Nút riêng của Admin/Owner nằm phía trên nút Dừng Khẩn Cấp (nền trắng, chữ đen)
+    local isAdm = _G.IsHihaAdmin and _G.IsHihaAdmin()
+    local noBlackBtn = nil
+    if isAdm then
+        noBlackBtn = makeBtn(setFrame, UDim2.new(1,0,0,34), UDim2.new(0,0,0,90), "No Black Gui: Tắt", Color3.fromRGB(245,245,250), 12, 6)
+        noBlackBtn.TextColor3 = Color3.fromRGB(15,15,20)
+        style(noBlackBtn, 6, Color3.fromRGB(190,190,205), 1.5)
+    end
+    local stopBtn = makeBtn(setFrame, UDim2.new(1,0,0,36), UDim2.new(0,0,0,isAdm and 130 or 92), "Dừng Khẩn Cấp (Reset)", Color3.fromRGB(200,45,45), 12, 6); style(stopBtn, 6, Color3.fromRGB(255,100,100), 1)
 
     local creditLbl = makeLbl(setFrame, UDim2.new(1,-6,0,64), UDim2.new(0,3,1,-66), "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript", Color3.new(1,1,1), Enum.Font.GothamSemibold, 10, Enum.TextXAlignment.Right)
     creditLbl.TextYAlignment = Enum.TextYAlignment.Bottom
@@ -806,9 +823,9 @@ do
     local pvpSectionLbl = makeLbl(bossPvpFrame, UDim2.new(1,0,0,24), UDim2.new(0,0,0,84), "PvP Arena", Color3.fromRGB(130,220,255), Enum.Font.GothamBlack, 13)
     local joinPvpBtn = makeBtn(bossPvpFrame, UDim2.new(1,-8,0,42), UDim2.new(0,4,0,114), "Join Game", Color3.fromRGB(40,140,220), 14, 8); style(joinPvpBtn, 8, Color3.fromRGB(110,200,255), 1.5)
 
-    UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.stopBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, stopBtn
+    UI.sg, UI.bp, UI.togB, UI.minB, UI.mTab, UI.bTab, UI.sTab, UI.ms, UI.setFrame, UI.langLbl, UI.mainLangBtn, UI.devInfoLbl, UI.stopBtn, UI.noBlackBtn = sg, bp, togB, minB, mTab, bTab, sTab, ms, setFrame, langLbl, mainLangBtn, devInfoLbl, stopBtn, noBlackBtn
     UI.mainTitle, UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = mainTitle, bossPvpFrame, bLbl, joinBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
-    print("Loaded Part 2A-2 (Fixed)!")
+    print("Loaded Part 2A-2 (Fixed + Admin No Black Gui)!")
 end
 -- ==================== SCRIPT PART 2A-3 (FIXED + AUTO REBIRTH) ====================
 do
@@ -932,7 +949,7 @@ do
 
     print("Loaded Part 2A-3 (Fixed + Auto Rebirth)!")
 end
--- ==================== SCRIPT PART 2B-1 (COMPACT FIXED + AUTO REBIRTH) ====================
+-- ==================== SCRIPT PART 2B-1 (UNLOCK UI TOGGLES & TABS) ====================
 do
     local TS, C, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
     if not C or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
@@ -952,6 +969,7 @@ do
             {UI.mainLangBtn, en and "English" or "Vietnamese"},
             {UI.langLbl, T("Ngôn Ngữ:", "Language:")},
             {UI.devInfoLbl, T("Thiết bị: "..(C.Device=="Mobile" and "Điện Thoại" or "PC / Máy Tính"), "Device: "..tostring(C.Device))},
+            {UI.noBlackBtn, C.NoBlackGui and T("No Black Gui: Bật", "No Black Gui: ON") or T("No Black Gui: Tắt", "No Black Gui: OFF")},
             {UI.stopBtn, T("Dừng Khẩn Cấp (Reset)", "Emergency Stop (Reset)")},
             {UI.godB, UI.tp.Visible and T("Cướp ATM: Bật", "Steal ATM: ON") or T("Cướp ATM: Tắt", "Steal ATM: OFF")},
             {UI.bldB, C.AutoBuild and T("Tự Động Xây: Bật", "Auto Build: ON") or T("Tự Động Xây: Tắt", "Auto Build: OFF")},
@@ -990,12 +1008,15 @@ do
     local function rLock()
         local busy, evB = C.IsBusy, C.IsBusy or anyEv()
         local canSt = (not evB) and (C.Device == "PC" or C.HasLoadedTycoon)
-        if UI.godB then UI.godB.TextTransparency = evB and 0.45 or 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
+        -- Các nút ẩn/hiện UI (godB, stB, evsB) luôn sáng và bấm tự do
+        if UI.godB then UI.godB.TextTransparency = 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
+        if UI.stB then UI.stB.TextTransparency = 0 end
+        if UI.evsB then UI.evsB.TextTransparency = 0 end
         if UI.ldDoor then UI.ldDoor.TextTransparency = busy and 0.45 or 0; UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
         if UI.bldB then UI.bldB.TextTransparency = (((not evB) or C.AutoBuild) and not C.IsRebirthing) and 0 or 0.45 end
         if UI.rebB then UI.rebB.TextTransparency = ((not busy) or C.AutoBuild or C.AutoRebirth) and 0 or 0.45 end
         if UI.cardB then UI.cardB.TextTransparency = ((not evB) or C.AutoBuyCard) and 0 or 0.45 end
-        for _, b in ipairs({UI.namB, UI.evsB, UI.stB, UI.joinBossBtn, UI.joinPvpBtn}) do if b then b.TextTransparency = busy and 0.45 or 0 end end
+        for _, b in ipairs({UI.namB, UI.joinBossBtn, UI.joinPvpBtn}) do if b then b.TextTransparency = busy and 0.45 or 0 end end
         if UI.stopBtn then UI.stopBtn.Active, UI.stopBtn.TextTransparency = true, 0 end
         if UI.scr then for _, b in ipairs(UI.scr:GetChildren()) do if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSt and 0 or 0.45 end end end
         for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
@@ -1022,11 +1043,8 @@ do
     end
     task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updBoss() end end)
 
+    -- Chuyển tab tự do kể cả khi đang cướp ATM / tải nhà
     local function swTab(tab)
-        if C.IsBusy and tab ~= "Settings" then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể mở Cài Đặt để Dừng Khẩn Cấp.", "Busy! Only Settings can be opened for Emergency Stop."), 2.5, false) end
-            return
-        end
         curTab, UI.ms.Visible, UI.setFrame.Visible = tab, (tab=="Main"), (tab=="Settings"); updBoss()
         TS:Create(UI.mTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Main") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
         TS:Create(UI.bTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Boss") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
@@ -1036,6 +1054,18 @@ do
     UI.bTab.MouseButton1Click:Connect(function() swTab("Boss") end)
     UI.sTab.MouseButton1Click:Connect(function() swTab("Settings") end)
     UI.mainLangBtn.MouseButton1Click:Connect(function() C.Lang = (C.Lang=="VI") and "EN" or "VI"; applyLang() end)
+
+    if UI.noBlackBtn then
+        UI.noBlackBtn.MouseButton1Click:Connect(function()
+            C.NoBlackGui = not C.NoBlackGui
+            if C.NoBlackGui and C.SetBlackOverlay then
+                C.SetBlackOverlay(false)
+            elseif not C.NoBlackGui and C.IsBusy and C.SetBlackOverlay then
+                C.SetBlackOverlay(true)
+            end
+            applyLang()
+        end)
+    end
 
     UI.togB.MouseButton1Click:Connect(function()
         if game.PlaceId ~= MAIN_ID then return end
@@ -1047,7 +1077,6 @@ do
     UI.clSt.MouseButton1Click:Connect(function() UI.stF.Visible = false end)
 
     UI.evsB.MouseButton1Click:Connect(function()
-        if C.IsBusy then return end
         evOpen = not evOpen; UI.evsB.BackgroundColor3 = evOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
         if evOpen then
             UI.tp.Visible, UI.evP.Visible, UI.evP.Size = false, true, UDim2.new(1,0,0,0)
@@ -1058,9 +1087,9 @@ do
         end
         rLock(); applyLang()
     end)
-    print("Loaded Part 2B-1 (Compact Fixed + Auto Rebirth)!")
+    print("Loaded Part 2B-1 (Unlock UI Toggles & Tabs)!")
 end
--- ==================== SCRIPT PART 2B-2 (STEAL ATM + AUTO REBIRTH) ====================
+-- ==================== SCRIPT PART 2B-2 (FIXED + FREE SPEED & UI TOGGLE) ====================
 do
     local P, RS, C, I, UI = game:GetService("Players"), game:GetService("ReplicatedStorage"), _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
     if not C or not I or not C.RLock then warn("Chua chay 2B-1!") return end
@@ -1177,9 +1206,9 @@ do
     end
 
     UI.spdX.FocusLost:Connect(function()
-        if C.IsBusy then UI.spdX.Text = "" return end
         local n = tonumber((UI.spdX.Text:gsub("%s+","")))
-        if n and n > 0 and n <= 100 then C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
+        if n and n > 0 and n <= 100 then
+            C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
         elseif UI.spdX.Text ~= "" then
             UI.spdL.Text, UI.spdL.TextColor3 = T("Lỗi Tốc Độ (1-100)", "Error Speed (1-100)"), Color3.fromRGB(255,80,80)
             task.delay(2, function() UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg() end)
@@ -1198,7 +1227,7 @@ do
     end
 
     C.BlockCheck = blk
-    print("Loaded Part 2B-2!")
+    print("Loaded Part 2B-2 (Fixed + Free Speed & UI Toggle)!")
 end
 -- ==================== SCRIPT PART 2B-3 (PLAYER LIST & USED STATS) ====================
 do
