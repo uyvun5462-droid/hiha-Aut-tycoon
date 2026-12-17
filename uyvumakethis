@@ -484,7 +484,7 @@ do
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C (Auto Build + Black Overlay Hook)!")
 end
--- ==================== SCRIPT PART 1D ====================
+-- ==================== SCRIPT PART 1D (FIXED: GUI NỔI TRÊN MÀN HÌNH ĐEN) ====================
 do
     local P, RS, CG, CAS = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui"), game:GetService("ContextActionService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -495,20 +495,24 @@ do
     local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
 
-    local bGui = Instance.new("ScreenGui", gp); bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", -1, true, false, false
-    local bg = Instance.new("Frame", bGui); bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, 1
+    -- DisplayOrder = 5: Che game mặc định (0), nhưng nằm DƯỚI MoneyOverlay (20), FullUtilityUI (100) và Notify (200)
+    local bGui = Instance.new("ScreenGui", gp)
+    bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", 5, true, false, false
+
+    local bg = Instance.new("Frame", bGui)
+    bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, 1
+    bg.Active = false -- Không chặn thao tác bấm vào các nút UI nổi phía trên
+
     local topT = Instance.new("TextLabel", bg); topT.Size, topT.Position, topT.BackgroundTransparency, topT.TextColor3, topT.Font, topT.TextSize, topT.ZIndex = UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), 1, Color3.new(1,1,1), Enum.Font.GothamBlack, 24, 2
     local spin = Instance.new("ImageLabel", bg); spin.Size, spin.Position, spin.AnchorPoint, spin.BackgroundTransparency, spin.Image, spin.ImageColor3, spin.ZIndex = UDim2.new(0,46,0,46), UDim2.new(0.5,0,0.46,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0), 2
     local cred = Instance.new("TextLabel", bg); cred.Size, cred.AnchorPoint, cred.Position, cred.BackgroundTransparency, cred.TextColor3, cred.Font, cred.TextSize, cred.TextXAlignment, cred.TextYAlignment, cred.ZIndex = UDim2.new(0,300,0,68), Vector2.new(0.5,0), UDim2.new(0.5,0,0.46,34), 1, Color3.new(1,1,1), Enum.Font.GothamSemibold, 12, Enum.TextXAlignment.Center, Enum.TextYAlignment.Top, 2
 
     local function setLock(lk)
         CAS:UnbindAction("HihaBlockUserMove")
-        local tg = me:FindFirstChild("PlayerGui") and me.PlayerGui:FindFirstChild("TouchGui")
         if lk then
             CAS:BindActionAtPriority("HihaBlockUserMove", function() return Enum.ContextActionResult.Sink end, false, 99999,
                 Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
-            if tg then tg.Enabled = false end
-        elseif tg then tg.Enabled = true end
+        end
     end
 
     local sConn, mode = nil, "Load"
@@ -523,6 +527,10 @@ do
         if m then mode = m end; updBL()
         if show and C.NoBlackGui then show = false end
         C.IsBlackShowing, bGui.Enabled = show, show; setLock(show)
+        -- Đảm bảo FullUtilityUI luôn giữ DisplayOrder cao hơn màn hình đen
+        local ui = _G.UtilityUI
+        if ui and ui.sg then ui.sg.DisplayOrder = 100 end
+
         if show then if sConn then sConn:Disconnect() end; sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
         else if sConn then sConn:Disconnect(); sConn = nil end end
     end
@@ -592,7 +600,7 @@ do
                         local fd = _G.UtilityMarkerFolder; local ow = fd and fd:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
                         C.InspectTycoon(p, "Load")
                         if C.BeanbagCF[p.Name] then C.SetSmallWhitePart(1, p.Name, C.BeanbagCF[p.Name]) end
-                        if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2, p.Name, C.TreePartCF[p.Name]) end
+                        if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2, p.Name, C.BeanbagCF[p.Name]) end
                         C.SyncMarkersFor(p)
                         if C.ATM[p.Name] then C.Verified[p.Name], C.LockedPlayers[p.Name] = true, nil else C.LockPlayerName(p.Name, T("Lỗi: Thiếu ATM nhà "..p.Name,"Error: Missing ATM for "..p.Name)) end
                     else C.LockPlayerName(p.Name, T("Bất thường: "..p.Name.." chưa có Tycoon!","Abnormal: No Tycoon for "..p.Name)) end
