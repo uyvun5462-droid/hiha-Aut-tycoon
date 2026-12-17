@@ -600,7 +600,7 @@ do
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
 end
--- ==================== SCRIPT PART 1E (FIXED) ====================
+-- ==================== SCRIPT PART 1E (COMPACT: BLACK SCREEN ON ATM TOUCH & TREE RETURN) ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -649,20 +649,12 @@ do
         if hold and hold>0 then r.Anchored=true; local e=os.clock()+hold; while os.clock()<e and not ab() do if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end task.wait(0.05) end; if r.Parent then r.Anchored=false end end
     end
 
-    local function setNoclip(en)
-        if not en then return nil end
-        return RS.Stepped:Connect(function()
-            local ch = me.Character
-            if ch then for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
-        end)
-    end
-
     local function walkTo(cf,mT,sky,ab)
         if not cf or ab() then return end
         local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
         if not h or not r then return end
         local sF=sky and sFlt(true,cf.Y+3.5) or nil
-        local nc = (not sky) and setNoclip(true) or nil
+        local nc=(not sky) and RS.Stepped:Connect(function() if me.Character then for _,p in ipairs(me.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end end) or nil
         if sky then task.wait(0.08) end
         local dl=os.clock()+(mT or 30)
         while os.clock()<dl and not ab() do
@@ -670,10 +662,8 @@ do
             local d=(g-r.Position).Magnitude; if d<=2.5 then break end
             h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
         end
-        h:MoveTo(r.Position)
-        if nc then nc:Disconnect() end
-        if sky then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z) end
-        if sF then sF() end
+        h:MoveTo(r.Position); if nc then nc:Disconnect() end
+        if sky then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z) end; if sF then sF() end
     end
 
     function C.InstantATMSequence(tg,cb)
@@ -683,7 +673,8 @@ do
         if C.IsGhostMode and C.DisableGhostMode then C.DisableGhostMode(false,cb) end
 
         stole=false; local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
-        if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+        -- Chưa bật màn hình đen lúc mới bắt đầu bay
+        if C.SetBlackOverlay then C.SetBlackOverlay(false,"Steal") end
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false) return end
 
         local tWP1,aCF,myCF=C.WhitePart1[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
@@ -712,8 +703,20 @@ do
         task.spawn(function()
             local function ab() return gId()~=id end
             local function jATM()
-                if stole then return true end
-                if not wATM(tg,aCF,id,6) then if stole then return true end retreat(cb) return false end
+                if stole then
+                    if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+                    return true
+                end
+                if not wATM(tg,aCF,id,6) then
+                    if stole then
+                        if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+                        return true
+                    end
+                    retreat(cb) return false
+                end
+                -- Ngay khi chạm tới ATM -> Lập tức hiện màn hình đen (trừ khi bật No Black Gui)
+                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+
                 for _=1,3 do
                     if ab() then return false end; if stole then break end
                     local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
@@ -726,7 +729,10 @@ do
             if anchorCF then
                 tpTo(anchorCF, 0.85, ab); walkTo(aCF, 6, false, ab)
                 if ab() or not jATM() then return end
-                walkTo(anchorCF, 6, false, ab); tpTo(anchorCF, 0.4, ab)
+                walkTo(anchorCF, 6, false, ab)
+                -- Khi TP tới lại bồn cây -> Lập tức bật màn hình đen
+                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+                tpTo(anchorCF, 0.4, ab)
             else
                 tpTo(aCF, 0.5, ab); if ab() or not jATM() then return end
             end
@@ -734,7 +740,7 @@ do
             walkTo(myWP1, 35, true, ab); tpTo(myCF, 0.15, ab)
 
             local hE=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hE then hE.WalkSpeed=oSpd end
-            if gId()==id then nId(); sBsy(false) end
+            if gId()==id then nId(); sBsy(false) end -- Tự động tắt màn hình đen khi về tới nhà
         end)
     end
     print("Loaded Part 1E!")
