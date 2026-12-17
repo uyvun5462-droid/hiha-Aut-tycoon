@@ -619,7 +619,7 @@ do
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
 end
--- ==================== SCRIPT PART 1E ====================
+-- ==================== SCRIPT PART 1E (FIXED: CHỈ DÙNG 1 ĐIỂM NEO + ĐI BỘ VÀO ATM) ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -696,8 +696,11 @@ do
         local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
         if not aCF then nId(); sBsy(false); C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")) return end
 
-        local wp2Obj,dropRef=fd and fd:FindFirstChild("WP2_"..tg.Name),tSeat or tTree
-        local tWP2=(wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (dropRef and tWP1 and CFrame.new(dropRef.Position.X,tWP1.Position.Y,dropRef.Position.Z))
+        -- Chỉ chọn 1 điểm neo duy nhất (Ưu tiên Ghế lười, nếu không có thì dùng Bồn cây)
+        local anchorCF = tSeat or tTree
+        local wp2Obj = fd and fd:FindFirstChild("WP2_"..tg.Name)
+        local tWP2 = (wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (anchorCF and tWP1 and CFrame.new(anchorCF.Position.X,tWP1.Position.Y,anchorCF.Position.Z))
+        
         local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
         local r0=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
         local myWP1=C.MyWhitePart1 or (r0 and CFrame.new(r0.Position.X,(tWP1 and tWP1.Position.Y or r0.Position.Y+500),r0.Position.Z))
@@ -726,18 +729,34 @@ do
                 end
                 return not ab()
             end
-            tpTo(myWP1,0.2,ab); walkTo(tWP1,30,true,ab); if tWP2 then tpTo(tWP2,0.35,ab) end
-            if tSeat and tTree then tpTo(tSeat,0.6,ab); tpTo(tTree,0.6,ab); tpTo(aCF,0.25,ab); if ab() or not jATM() then return end tpTo(tTree,0.6,ab); tpTo(tSeat,0.6,ab)
-            elseif tTree then tpTo(tTree,0.6,ab); walkTo(aCF,8,false,ab); tpTo(aCF,0.2,ab); if ab() or not jATM() then return end tpTo(tTree,0.6,ab)
-            elseif tSeat then tpTo(tSeat,0.6,ab); tpTo(aCF,0.25,ab); if ab() or not jATM() then return end tpTo(tSeat,0.6,ab)
-            else tpTo(aCF,0.25,ab); if ab() or not jATM() then return end end
-            if tWP2 then tpTo(tWP2,0.35,ab) elseif tWP1 then tpTo(tWP1,0.3,ab) end
-            walkTo(myWP1,35,true,ab); tpTo(myCF,0.1,ab)
+
+            -- 1. Bay sang bệ trên không nhà đối thủ
+            tpTo(myWP1, 0.25, ab)
+            walkTo(tWP1, 30, true, ab)
+            if tWP2 then tpTo(tWP2, 0.4, ab) end
+
+            -- 2. Rơi xuống 1 điểm neo duy nhất -> Đi bộ tới ATM -> Cướp -> Quay lại điểm neo
+            if anchorCF then
+                tpTo(anchorCF, 0.85, ab) -- Đứng yên 0.85s tại điểm neo để server xác nhận đã vào nhà
+                walkTo(aCF, 6, false, ab) -- Đi bộ tự nhiên tới ATM (tránh bị giật ngược do TP liên tục)
+                if ab() or not jATM() then return end
+                walkTo(anchorCF, 6, false, ab) -- Đi bộ ngược lại điểm neo
+                tpTo(anchorCF, 0.4, ab)
+            else
+                tpTo(aCF, 0.5, ab)
+                if ab() or not jATM() then return end
+            end
+
+            -- 3. Bay lên trời và rút lui về nhà mình
+            if tWP2 then tpTo(tWP2, 0.4, ab) elseif tWP1 then tpTo(tWP1, 0.35, ab) end
+            walkTo(myWP1, 35, true, ab)
+            tpTo(myCF, 0.15, ab)
+
             local hE=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hE then hE.WalkSpeed=oSpd end
             if gId()==id then nId(); sBsy(false) end
         end)
     end
-    print("Loaded Part 1E (Instant Escape on EventNotice)!")
+    print("Loaded Part 1E (Fixed Anchor & Walk to ATM)!")
 end
 -- ==================== SCRIPT PART 2A-1 ====================
 do
@@ -1756,49 +1775,97 @@ do
 
     print("Loaded Part 2E-3!")
 end
--- ==================== SCRIPT PART 2F ====================
+-- ==================== SCRIPT PART 2F (AUTO-CLONE MONEY + ALL GAME TEXTLABELS OVERLAY) ====================
 do
     local P, RS, CG = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui")
     local me = P.LocalPlayer
 
     task.spawn(function()
         local pg = me:WaitForChild("PlayerGui", 15)
-        local iface = pg and pg:WaitForChild("Interface", 15)
-        local origMF = iface and iface:WaitForChild("MoneyFrame", 15)
-        if not origMF then return end
+        if not pg then return end
 
         local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or pg
         if gp:FindFirstChild("HihaMoneyOverlay") then gp.HihaMoneyOverlay:Destroy() end
 
+        -- DisplayOrder = 50: Nằm TRÊN màn hình đen (5), nhưng DƯỚI Menu chính (100) và Notify script (200)
         local mGui = Instance.new("ScreenGui", gp)
         mGui.Name = "HihaMoneyOverlay"
-        mGui.DisplayOrder = 20
-        mGui.IgnoreGuiInset = iface.IgnoreGuiInset
+        mGui.DisplayOrder = 50
+        mGui.IgnoreGuiInset = true
         mGui.ResetOnSpawn = false
         mGui.Enabled = false
 
-        local cloneMF = origMF:Clone()
-        cloneMF.Parent = mGui
-        cloneMF.Visible = true
+        local tracked = {} -- Lưu cặp [origTextLabel] = clonedTextLabel
+        local moneyClone, origMF = nil, nil
 
-        local c6 = cloneMF:GetChildren()[6]
-        if c6 and c6:IsA("GuiObject") then
-            c6.Visible = true
+        -- 1. Tìm và nhân bản MoneyFrame (nếu có)
+        local iface = pg:FindFirstChild("Interface")
+        origMF = iface and iface:FindFirstChild("MoneyFrame")
+        if origMF then
+            moneyClone = origMF:Clone()
+            moneyClone.Parent = mGui
+            moneyClone.Visible = true
+            local c6 = moneyClone:GetChildren()[6]
+            if c6 and c6:IsA("GuiObject") then c6.Visible = true end
         end
 
-        local origDesc = origMF:GetDescendants()
-        local cloneDesc = cloneMF:GetDescendants()
+        -- 2. Hàm kiểm tra TextLabel của game có phải là thông báo/chữ hiển thị hợp lệ không
+        local function isGameVisibleText(lbl)
+            if not lbl or not lbl:IsA("TextLabel") then return false end
+            -- Bỏ qua các UI do chính script của mình tạo ra
+            local sg = lbl:FindFirstAncestorOfClass("ScreenGui")
+            if not sg or sg.Name:find("Hiha") or sg.Name == "FullUtilityUI" or sg.Name == "TycoonSystemNotify" or sg.Name == "TouchGui" or sg.Name == "Chat" or sg.Name == "BubbleChat" then
+                return false
+            end
+            -- Bỏ qua nếu nằm trong MoneyFrame (đã nhân bản riêng ở trên)
+            if origMF and lbl:IsDescendantOf(origMF) then return false end
+            return true
+        end
+
+        -- 3. Hàm nhân bản TextLabel động của game lên lớp phủ
+        local function registerLabel(lbl)
+            if tracked[lbl] or not isGameVisibleText(lbl) then return end
+            local cl = lbl:Clone()
+            cl.Parent = mGui
+            cl.AnchorPoint = lbl.AnchorPoint
+            cl.ZIndex = 10
+            tracked[lbl] = cl
+
+            -- Tự động xóa bản sao nếu chữ gốc bị script game xóa
+            lbl.AncestryChanged:Connect(function(_, parent)
+                if not parent and tracked[lbl] then
+                    tracked[lbl]:Destroy()
+                    tracked[lbl] = nil
+                end
+            end)
+        end
+
+        -- Quét toàn bộ TextLabel hiện có và lắng nghe mọi TextLabel mới do script game tạo ra
+        for _, desc in ipairs(pg:GetDescendants()) do
+            if desc:IsA("TextLabel") then registerLabel(desc) end
+        end
+        pg.DescendantAdded:Connect(function(desc)
+            if desc:IsA("TextLabel") then
+                task.defer(function() registerLabel(desc) end)
+            end
+        end)
+
+        -- 4. Đồng bộ vị trí, nội dung và trạng thái hiển thị mỗi khung hình khi bật màn hình đen
+        local origMFDesc = origMF and origMF:GetDescendants() or {}
+        local cloneMFDesc = moneyClone and moneyClone:GetDescendants() or {}
 
         RS.RenderStepped:Connect(function()
             local bScreen = gp:FindFirstChild("HihaActionBlackScreen") or pg:FindFirstChild("HihaActionBlackScreen") or CG:FindFirstChild("HihaActionBlackScreen")
             local isBlack = bScreen and bScreen.Enabled or false
             mGui.Enabled = isBlack
+            if not isBlack then return end
 
-            if isBlack then
-                cloneMF.Position = origMF.Position
-                cloneMF.Size = origMF.Size
-                for i, origObj in ipairs(origDesc) do
-                    local clObj = cloneDesc[i]
+            -- Cập nhật MoneyFrame
+            if origMF and moneyClone then
+                moneyClone.Position = origMF.Position
+                moneyClone.Size = origMF.Size
+                for i, origObj in ipairs(origMFDesc) do
+                    local clObj = cloneMFDesc[i]
                     if clObj then
                         if origObj:IsA("TextLabel") or origObj:IsA("TextBox") then
                             clObj.Text = origObj.Text
@@ -1807,11 +1874,46 @@ do
                         end
                     end
                 end
-                local cl6 = cloneMF:GetChildren()[6]
+                local cl6 = moneyClone:GetChildren()[6]
                 if cl6 and cl6:IsA("GuiObject") then cl6.Visible = true end
+            end
+
+            -- Cập nhật toàn bộ TextLabel khác của game (thông báo sự kiện, chữ bay, cảnh báo...)
+            for origLbl, clLbl in pairs(tracked) do
+                if origLbl and origLbl.Parent then
+                    -- Kiểm tra xem bản gốc và các khung cha của nó có đang thực sự hiển thị trên màn hình không
+                    local vis = origLbl.Visible and origLbl.Text ~= "" and origLbl.TextTransparency < 1
+                    if vis then
+                        local p = origLbl.Parent
+                        while p and p ~= pg do
+                            if p:IsA("ScreenGui") and not p.Enabled then vis = false break end
+                            if p:IsA("GuiObject") and not p.Visible then vis = false break end
+                            p = p.Parent
+                        end
+                    end
+
+                    clLbl.Visible = vis
+                    if vis then
+                        -- Lấy tọa độ tuyệt đối (AbsolutePosition & AbsoluteSize) để hiển thị đúng vị trí trên màn hình
+                        local absPos = origLbl.AbsolutePosition
+                        local absSize = origLbl.AbsoluteSize
+                        clLbl.AnchorPoint = Vector2.zero
+                        clLbl.Position = UDim2.fromOffset(absPos.X, absPos.Y)
+                        clLbl.Size = UDim2.fromOffset(absSize.X, absSize.Y)
+                        clLbl.Text = origLbl.Text
+                        clLbl.TextColor3 = origLbl.TextColor3
+                        clLbl.TextTransparency = origLbl.TextTransparency
+                        clLbl.TextStrokeTransparency = origLbl.TextStrokeTransparency
+                        clLbl.BackgroundTransparency = origLbl.BackgroundTransparency
+                        clLbl.BackgroundColor3 = origLbl.BackgroundColor3
+                    end
+                else
+                    if clLbl then clLbl:Destroy() end
+                    tracked[origLbl] = nil
+                end
             end
         end)
     end)
 
-    print("Loaded Part 2F!")
+    print("Loaded Part 2F (All Game TextLabels + Money Overlay)!")
 end
