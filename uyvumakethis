@@ -484,60 +484,45 @@ do
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C (Auto Build + Black Overlay Hook)!")
 end
--- ==================== SCRIPT PART 1D (FIXED) ====================
+-- ==================== SCRIPT PART 1D (COMPACT) ====================
 do
     local P, RS, CG, CAS = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui"), game:GetService("ContextActionService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
     if not I or not I.setBusy then return end
     local gId, nId, sBsy, getG, setGCF = I.getRunId, I.nextRunId, I.setBusy, I.getGhost, I.setGhostCF
 
-    C.NoBlackGui = false
+    C.NoBlackGui, C.HasLoadedTycoon = false, false
+    C.Verified, C.LockedPlayers = C.Verified or {}, C.LockedPlayers or {}
+    local function T(v, e) return C.Lang == "EN" and e or v end
+
     local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
     if gp:FindFirstChild("HihaActionBlackScreen") then gp.HihaActionBlackScreen:Destroy() end
 
-    local bGui = Instance.new("ScreenGui", gp)
-    bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", -9999, true, false, false
-
-    local bg = Instance.new("Frame", bGui)
-    bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex, bg.Active = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, -100, false
-
+    local bGui = Instance.new("ScreenGui", gp); bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", -9999, true, false, false
+    local bg = Instance.new("Frame", bGui); bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex, bg.Active = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, -100, false
     local topT = Instance.new("TextLabel", bg); topT.Size, topT.Position, topT.BackgroundTransparency, topT.TextColor3, topT.Font, topT.TextSize, topT.ZIndex = UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), 1, Color3.new(1,1,1), Enum.Font.GothamBlack, 24, -99
     local spin = Instance.new("ImageLabel", bg); spin.Size, spin.Position, spin.AnchorPoint, spin.BackgroundTransparency, spin.Image, spin.ImageColor3, spin.ZIndex = UDim2.new(0,46,0,46), UDim2.new(0.5,0,0.46,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0), -99
     local cred = Instance.new("TextLabel", bg); cred.Size, cred.AnchorPoint, cred.Position, cred.BackgroundTransparency, cred.TextColor3, cred.Font, cred.TextSize, cred.TextXAlignment, cred.TextYAlignment, cred.ZIndex = UDim2.new(0,300,0,68), Vector2.new(0.5,0), UDim2.new(0.5,0,0.46,34), 1, Color3.new(1,1,1), Enum.Font.GothamSemibold, 12, Enum.TextXAlignment.Center, Enum.TextYAlignment.Top, -99
 
-    local function setLock(lk)
-        CAS:UnbindAction("HihaBlockUserMove")
-        if lk then
-            CAS:BindActionAtPriority("HihaBlockUserMove", function() return Enum.ContextActionResult.Sink end, false, 99999,
-                Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
-        end
-    end
-
     local sConn, mode = nil, "Load"
     local function updBL()
-        local en = (C.Lang == "EN")
-        topT.Text = (mode == "Load") and (en and "Load Tycoon For Mobile" or "Tải Nhà Cho Điện Thoại") or (en and "Stealing Atm" or "Đang Cướp ATM")
-        cred.Text = en and "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript" or "Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript"
+        topT.Text = (mode == "Load") and T("Tải Nhà Cho Điện Thoại", "Load Tycoon For Mobile") or T("Đang Cướp ATM", "Stealing Atm")
+        cred.Text = T("Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript", "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript")
     end
     C.UpdateBlackOverlayLang = updBL
 
     function C.SetBlackOverlay(show, m)
         if m then mode = m end; updBL()
         if show and C.NoBlackGui then show = false end
-        if show and me:FindFirstChild("PlayerGui") then
-            for _, g in ipairs(me.PlayerGui:GetChildren()) do
-                if g:IsA("ScreenGui") and g.Name ~= "HihaActionBlackScreen" and g.DisplayOrder <= -9999 then
-                    g.DisplayOrder = 0
-                end
-            end
-        end
-        C.IsBlackShowing, bGui.Enabled = show, show; setLock(show)
-        if show then if sConn then sConn:Disconnect() end; sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
-        else if sConn then sConn:Disconnect(); sConn = nil end end
+        C.IsBlackShowing, bGui.Enabled = show, show
+        CAS:UnbindAction("HihaBlockUserMove")
+        if show then
+            CAS:BindActionAtPriority("HihaBlockUserMove", function() return Enum.ContextActionResult.Sink end, false, 99999,
+                Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
+            if sConn then sConn:Disconnect() end
+            sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
+        elseif sConn then sConn:Disconnect(); sConn = nil end
     end
-
-    C.HasLoadedTycoon, C.Verified, C.LockedPlayers = false, C.Verified or {}, C.LockedPlayers or {}
-    local function T(v, e) return C.Lang == "EN" and e or v end
 
     local function sFlt(en, tY)
         local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart"); if not r then return nil end
@@ -567,14 +552,6 @@ do
         if tc then tc:Disconnect() end; return ok
     end
 
-    local function gHold(cf, dur, id)
-        if not cf or gId() ~= id then return end
-        if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
-        pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf)
-        local g = getG(); if g and g:FindFirstChild("HumanoidRootPart") then pcall(function() me.ReplicationFocus = g.HumanoidRootPart end) end
-        local e = os.clock() + dur; while os.clock() < e and gId() == id do setGCF(cf); task.wait(0.05) end
-    end
-
     function C.LoadDoorSequence(cb)
         if C.IsBusy then return end
         local id = nId(); sBsy(true, "Load Tycoon"); C.SetBlackOverlay(true, "Load"); C.Scan("Load")
@@ -584,9 +561,8 @@ do
         task.spawn(function()
             C.InspectTycoon(me, "Load")
             local sR = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            local myATM = C.ATM[me.Name] or (sR and sR.CFrame)
-            local tyc = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-            local done = true; C.EnableGhostMode(cb); task.wait(0.15)
+            local myATM, tyc, done = C.ATM[me.Name] or (sR and sR.CFrame), workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons"), true
+            C.EnableGhostMode(cb); task.wait(0.15)
             for idx, p in ipairs(tgs) do
                 if gId() ~= id then done = false break end
                 if p and p.Parent then
@@ -594,11 +570,15 @@ do
                     local t = tyc and tyc:FindFirstChild(p.Name.."-tycoon")
                     local cf = C.Inside[p.Name] or (t and t:GetPivot())
                     if cf then
-                        sBsy(true, "Load ("..idx.."/"..#tgs.."): "..p.Name); gHold(cf, 3.0, id)
+                        sBsy(true, "Load ("..idx.."/"..#tgs.."): "..p.Name)
+                        if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
+                        pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf)
+                        local g = getG(); if g and g:FindFirstChild("HumanoidRootPart") then pcall(function() me.ReplicationFocus = g.HumanoidRootPart end) end
+                        local e = os.clock() + 3.0; while os.clock() < e and gId() == id do setGCF(cf); task.wait(0.05) end
                         if gId() ~= id then done = false break end
                         C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
                         C.BeanbagCF[p.Name], C.TreePartCF[p.Name], C.WhitePart2[p.Name] = nil, nil, nil
-                        local fd = _G.UtilityMarkerFolder; local ow = fd and fd:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
+                        local ow = _G.UtilityMarkerFolder and _G.UtilityMarkerFolder:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
                         C.InspectTycoon(p, "Load")
                         if C.BeanbagCF[p.Name] then C.SetSmallWhitePart(1, p.Name, C.BeanbagCF[p.Name]) end
                         if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2, p.Name, C.TreePartCF[p.Name]) end
@@ -1776,29 +1756,48 @@ do
 
     print("Loaded Part 2E-3!")
 end
--- ==================== SCRIPT PART 2F (FIXED) ====================
+-- ==================== SCRIPT PART 2F (COMPACT) ====================
 do
-    local P, RS = game:GetService("Players"), game:GetService("RunService")
-    local pg = P.LocalPlayer:WaitForChild("PlayerGui", 15)
-    if pg then
-        local function fix(o)
-            if o:IsA("ScreenGui") and o.Name ~= "HihaActionBlackScreen" and o.DisplayOrder <= -9999 then
-                o.DisplayOrder = 1
-            elseif o:IsA("GuiButton") then
-                o.Active = true
-            end
-        end
-        for _, v in ipairs(pg:GetDescendants()) do fix(v) end
-        pg.DescendantAdded:Connect(fix)
+    local P, RS, CG = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui")
+    local me = P.LocalPlayer
+    local pg = me:WaitForChild("PlayerGui", 15)
+    local gp = (gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or pg
 
-        local mf = pg:FindFirstChild("Interface") and pg.Interface:FindFirstChild("MoneyFrame")
-        if mf then
-            RS.RenderStepped:Connect(function()
-                mf.Visible = true
-                local c = mf:GetChildren()[6]
-                if c and c:IsA("GuiObject") then c.Visible = true end
-            end)
-        end
+    local function clickHideSkills()
+        pcall(function()
+            local btn = pg.MobileHUD.MobileControls.HideSkillsButton
+            if firesignal then firesignal(btn.MouseButton1Click); firesignal(btn.Activated)
+            elseif getconnections then
+                for _, c in ipairs(getconnections(btn.MouseButton1Click)) do c:Fire() end
+                for _, c in ipairs(getconnections(btn.Activated)) do c:Fire() end
+            end
+        end)
     end
+
+    local function unlock(o)
+        if o:IsA("ScreenGui") and o.Name ~= "HihaActionBlackScreen" and o.DisplayOrder <= -9999 then o.DisplayOrder = 1
+        elseif o:IsA("GuiButton") then o.Active = true end
+    end
+    for _, v in ipairs(pg:GetDescendants()) do unlock(v) end
+    pg.DescendantAdded:Connect(unlock)
+
+    local wasBlack = false
+    RS.RenderStepped:Connect(function()
+        local b = gp:FindFirstChild("HihaActionBlackScreen") or pg:FindFirstChild("HihaActionBlackScreen") or CG:FindFirstChild("HihaActionBlackScreen")
+        if not b then return end
+        b.DisplayOrder = -9999
+        local f = b:FindFirstChildOfClass("Frame"); if f then f.Active = false end
+
+        if b.Enabled and not wasBlack then clickHideSkills() end
+        wasBlack = b.Enabled
+
+        if b.Enabled then
+            for _, g in ipairs(pg:GetChildren()) do
+                if g:IsA("ScreenGui") and g.Name ~= "HihaActionBlackScreen" then g.Enabled = true end
+            end
+            local mf = pg:FindFirstChild("Interface") and pg.Interface:FindFirstChild("MoneyFrame")
+            if mf then mf.Visible = true; local c = mf:GetChildren()[6]; if c then c.Visible = true end end
+        end
+    end)
     print("Loaded Part 2F!")
 end
