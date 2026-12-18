@@ -699,7 +699,7 @@ do
     C.SetJoystickRemoved = setJoystickRemoved
     print("Loaded Part 1D-1!")
 end
--- ==================== SCRIPT PART 1E (SIÊU GỌN - 1.0S DELAY) ====================
+-- ==================== SCRIPT PART 1E (FIXED: QUÉT LẠI SEAT & CÂY KHI ĐÃ Ở TRÊN NÓC NHÀ ĐỐI THỦ) ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -739,14 +739,20 @@ do
         if hold and hold>0 then r.Anchored=true; local e=os.clock()+hold; while os.clock()<e and not ab() do if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end task.wait(0.05) end; if r.Parent then r.Anchored=false end end
     end
 
-    local function walkTo(cf,mT,sky,ab)
-        if not cf or ab() then return end; local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart"); if not h or not r then return end
-        local sF=sky and sFlt(true,cf.Y+3.5) or nil; if sky then task.wait(0.08) end; local dl=os.clock()+(mT or 30)
+    local function skyWalk(cf,mT,ab)
+        if not cf or ab() then return end
+        local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if not h or not r then return end
+        local sF=sFlt(true,cf.Y+3.5); task.wait(0.08)
+        local dl=os.clock()+(mT or 30)
         while os.clock()<dl and not ab() do
-            local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z); local d=(g-r.Position).Magnitude; if d<=2.5 then break end
+            local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z)
+            local d=(g-r.Position).Magnitude; if d<=2.5 then break end
             h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
         end
-        h:MoveTo(r.Position); if sky then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z) end; if sF then sF() end
+        h:MoveTo(r.Position)
+        r.Anchored=true; r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z)
+        if sF then sF() end
     end
 
     function C.InstantATMSequence(tg,cb)
@@ -760,11 +766,14 @@ do
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false) return end
 
         local tWP1,aCF,myCF=C.WhitePart1[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
-        local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
         if not aCF then nId(); sBsy(false); C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")) return end
 
-        local wp2Obj,dropRef=fd and fd:FindFirstChild("WP2_"..tg.Name),tSeat or tTree
-        local tWP2=(wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (dropRef and tWP1 and CFrame.new(dropRef.Position.X,tWP1.Position.Y,dropRef.Position.Z))
+        -- Lưu sẵn tọa độ Seat/Cây trước khi bay
+        local savedSeat = C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name]
+        local savedTree = C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
+
+        local wp2Obj,dropRef=fd and fd:FindFirstChild("WP2_"..tg.Name),savedSeat or savedTree or aCF
+        local tWP2=(wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (dropRef and tWP1 and CFrame.new(dropRef.Position.X,tWP1.Position.Y,dropRef.Position.Z)) or tWP1
         local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
         local r0=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
         local myWP1=C.MyWhitePart1 or (r0 and CFrame.new(r0.Position.X,(tWP1 and tWP1.Position.Y or r0.Position.Y+500),r0.Position.Z))
@@ -797,18 +806,37 @@ do
                 return not ab()
             end
 
-            tpTo(myWP1,0.25,ab); walkTo(tWP1,30,true,ab); if tWP2 then tpTo(tWP2,0.35,ab) end
-            if tSeat then tpTo(tSeat,0.65,ab) end; if tTree then tpTo(tTree,0.65,ab) end; tpTo(aCF,0.3,ab)
+            -- 1. Bay trên không sang WP1 nhà đối thủ
+            tpTo(myWP1,0.25,ab)
+            skyWalk(tWP1,30,ab)
+
+            -- 2. Khi đã tới ngay trên nóc nhà đối thủ -> Ép tải map tại chỗ và lấy chính xác Seat & Bồn cây
+            pcall(function() me:RequestStreamAroundAsync(aCF.Position) end)
+            task.wait(0.25)
+            C.InspectTycoon(tg, "Steal")
+            local tSeat = C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name] or savedSeat
+            local tTree = C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name] or savedTree
+            local realWP2 = C.WhitePart2[tg.Name] or ((tSeat or tTree) and tWP1 and CFrame.new((tSeat or tTree).Position.X, tWP1.Position.Y, (tSeat or tTree).Position.Z)) or tWP2
+
+            -- 3. TP sang WP2 trên trời -> Rơi đúng Seat -> Bồn cây -> ATM
+            tpTo(realWP2,0.4,ab)
+            if tSeat then tpTo(tSeat,0.65,ab) end
+            if tTree then tpTo(tTree,0.65,ab) end
+            tpTo(aCF,0.3,ab)
             if ab() or not jump3() then return end
-            if tTree then tpTo(tTree,0.65,ab) end; if tSeat then tpTo(tSeat,0.65,ab) end
-            if tWP2 then tpTo(tWP2,0.35,ab) elseif tWP1 then tpTo(tWP1,0.3,ab) end
-            walkTo(myWP1,35,true,ab); tpTo(myCF,0.15,ab)
+
+            -- 4. Rút lui ngược lại: Bồn cây -> Seat -> WP2 -> Bay về
+            if tTree then tpTo(tTree,0.65,ab) end
+            if tSeat then tpTo(tSeat,0.65,ab) end
+            tpTo(realWP2,0.4,ab)
+            skyWalk(myWP1,35,ab)
+            tpTo(myCF,0.15,ab)
 
             local hE=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hE then hE.WalkSpeed=oSpd end
             if gId()==id then nId(); sBsy(false) end
         end)
     end
-    print("Loaded Part 1E!")
+    print("Loaded Part 1E (Fixed Mid-Air Rescan)!")
 end
 -- ==================== SCRIPT PART 2A-1 ====================
 do
@@ -1322,28 +1350,60 @@ do
     C.BlockCheck = blk
     print("Loaded Part 2B-2 (Fixed + Free Speed & UI Toggle)!")
 end
--- ==================== SCRIPT PART 2B-3 (PLAYER LIST & USED STATS) ====================
+-- ==================== SCRIPT PART 2B-3 (FIXED: NEW PLAYER DIMMED + NOTIFY ON CLICK) ====================
 do
     local P, C, UI = game:GetService("Players"), _G.UtilityCore, _G.UtilityUI
     if not C or not C.BlockCheck then warn("Chua chay 2B-2!") return end
     local me, T, anyEv, rLk, blk = P.LocalPlayer, C.T, C.AnyEv, C.RLock, C.BlockCheck
 
+    -- Kiểm tra xem người chơi p đã sẵn sàng để cướp chưa
+    local function isPlayerLocked(p)
+        if not p then return true end
+        if C.LockedPlayers and C.LockedPlayers[p.Name] then return true end
+        -- Trên Mobile (hoặc sau khi đã Load Tycoon ít nhất 1 lần), người mới vào chưa Verified sẽ bị làm mờ khóa lại
+        if (C.Device == "Mobile" or C.HasLoadedTycoon) and not (C.Verified and C.Verified[p.Name]) then
+            return true
+        end
+        return false
+    end
+
     local function refreshPlayers()
         if C.IsBusy or not UI.scr or not UI.scr.Parent then return end
         for _, c in ipairs(UI.scr:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
         local cnt, baseCan = 0, (not C.IsBusy) and (not anyEv()) and (C.Device == "PC" or C.HasLoadedTycoon)
+
         for _, p in ipairs(P:GetPlayers()) do
             if p ~= me then
                 cnt += 1
-                local lk = C.LockedPlayers and C.LockedPlayers[p.Name]
-                local b = UI.makeBtn(UI.scr, UDim2.new(0,110,0,34), UDim2.new(), p.DisplayName or p.Name, lk and Color3.fromRGB(45,45,50) or Color3.fromRGB(55,55,72), 12, 6)
-                UI.style(b, 6, lk and Color3.fromRGB(75,75,85) or Color3.fromRGB(110,110,140), 1)
-                b.TextColor3, b.ZIndex, b.Active, b.TextTransparency = lk and Color3.fromRGB(130,130,140) or Color3.new(1,1,1), 5, true, (baseCan and not lk) and 0 or 0.35
+                local lk = isPlayerLocked(p)
+                local b = UI.makeBtn(UI.scr, UDim2.new(0,110,0,34), UDim2.new(), p.DisplayName or p.Name, lk and Color3.fromRGB(40,40,48) or Color3.fromRGB(55,55,72), 12, 6)
+                UI.style(b, 6, lk and Color3.fromRGB(70,70,80) or Color3.fromRGB(110,110,140), 1)
+                b.TextColor3 = lk and Color3.fromRGB(130,130,145) or Color3.new(1,1,1)
+                b.TextTransparency = (baseCan and not lk) and 0 or 0.45
+                b.ZIndex, b.Active = 5, true
+
                 b.MouseButton1Click:Connect(function()
                     if blk() then return end
-                    if anyEv() then if C.showSystemNotify then C.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end return end
-                    if C.Device == "Mobile" and not C.HasLoadedTycoon then if C.showSystemNotify then C.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end return end
-                    if C.LockedPlayers and C.LockedPlayers[p.Name] then if C.showSystemNotify then C.showSystemNotify(T("Nhà "..p.Name.." bị lỗi Seat/Bồn Cây! Bấm Load Tycoon để mở.", "Seat/Tree changed for "..p.Name.."! Click Load Tycoon."), 3, false) end return end
+                    if anyEv() then
+                        if C.showSystemNotify then C.showSystemNotify(T("Tắt Sự Kiện trước!", "Turn off Event first!"), 2.5, false) end
+                        return
+                    end
+                    if C.Device == "Mobile" and not C.HasLoadedTycoon then
+                        if C.showSystemNotify then C.showSystemNotify(T("Bấm Load Tycoon trước!", "Click Load Tycoon first!"), 2.5, false) end
+                        return
+                    end
+                    if isPlayerLocked(p) then
+                        if C.showSystemNotify then
+                            C.showSystemNotify(T("Người chơi " .. (p.DisplayName or p.Name) .. " mới vào/chưa tải nhà! Bấm Load Tycoon để mở.", "Player " .. (p.DisplayName or p.Name) .. " not loaded yet! Click Load Tycoon."), 3, false)
+                        end
+                        return
+                    end
+                    if not C.ATM[p.Name] then
+                        if C.showSystemNotify then
+                            C.showSystemNotify(T("Chưa tìm thấy ATM nhà " .. (p.DisplayName or p.Name) .. "! Bấm Load Tycoon.", "ATM not found for " .. (p.DisplayName or p.Name) .. "! Click Load Tycoon."), 3, false)
+                        end
+                        return
+                    end
                     C.InstantATMSequence(p)
                 end)
             end
@@ -1369,10 +1429,24 @@ do
     end)
 
     C.OnListUpdated = refreshPlayers
-    P.PlayerAdded:Connect(function() if not C.IsBusy then C.Scan("Patrol") end end)
-    P.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
+
+    -- Khi có người mới vào server: Đánh dấu chưa Verified ngay lập tức và làm mờ tên trên danh sách
+    P.PlayerAdded:Connect(function(newP)
+        if C.Verified then C.Verified[newP.Name] = nil end
+        if C.LockedPlayers then C.LockedPlayers[newP.Name] = true end
+        refreshPlayers()
+        if not C.IsBusy then C.Scan("Patrol") end
+    end)
+
+    P.PlayerRemoving:Connect(function(oldP)
+        if C.Verified then C.Verified[oldP.Name] = nil end
+        if C.LockedPlayers then C.LockedPlayers[oldP.Name] = nil end
+        task.wait(0.1)
+        refreshPlayers()
+    end)
+
     refreshPlayers(); rLk()
-    print("Loaded FULL Part 2B-3!")
+    print("Loaded FULL Part 2B-3 (Fixed New Player Lock & Notify)!")
 end
 -- ==================== SCRIPT PART 2C ====================
 do
