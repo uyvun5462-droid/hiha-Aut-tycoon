@@ -600,90 +600,72 @@ do
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
 end
--- ==================== SCRIPT PART 1E (COMPACT: BLACK SCREEN ON ATM TOUCH & TREE RETURN) ====================
+-- ==================== SCRIPT PART 1E (SIÊU GỌN) ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
-    if not I or not I.waitUntilSteppedOnATM then warn("Chua chay 1D!") return end
+    if not I or not I.waitUntilSteppedOnATM then return end
     local gId,nId,sBsy,sFlt,wATM,stole=I.getRunId,I.nextRunId,I.setBusy,I.setPlayerFloat,I.waitUntilSteppedOnATM,false
     local function T(v,e) return C.Lang=="EN" and e or v end
 
     task.spawn(function()
         local ev=RS:WaitForChild("Events",10); local en=ev and ev:WaitForChild("EventNotice",10)
-        if en and en:IsA("RemoteEvent") then
-            en.OnClientEvent:Connect(function(d)
-                if type(d)=="table" and (tostring(d[1] or ""):find("CƯỚP ATM",1,true) or (type(d[2])=="table" and d[2].icon=="cash" and type(d[3])=="table" and d[3].amount~=nil)) then stole=true end
-            end)
-        end
+        if en and en:IsA("RemoteEvent") then en.OnClientEvent:Connect(function(d) if type(d)=="table" and (tostring(d[1] or ""):find("CƯỚP ATM",1,true) or (type(d[2])=="table" and d[2].icon=="cash" and type(d[3])=="table" and d[3].amount~=nil)) then stole=true end end) end
     end)
 
-    local function notify(m,d,ok)
+    function C.showSystemNotify(m,d,ok)
         local gp=(gethui and gethui()) or (pcall(function() return CG.Name end) and CG) or me:WaitForChild("PlayerGui")
         if gp:FindFirstChild("TycoonSystemNotify") then gp.TycoonSystemNotify:Destroy() end
         local sg=Instance.new("ScreenGui",gp); sg.Name,sg.ResetOnSpawn,sg.DisplayOrder="TycoonSystemNotify",false,200
-        local bx=Instance.new("Frame",sg); bx.Size,bx.AnchorPoint,bx.Position,bx.BackgroundColor3,bx.BackgroundTransparency=UDim2.new(0,310,0,72),Vector2.new(1,1),UDim2.new(1,330,1,-18),Color3.fromRGB(16,16,22),0.06; Instance.new("UICorner",bx).CornerRadius=UDim.new(0,8)
-        Instance.new("UIStroke",bx).Color=ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80)
-        local tL=Instance.new("TextLabel",bx); tL.Size,tL.Position,tL.BackgroundTransparency,tL.Text,tL.TextColor3,tL.Font,tL.TextSize,tL.TextXAlignment=UDim2.new(1,-20,0,20),UDim2.new(0,10,0,6),1,ok and T("Thành Công","Success") or T("Cảnh Báo","Warning"),ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0),Enum.Font.GothamBlack,13,Enum.TextXAlignment.Left
-        local mL=Instance.new("TextLabel",bx); mL.Size,mL.Position,mL.BackgroundTransparency,mL.Text,mL.TextColor3,mL.Font,mL.TextSize,mL.TextWrapped,mL.TextXAlignment=UDim2.new(1,-20,0,40),UDim2.new(0,10,0,26),1,m,ok and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110),Enum.Font.GothamSemibold,12,true,Enum.TextXAlignment.Left
-        TS:Create(bx,TweenInfo.new(0.25),{Position=UDim2.new(1,-14,1,-18)}):Play()
-        task.delay(d or 2.5,function() if sg and sg.Parent then sg:Destroy() end end)
+        local bx=Instance.new("Frame",sg); bx.Size,bx.AnchorPoint,bx.Position,bx.BackgroundColor3,bx.BackgroundTransparency=UDim2.new(0,310,0,72),Vector2.new(1,1),UDim2.new(1,330,1,-18),Color3.fromRGB(16,16,22),0.06; Instance.new("UICorner",bx).CornerRadius=UDim.new(0,8); Instance.new("UIStroke",bx).Color=ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,80,80)
+        local function lbl(y,h,tx,col,f,sz) local l=Instance.new("TextLabel",bx); l.Size,l.Position,l.BackgroundTransparency,l.Text,l.TextColor3,l.Font,l.TextSize,l.TextWrapped,l.TextXAlignment=UDim2.new(1,-20,0,h),UDim2.new(0,10,0,y),1,tx,col,f,sz,true,Enum.TextXAlignment.Left end
+        lbl(6,20,ok and T("Thành Công","Success") or T("Cảnh Báo","Warning"),ok and Color3.fromRGB(50,200,50) or Color3.fromRGB(255,215,0),Enum.Font.GothamBlack,13); lbl(26,40,m,ok and Color3.fromRGB(100,255,100) or Color3.fromRGB(255,110,110),Enum.Font.GothamSemibold,12)
+        TS:Create(bx,TweenInfo.new(0.25),{Position=UDim2.new(1,-14,1,-18)}):Play(); task.delay(d or 2.5,function() if sg.Parent then sg:Destroy() end end)
     end
-    C.showSystemNotify=notify
 
     local function retreat(cb)
         local id=nId(); C.AutoBuild=false; sBsy(true,"Retreat")
         task.spawn(function()
             if C.IsGhostMode then C.DisableGhostMode(false,cb); task.wait(0.1) end
             local r,h,atm=me.Character and me.Character:FindFirstChild("HumanoidRootPart"),me.Character and me.Character:FindFirstChildOfClass("Humanoid"),C.ATM[me.Name]
-            if h then h.WalkSpeed=16 end
-            if r and atm then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,atm+Vector3.new(0,3.5,0) end
+            if h then h.WalkSpeed=16 end; if r and atm then r.Anchored,r.AssemblyLinearVelocity,r.CFrame=false,Vector3.zero,atm+Vector3.new(0,3.5,0) end
             if gId()==id then sBsy(false) end
         end)
     end
 
     local function tpTo(cf,hold,ab)
-        if not cf or ab() then return end
-        pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
+        if not cf or ab() then return end; pcall(function() me:RequestStreamAroundAsync(cf.Position) end)
         local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart"); if not r then return end
         r.Anchored,r.AssemblyLinearVelocity,r.AssemblyAngularVelocity,r.CFrame=false,Vector3.zero,Vector3.zero,cf+Vector3.new(0,3.5,0)
         if hold and hold>0 then r.Anchored=true; local e=os.clock()+hold; while os.clock()<e and not ab() do if r.Parent then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,cf+Vector3.new(0,3.5,0) end task.wait(0.05) end; if r.Parent then r.Anchored=false end end
     end
 
     local function walkTo(cf,mT,sky,ab)
-        if not cf or ab() then return end
-        local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if not h or not r then return end
-        local sF=sky and sFlt(true,cf.Y+3.5) or nil
-        local nc=(not sky) and RS.Stepped:Connect(function() if me.Character then for _,p in ipairs(me.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end end) or nil
-        if sky then task.wait(0.08) end
-        local dl=os.clock()+(mT or 30)
+        if not cf or ab() then return end; local h,r=me.Character and me.Character:FindFirstChildOfClass("Humanoid"),me.Character and me.Character:FindFirstChild("HumanoidRootPart"); if not h or not r then return end
+        local sF=sky and sFlt(true,cf.Y+3.5) or nil; if sky then task.wait(0.08) end; local dl=os.clock()+(mT or 30)
         while os.clock()<dl and not ab() do
-            local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z)
-            local d=(g-r.Position).Magnitude; if d<=2.5 then break end
+            local spd,g=math.clamp(tonumber(C.Speed) or 25,16,100),Vector3.new(cf.X,r.Position.Y,cf.Z); local d=(g-r.Position).Magnitude; if d<=2.5 then break end
             h.WalkSpeed=d<10 and math.min(spd,20) or spd; h:MoveTo(g); task.wait(0.04)
         end
-        h:MoveTo(r.Position); if nc then nc:Disconnect() end
-        if sky then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z) end; if sF then sF() end
+        h:MoveTo(r.Position); if sky then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,CFrame.new(cf.X,cf.Y+3.5,cf.Z) end; if sF then sF() end
     end
 
     function C.InstantATMSequence(tg,cb)
-        if C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain then notify(T("Tắt hết Sự Kiện trước!","Turn off Events!"),2.5,false) return end
-        if C.Device=="Mobile" and not C.HasLoadedTycoon then notify(T("Bấm Load Tycoon trước!","Load Tycoon first!"),2.5,false) return end
+        if C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain then C.showSystemNotify(T("Tắt hết Sự Kiện trước!","Turn off Events!"),2.5,false) return end
+        if C.Device=="Mobile" and not C.HasLoadedTycoon then C.showSystemNotify(T("Bấm Load Tycoon trước!","Load Tycoon first!"),2.5,false) return end
         if not tg or not tg.Parent or C.IsBusy or (C.LockedPlayers and C.LockedPlayers[tg.Name]) then return end
         if C.IsGhostMode and C.DisableGhostMode then C.DisableGhostMode(false,cb) end
 
         stole=false; local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
-        -- Chưa bật màn hình đen lúc mới bắt đầu bay
-        if C.SetBlackOverlay then C.SetBlackOverlay(false,"Steal") end
+        if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false) return end
 
         local tWP1,aCF,myCF=C.WhitePart1[tg.Name],C.ATM[tg.Name],C.ATM[me.Name]
         local tSeat,tTree=C.GetSmallWhiteCF(1,tg.Name) or C.BeanbagCF[tg.Name],C.GetSmallWhiteCF(2,tg.Name) or C.TreePartCF[tg.Name]
         if not aCF then nId(); sBsy(false); C.LockPlayerName(tg.Name,T("Thiếu ATM!","No ATM!")) return end
 
-        local anchorCF = tTree or tSeat
-        local wp2Obj = fd and fd:FindFirstChild("WP2_"..tg.Name)
-        local tWP2 = (anchorCF and tWP1 and CFrame.new(anchorCF.Position.X,tWP1.Position.Y,anchorCF.Position.Z)) or (wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name]
+        local wp2Obj,dropRef=fd and fd:FindFirstChild("WP2_"..tg.Name),tSeat or tTree
+        local tWP2=(wp2Obj and wp2Obj.CFrame) or C.WhitePart2[tg.Name] or (dropRef and tWP1 and CFrame.new(dropRef.Position.X,tWP1.Position.Y,dropRef.Position.Z))
         local h0=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); local oSpd=(h0 and h0.WalkSpeed>0) and h0.WalkSpeed or 16
         local r0=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
         local myWP1=C.MyWhitePart1 or (r0 and CFrame.new(r0.Position.X,(tWP1 and tWP1.Position.Y or r0.Position.Y+500),r0.Position.Z))
@@ -695,52 +677,36 @@ do
                 if not tg.Parent then retreat(cb) return end
                 h=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
                 if not h or h.Health<=0 then C.CancelAll(cb) return end
-                if h.Health<hp then retreat(cb); notify(T("Mất máu, rút lui!","Retreating!"),2.5,false) return end
+                if h.Health<hp then retreat(cb); C.showSystemNotify(T("Mất máu, rút lui!","Retreating!"),2.5,false) return end
                 hp=h.Health; task.wait(0.05)
             end
         end)
 
         task.spawn(function()
             local function ab() return gId()~=id end
-            local function jATM()
-                if stole then
-                    if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
-                    return true
-                end
-                if not wATM(tg,aCF,id,6) then
-                    if stole then
-                        if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
-                        return true
-                    end
-                    retreat(cb) return false
-                end
-                -- Ngay khi chạm tới ATM -> Lập tức hiện màn hình đen (trừ khi bật No Black Gui)
-                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
-
+            local function jump3()
+                if C.SetBlackOverlay then C.SetBlackOverlay(false,"Steal") end
+                if not stole and not wATM(tg,aCF,id,5) and not stole then retreat(cb) return false end
                 for _=1,3 do
                     if ab() then return false end; if stole then break end
-                    local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                    local e=os.clock()+1.05; while os.clock()<e and not ab() and not stole do task.wait(0.05) end; if stole then break end
+                    local r,h=me.Character and me.Character:FindFirstChild("HumanoidRootPart"),me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                    if r then r.AssemblyLinearVelocity,r.CFrame=Vector3.zero,aCF+Vector3.new(0,3.2,0) end
+                    if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
+                    local e=os.clock()+0.9; while os.clock()<e and not ab() and not stole do task.wait(0.05) end; if stole then break end
                 end
+                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
                 return not ab()
             end
 
-            tpTo(myWP1, 0.25, ab); walkTo(tWP1, 30, true, ab); if tWP2 then tpTo(tWP2, 0.4, ab) end
-            if anchorCF then
-                tpTo(anchorCF, 0.85, ab); walkTo(aCF, 6, false, ab)
-                if ab() or not jATM() then return end
-                walkTo(anchorCF, 6, false, ab)
-                -- Khi TP tới lại bồn cây -> Lập tức bật màn hình đen
-                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
-                tpTo(anchorCF, 0.4, ab)
-            else
-                tpTo(aCF, 0.5, ab); if ab() or not jATM() then return end
-            end
-            if tWP2 then tpTo(tWP2, 0.4, ab) elseif tWP1 then tpTo(tWP1, 0.35, ab) end
-            walkTo(myWP1, 35, true, ab); tpTo(myCF, 0.15, ab)
+            tpTo(myWP1,0.25,ab); walkTo(tWP1,30,true,ab); if tWP2 then tpTo(tWP2,0.35,ab) end
+            if tSeat then tpTo(tSeat,0.65,ab) end; if tTree then tpTo(tTree,0.65,ab) end; tpTo(aCF,0.3,ab)
+            if ab() or not jump3() then return end
+            if tTree then tpTo(tTree,0.65,ab) end; if tSeat then tpTo(tSeat,0.65,ab) end
+            if tWP2 then tpTo(tWP2,0.35,ab) elseif tWP1 then tpTo(tWP1,0.3,ab) end
+            walkTo(myWP1,35,true,ab); tpTo(myCF,0.15,ab)
 
             local hE=me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hE then hE.WalkSpeed=oSpd end
-            if gId()==id then nId(); sBsy(false) end -- Tự động tắt màn hình đen khi về tới nhà
+            if gId()==id then nId(); sBsy(false) end
         end)
     end
     print("Loaded Part 1E!")
