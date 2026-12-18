@@ -484,7 +484,7 @@ do
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C (Auto Build + Black Overlay Hook)!")
 end
--- ==================== SCRIPT PART 1D (FIXED: LOAD ALL 5S + GO TO TYCOON) ====================
+-- ==================== SCRIPT PART 1D (SIÊU GỌN) ====================
 do
     local P, RS, CG, CAS = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui"), game:GetService("ContextActionService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -500,33 +500,24 @@ do
 
     local bGui = Instance.new("ScreenGui", gp); bGui.Name, bGui.DisplayOrder, bGui.IgnoreGuiInset, bGui.ResetOnSpawn, bGui.Enabled = "HihaActionBlackScreen", -9999, true, false, false
     local bg = Instance.new("Frame", bGui); bg.Size, bg.BackgroundColor3, bg.BorderSizePixel, bg.ZIndex, bg.Active = UDim2.new(1,0,1,0), Color3.new(0,0,0), 0, -100, false
-    local topT = Instance.new("TextLabel", bg); topT.Size, topT.Position, topT.BackgroundTransparency, topT.TextColor3, topT.Font, topT.TextSize, topT.ZIndex = UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), 1, Color3.new(1,1,1), Enum.Font.GothamBlack, 24, -99
+    local function mkT(sz, pos, f, ts) local l = Instance.new("TextLabel", bg); l.Size, l.Position, l.BackgroundTransparency, l.TextColor3, l.Font, l.TextSize, l.ZIndex = sz, pos, 1, Color3.new(1,1,1), f, ts, -99; return l end
+    local topT = mkT(UDim2.new(1,-40,0,44), UDim2.new(0,20,0,38), Enum.Font.GothamBlack, 24)
+    local cred = mkT(UDim2.new(0,300,0,68), UDim2.new(0.5,-150,0.46,34), Enum.Font.GothamSemibold, 12); cred.TextYAlignment = Enum.TextYAlignment.Top
     local spin = Instance.new("ImageLabel", bg); spin.Size, spin.Position, spin.AnchorPoint, spin.BackgroundTransparency, spin.Image, spin.ImageColor3, spin.ZIndex = UDim2.new(0,46,0,46), UDim2.new(0.5,0,0.46,0), Vector2.new(0.5,0.5), 1, "rbxassetid://4965945816", Color3.fromRGB(0,255,0), -99
-    local cred = Instance.new("TextLabel", bg); cred.Size, cred.AnchorPoint, cred.Position, cred.BackgroundTransparency, cred.TextColor3, cred.Font, cred.TextSize, cred.TextXAlignment, cred.TextYAlignment, cred.ZIndex = UDim2.new(0,300,0,68), Vector2.new(0.5,0), UDim2.new(0.5,0,0.46,34), 1, Color3.new(1,1,1), Enum.Font.GothamSemibold, 12, Enum.TextXAlignment.Center, Enum.TextYAlignment.Top, -99
 
     local sConn, mode = nil, "Load"
     local function updBL()
-        if mode == "Load" then
-            topT.Text = T("Tải Nhà Cho Điện Thoại", "Load Tycoon For Mobile")
-        elseif mode == "GoTo" then
-            topT.Text = "Go To Tycoon"
-        else
-            topT.Text = T("Đang Cướp ATM", "Stealing Atm")
-        end
+        topT.Text = (mode == "Load") and T("Tải Nhà Cho Điện Thoại", "Load Tycoon For Mobile") or (mode == "GoTo" and "Go To Tycoon" or T("Đang Cướp ATM", "Stealing Atm"))
         cred.Text = T("Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript", "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript")
     end
     C.UpdateBlackOverlayLang = updBL
 
     function C.SetBlackOverlay(show, m)
-        if m then mode = m end; updBL()
-        if show and C.NoBlackGui then show = false end
-        C.IsBlackShowing, bGui.Enabled = show, show
-        CAS:UnbindAction("HihaBlockUserMove")
+        if m then mode = m end; updBL(); if show and C.NoBlackGui then show = false end
+        C.IsBlackShowing, bGui.Enabled = show, show; CAS:UnbindAction("HihaBlockUserMove")
         if show then
-            CAS:BindActionAtPriority("HihaBlockUserMove", function() return Enum.ContextActionResult.Sink end, false, 99999,
-                Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
-            if sConn then sConn:Disconnect() end
-            sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
+            CAS:BindActionAtPriority("HihaBlockUserMove", function() return Enum.ContextActionResult.Sink end, false, 99999, Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft, Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump)
+            if sConn then sConn:Disconnect() end; sConn = RS.RenderStepped:Connect(function() if spin.Parent then spin.Rotation += 5 end end)
         elseif sConn then sConn:Disconnect(); sConn = nil end
     end
 
@@ -548,67 +539,67 @@ do
         while os.clock() < dl and gId() == id do
             local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
             if r and h and aCF then
-                local pos = ap and ap.Position or aCF.Position
-                local d = (Vector3.new(r.Position.X,0,r.Position.Z) - Vector3.new(pos.X,0,pos.Z)).Magnitude
-                if d > 1.5 then h:MoveTo(pos) end
-                if tch or (d <= 3.5 and math.abs(r.Position.Y - pos.Y) <= 5.5 and h.FloorMaterial ~= Enum.Material.Air) then ok = true break end
-            end
-            task.wait(0.05)
-        end
-        if tc then tc:Disconnect() end; return ok
+                local pos = ap and ap.Position or aCF.Position; local d = (Vector3.new(r.Position.X,0,r.Position.Z) - Vector3.new(pos.X,0,pos.Z)).Magnitude
+                if d > 1.5 then h:MoveTo(pos) end; if tch or (d <= 3.5 and math.abs(r.Position.Y - pos.Y) <= 5.5 and h.FloorMaterial ~= Enum.Material.Air) then ok = true break end
+            end; task.wait(0.05)
+        end; if tc then tc:Disconnect() end; return ok
     end
 
     function C.LoadDoorSequence(cb)
         if C.IsBusy then return end
-        local id = nId(); sBsy(true, "Load Tycoon"); C.SetBlackOverlay(true, "Load"); C.Scan("Load")
-        -- Lấy TẤT CẢ người chơi khác trong server (không lọc điều kiện)
-        local tgs = {}
-        for _, p in ipairs(P:GetPlayers()) do if p ~= me then table.insert(tgs, p) end end
-        if #tgs == 0 then task.wait(0.8); nId(); sBsy(false); if C.showSystemNotify then C.showSystemNotify(T("Không có người chơi khác trong server!","No other players in server!"),3,false) end return end
+        local id = nId(); sBsy(true, "Load Tycoon"); C.SetBlackOverlay(true, "Load")
+        local tyc, list = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons"), {}
+        if tyc then
+            for _, t in ipairs(tyc:GetChildren()) do
+                local raw = t.Name:gsub("%-tycoon$", "")
+                for _, pl in ipairs(P:GetPlayers()) do if pl.Name == raw or t.Name:lower():find(pl.Name:lower(), 1, true) then table.insert(list, {p = pl, t = t}); break end end
+            end
+        end
+        if #list == 0 then task.wait(0.5); nId(); sBsy(false); return end
+
         task.spawn(function()
-            C.InspectTycoon(me, "Load")
             local sR = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-            local myATM, tyc, done = C.ATM[me.Name] or (sR and sR.CFrame), workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons"), true
+            local myATM, done = C.ATM[me.Name] or (sR and sR.CFrame), true
             C.EnableGhostMode(cb); task.wait(0.15)
-            for idx, p in ipairs(tgs) do
+            for idx, it in ipairs(list) do
                 if gId() ~= id then done = false break end
-                if p and p.Parent then
-                    C.InspectTycoon(p, "Load")
-                    local t = tyc and tyc:FindFirstChild(p.Name.."-tycoon")
-                    local cf = C.Inside[p.Name] or (t and t:GetPivot())
-                    if cf then
-                        sBsy(true, "Load ("..idx.."/"..#tgs.."): "..p.Name)
-                        if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
-                        pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf)
-                        local g = getG(); if g and g:FindFirstChild("HumanoidRootPart") then pcall(function() me.ReplicationFocus = g.HumanoidRootPart end) end
-                        -- Đứng tải đúng 5.0 giây cho mỗi nhà
-                        local e = os.clock() + 5.0; while os.clock() < e and gId() == id do setGCF(cf); task.wait(0.05) end
-                        if gId() ~= id then done = false break end
-                        C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
-                        C.BeanbagCF[p.Name], C.TreePartCF[p.Name], C.WhitePart2[p.Name] = nil, nil, nil
-                        local ow = _G.UtilityMarkerFolder and _G.UtilityMarkerFolder:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
-                        C.InspectTycoon(p, "Load")
-                        if C.BeanbagCF[p.Name] then C.SetSmallWhitePart(1, p.Name, C.BeanbagCF[p.Name]) end
-                        if C.TreePartCF[p.Name] then C.SetSmallWhitePart(2, p.Name, C.TreePartCF[p.Name]) end
-                        C.SyncMarkersFor(p)
-                        if C.ATM[p.Name] then C.Verified[p.Name], C.LockedPlayers[p.Name] = true, nil else C.LockPlayerName(p.Name, T("Lỗi: Thiếu ATM nhà "..p.Name,"Error: Missing ATM for "..p.Name)) end
-                    else C.LockPlayerName(p.Name, T("Bất thường: "..p.Name.." chưa có Tycoon!","Abnormal: No Tycoon for "..p.Name)) end
+                local p, t = it.p, it.t
+                if p and p.Parent and t and t.Parent then
+                    local ok, bb = pcall(function() return t:GetBoundingBox() end); local cf = (ok and bb) or t:GetPivot()
+                    if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
+                    pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf)
+                    local g = getG(); local gR = g and g:FindFirstChild("HumanoidRootPart"); if gR then pcall(function() me.ReplicationFocus = gR end) end
+                    local dl = os.clock() + 2; while os.clock() < dl and gId() == id do setGCF(cf); if gR and (gR.Position - cf.Position).Magnitude <= 15 then break end; task.wait(0.05) end
+                    local t0 = os.clock()
+                    while (os.clock() - t0) < 5.0 and gId() == id do
+                        sBsy(true, string.format("Load (%d/%d): %s [%.1fs]", idx, #list, p.Name, math.max(0, 5.0 - (os.clock() - t0))))
+                        pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf); task.wait(0.1)
+                    end
+                    if gId() ~= id then done = false break end
+                    C.SetSmallWhitePart(1, p.Name, nil); C.SetSmallWhitePart(2, p.Name, nil); C.BeanbagCF[p.Name], C.TreePartCF[p.Name], C.WhitePart2[p.Name] = nil, nil, nil
+                    local ow = _G.UtilityMarkerFolder and _G.UtilityMarkerFolder:FindFirstChild("WP2_"..p.Name); if ow then ow:Destroy() end
+                    local cS, cT = C.FindSeatCF and C.FindSeatCF(t), C.FindTreeCF and C.FindTreeCF(t)
+                    if cS then C.BeanbagCF[p.Name] = cS; C.SetSmallWhitePart(1, p.Name, cS) end
+                    if cT then C.TreePartCF[p.Name] = cT; C.SetSmallWhitePart(2, p.Name, cT) end
+                    local cc = t:FindFirstChild("CashCollector") and t.CashCollector:FindFirstChild("CashCollector")
+                    local atm = cc and cc:FindFirstChild("CollectorPart"); if atm or cc then C.ATM[p.Name] = atm and (atm:IsA("BasePart") and atm.CFrame or cc:GetPivot()) or cc:GetPivot() end
+                    C.SyncMarkersFor(p)
+                    if p == me then myATM = C.ATM[me.Name] or myATM elseif C.ATM[p.Name] then C.Verified[p.Name], C.LockedPlayers[p.Name] = true, nil else C.LockPlayerName(p.Name, T("Thiếu ATM nhà "..p.Name, "Missing ATM for "..p.Name)) end
                 end
             end
             pcall(function() me.ReplicationFocus = nil end); C.DisableGhostMode(false, cb)
             if done and gId() == id then
-                sBsy(true, T("Quay về ATM...","Returning to ATM...")); task.wait(0.1)
                 local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if r and myATM then pcall(function() me:RequestStreamAroundAsync(myATM.Position) end); r.Anchored, r.AssemblyLinearVelocity, r.CFrame = false, Vector3.zero, myATM + Vector3.new(0,3.5,0) end
-                C.HasLoadedTycoon = true; nId(); sBsy(false); C.Scan("Patrol")
-                if C.showSystemNotify then C.showSystemNotify(T("Hoàn tất tải toàn bộ Tycoon!","All Tycoons loaded!"),2.5,true) end
+                if r and myATM then pcall(function() me:RequestStreamAroundAsync(myATM.Position) end); r.Anchored, r.AssemblyLinearVelocity, r.CFrame = false, Vector3.zero, myATM + Vector3.new(0, 3.5, 0) end
+                C.HasLoadedTycoon = true; nId(); sBsy(false); if C.OnListUpdated then C.OnListUpdated() end
+                if C.showSystemNotify then C.showSystemNotify(T("Hoàn tất tải "..#list.." Tycoon!", "Loaded "..#list.." Tycoons!"), 2.5, true) end
             end
         end)
     end
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
 end
--- ==================== SCRIPT PART 1E (FIXED: 1.5S DELAY BLACK SCREEN "GO TO TYCOON") ====================
+-- ==================== SCRIPT PART 1E (SIÊU GỌN - 1.0S DELAY) ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -665,7 +656,6 @@ do
         if C.IsGhostMode and C.DisableGhostMode then C.DisableGhostMode(false,cb) end
 
         stole=false; local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
-        -- Cả PC và Điện Thoại đều hiện màn hình đen giống nhau khi đi cướp
         if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false) return end
 
@@ -694,7 +684,6 @@ do
         task.spawn(function()
             local function ab() return gId()~=id end
             local function jump3()
-                -- Tắt màn hình đen ngay tại ATM để nhảy cướp
                 if C.SetBlackOverlay then C.SetBlackOverlay(false,"Steal") end
                 if not stole and not wATM(tg,aCF,id,5) and not stole then retreat(cb) return false end
                 for _=1,3 do
@@ -704,12 +693,7 @@ do
                     if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
                     local e=os.clock()+0.9; while os.clock()<e and not ab() and not stole do task.wait(0.05) end; if stole then break end
                 end
-                -- Cướp xong: Vẫn TP rút lui bình thường ngay lập tức, sau 1.5 giây bật lại màn hình đen với tiêu đề "Go To Tycoon"
-                task.delay(1.5, function()
-                    if not ab() and C.IsBusy and C.SetBlackOverlay then
-                        C.SetBlackOverlay(true, "GoTo")
-                    end
-                end)
+                task.delay(1.0, function() if not ab() and C.IsBusy and C.SetBlackOverlay then C.SetBlackOverlay(true, "GoTo") end end)
                 return not ab()
             end
 
