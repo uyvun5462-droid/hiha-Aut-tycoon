@@ -542,7 +542,7 @@ do
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C!")
 end
--- ==================== SCRIPT PART 1D (UPDATED NOTIFICATION) ====================
+-- ==================== SCRIPT PART 1D ====================
 do
     local P, RS, CG, CAS = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui"), game:GetService("ContextActionService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -656,6 +656,48 @@ do
     end
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
+end
+-- ==================== SCRIPT PART 1D-1 (JOYSTICKZONE SAVE & RESTORE) ====================
+do
+    local P = game:GetService("Players")
+    local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
+    if not C or not I or not I.setBusy then return end
+
+    local savedJoy = nil
+    local function setJoystickRemoved(remove)
+        pcall(function()
+            if remove then
+                if savedJoy and savedJoy.obj then return end
+                local pg = me:FindFirstChild("PlayerGui")
+                local jz = pg and pg:FindFirstChild("MobileHUD") and pg.MobileHUD:FindFirstChild("MobileControls") and pg.MobileHUD.MobileControls:FindFirstChild("Joystick") and pg.MobileHUD.MobileControls.Joystick:FindFirstChild("JoystickZone")
+                if jz then
+                    savedJoy = {obj = jz, parent = jz.Parent, pos = jz.Position, size = jz.Size, anchor = jz.AnchorPoint, vis = jz.Visible}
+                    jz.Parent = nil
+                end
+            elseif savedJoy and savedJoy.obj then
+                local jz = savedJoy.obj
+                jz.Position, jz.Size, jz.AnchorPoint, jz.Visible = savedJoy.pos, savedJoy.size, savedJoy.anchor, savedJoy.vis
+                if savedJoy.parent and savedJoy.parent.Parent then jz.Parent = savedJoy.parent end
+                savedJoy = nil
+            end
+        end)
+    end
+
+    local origSetBusy = I.setBusy
+    I.setBusy = function(st, nm)
+        local isAuto = (nm == "Auto Build" or nm == "Auto Rebirth" or nm == "Auto Buy Card" or nm == "Join Boss" or nm == "Join PvP" or nm == "Retreat")
+        if st and not isAuto then setJoystickRemoved(true) elseif not st then setJoystickRemoved(false) end
+        origSetBusy(st, nm)
+    end
+
+    local origBlack = C.SetBlackOverlay
+    C.SetBlackOverlay = function(show, m)
+        if show then setJoystickRemoved(true) elseif not C.IsBusy then setJoystickRemoved(false) end
+        if origBlack then origBlack(show, m) end
+    end
+
+    C.SetJoystickRemoved = setJoystickRemoved
+    print("Loaded Part 1D-1!")
 end
 -- ==================== SCRIPT PART 1E (SIÊU GỌN - 1.0S DELAY) ====================
 do
