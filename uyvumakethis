@@ -484,7 +484,7 @@ do
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
     print("Loaded Part 1C (Auto Build + Black Overlay Hook)!")
 end
--- ==================== SCRIPT PART 1D (COMPACT) ====================
+-- ==================== SCRIPT PART 1D (FIXED: LOAD ALL 5S + GO TO TYCOON) ====================
 do
     local P, RS, CG, CAS = game:GetService("Players"), game:GetService("RunService"), game:GetService("CoreGui"), game:GetService("ContextActionService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
@@ -506,7 +506,13 @@ do
 
     local sConn, mode = nil, "Load"
     local function updBL()
-        topT.Text = (mode == "Load") and T("Tải Nhà Cho Điện Thoại", "Load Tycoon For Mobile") or T("Đang Cướp ATM", "Stealing Atm")
+        if mode == "Load" then
+            topT.Text = T("Tải Nhà Cho Điện Thoại", "Load Tycoon For Mobile")
+        elseif mode == "GoTo" then
+            topT.Text = "Go To Tycoon"
+        else
+            topT.Text = T("Đang Cướp ATM", "Stealing Atm")
+        end
         cred.Text = T("Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript", "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript")
     end
     C.UpdateBlackOverlayLang = updBL
@@ -555,9 +561,10 @@ do
     function C.LoadDoorSequence(cb)
         if C.IsBusy then return end
         local id = nId(); sBsy(true, "Load Tycoon"); C.SetBlackOverlay(true, "Load"); C.Scan("Load")
-        local tgs, is2 = {}, C.HasLoadedTycoon
-        for _, p in ipairs(P:GetPlayers()) do if p ~= me and (not is2 or C.LockedPlayers[p.Name] or not C.Verified[p.Name] or not C.ATM[p.Name]) then table.insert(tgs, p) end end
-        if is2 and #tgs == 0 then task.wait(0.8); nId(); sBsy(false); if C.showSystemNotify then C.showSystemNotify(T("Không thấy người chơi bất thường, tiếp tục dùng!","No abnormal players found!"),3,true) end return end
+        -- Lấy TẤT CẢ người chơi khác trong server (không lọc điều kiện)
+        local tgs = {}
+        for _, p in ipairs(P:GetPlayers()) do if p ~= me then table.insert(tgs, p) end end
+        if #tgs == 0 then task.wait(0.8); nId(); sBsy(false); if C.showSystemNotify then C.showSystemNotify(T("Không có người chơi khác trong server!","No other players in server!"),3,false) end return end
         task.spawn(function()
             C.InspectTycoon(me, "Load")
             local sR = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -574,7 +581,8 @@ do
                         if not C.IsGhostMode then C.EnableGhostMode(); task.wait(0.1) end
                         pcall(function() me:RequestStreamAroundAsync(cf.Position) end); setGCF(cf)
                         local g = getG(); if g and g:FindFirstChild("HumanoidRootPart") then pcall(function() me.ReplicationFocus = g.HumanoidRootPart end) end
-                        local e = os.clock() + 3.0; while os.clock() < e and gId() == id do setGCF(cf); task.wait(0.05) end
+                        -- Đứng tải đúng 5.0 giây cho mỗi nhà
+                        local e = os.clock() + 5.0; while os.clock() < e and gId() == id do setGCF(cf); task.wait(0.05) end
                         if gId() ~= id then done = false break end
                         C.SetSmallWhitePart(1,p.Name,nil); C.SetSmallWhitePart(2,p.Name,nil)
                         C.BeanbagCF[p.Name], C.TreePartCF[p.Name], C.WhitePart2[p.Name] = nil, nil, nil
@@ -600,7 +608,7 @@ do
     I.setPlayerFloat, I.waitUntilSteppedOnATM = sFlt, wATM
     print("Loaded Part 1D!")
 end
--- ==================== SCRIPT PART 1E (SIÊU GỌN) ====================
+-- ==================== SCRIPT PART 1E (FIXED: 1.5S DELAY BLACK SCREEN "GO TO TYCOON") ====================
 do
     local P,TS,CG,RS=game:GetService("Players"),game:GetService("TweenService"),game:GetService("CoreGui"),game:GetService("ReplicatedStorage")
     local me,C,I,fd=P.LocalPlayer,_G.UtilityCore,_G.UtilityInternal,_G.UtilityMarkerFolder
@@ -657,6 +665,7 @@ do
         if C.IsGhostMode and C.DisableGhostMode then C.DisableGhostMode(false,cb) end
 
         stole=false; local id=nId(); sBsy(true,tg.Name:gsub("%-tycoon$",""))
+        -- Cả PC và Điện Thoại đều hiện màn hình đen giống nhau khi đi cướp
         if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
         C.InspectTycoon(me,"Steal"); if not C.InspectTycoon(tg,"Steal") then nId(); sBsy(false) return end
 
@@ -685,6 +694,7 @@ do
         task.spawn(function()
             local function ab() return gId()~=id end
             local function jump3()
+                -- Tắt màn hình đen ngay tại ATM để nhảy cướp
                 if C.SetBlackOverlay then C.SetBlackOverlay(false,"Steal") end
                 if not stole and not wATM(tg,aCF,id,5) and not stole then retreat(cb) return false end
                 for _=1,3 do
@@ -694,7 +704,12 @@ do
                     if h then h.Jump=true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
                     local e=os.clock()+0.9; while os.clock()<e and not ab() and not stole do task.wait(0.05) end; if stole then break end
                 end
-                if C.SetBlackOverlay then C.SetBlackOverlay(true,"Steal") end
+                -- Cướp xong: Vẫn TP rút lui bình thường ngay lập tức, sau 1.5 giây bật lại màn hình đen với tiêu đề "Go To Tycoon"
+                task.delay(1.5, function()
+                    if not ab() and C.IsBusy and C.SetBlackOverlay then
+                        C.SetBlackOverlay(true, "GoTo")
+                    end
+                end)
                 return not ab()
             end
 
