@@ -1031,7 +1031,7 @@ do
 
     print("Loaded Part 2A-3 (Fixed + Auto Rebirth)!")
 end
--- ==================== SCRIPT PART 2B-1 (UNLOCK UI TOGGLES & TABS) ====================
+-- ==================== SCRIPT PART 2B-1 (COMPACT + UNLOCK NAMETAG & CARD EVENT) ====================
 do
     local TS, C, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
     if not C or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
@@ -1069,9 +1069,7 @@ do
             {UI.bLbl, T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00")},
             {UI.joinBossBtn, T("Tham Gia Boss!", "Join Boss!")},
             {UI.joinPvpBtn, T("Vào Đấu Trường", "Join Game")},
-            {UI.ldDoor, T("Tải Nhà (Load Tycoon)", "Load Tycoon")},
-            {UI.autoAttackB, C.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")},
-            {UI.autoKillB, C.AutoKillPvP and T("Auto Kill: Bật", "Auto Kill: ON") or T("Auto Kill: Tắt", "Auto Kill: OFF")}
+            {UI.ldDoor, T("Tải Nhà (Load Tycoon)", "Load Tycoon")}
         }
         for _, v in ipairs(map) do if v[1] then v[1].Text = v[2] end end
         if UI.ttl and not C.IsBusy then UI.ttl.Text = T("Cướp ATM", "Steal ATM") end
@@ -1082,27 +1080,33 @@ do
             if UI.mTab then UI.mTab.Text = T("Nhà Chính", "Main Tycoon") end
             if UI.bTab then UI.bTab.Text = T("Đánh Boss + Đấu Trường", "Boss Attack + PvP Arena") end
         end
-        local cr = en and "Make by : UyVuScript\nIdead by : Tunn7\nHelp code : Nuteu3ibest\nHelp Gui : y5ubiyscript" or "Làm bởi : UyVuScript\nÝ tưởng : Tunn7\nHỗ trợ code : Nuteu3ibest\nHỗ trợ Gui : y5ubiyscript"
-        if UI.setFrame then for _, ch in ipairs(UI.setFrame:GetChildren()) do if ch:IsA("TextLabel") and ch.Text:find("UyVuScript") then ch.Text = cr end end end
         if C.UpdateBlackOverlayLang then C.UpdateBlackOverlayLang() end
     end
 
     local function rLock()
         local busy, evB = C.IsBusy, C.IsBusy or anyEv()
         local canSt = (not evB) and (C.Device == "PC" or C.HasLoadedTycoon)
-        -- Các nút ẩn/hiện UI (godB, stB, evsB) luôn sáng và bấm tự do
-        if UI.godB then UI.godB.TextTransparency = 0; UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
-        if UI.stB then UI.stB.TextTransparency = 0 end
-        if UI.evsB then UI.evsB.TextTransparency = 0 end
-        if UI.ldDoor then UI.ldDoor.TextTransparency = busy and 0.45 or 0; UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
-        if UI.bldB then UI.bldB.TextTransparency = (((not evB) or C.AutoBuild) and not C.IsRebirthing) and 0 or 0.45 end
-        if UI.rebB then UI.rebB.TextTransparency = ((not busy) or C.AutoBuild or C.AutoRebirth) and 0 or 0.45 end
+        local onlyBuild = C.AutoBuild or C.AutoRebirth or C.IsRebirthing
+
+        -- Luôn sáng và bấm tự do: Cướp ATM (UI), Hiện Tên Nhà, Card Event, Sự Kiện, Người Chơi Đã Dùng
+        for _, b in ipairs({UI.godB, UI.stB, UI.evsB, UI.namB, UI.cEvB}) do if b then b.TextTransparency = 0 end end
+        if UI.godB then UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
+        if UI.namB then UI.namB.BackgroundColor3 = C.ShowNameTycoon and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58) end
+
+        -- Chỉ sáng cùng nhau khi bật Auto Build / Auto Rebirth
+        if UI.bldB then UI.bldB.TextTransparency = ((not evB) or onlyBuild) and 0 or 0.45 end
+        if UI.rebB then UI.rebB.TextTransparency = ((not busy) or onlyBuild) and 0 or 0.45 end
         if UI.cardB then UI.cardB.TextTransparency = ((not evB) or C.AutoBuyCard) and 0 or 0.45 end
-        for _, b in ipairs({UI.namB, UI.joinBossBtn, UI.joinPvpBtn}) do if b then b.TextTransparency = busy and 0.45 or 0 end end
+
+        for _, b in ipairs({UI.ldDoor, UI.joinBossBtn, UI.joinPvpBtn}) do if b then b.TextTransparency = busy and 0.45 or 0 end end
+        if UI.ldDoor then UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
         if UI.stopBtn then UI.stopBtn.Active, UI.stopBtn.TextTransparency = true, 0 end
         if UI.scr then for _, b in ipairs(UI.scr:GetChildren()) do if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSt and 0 or 0.45 end end end
         for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
-            if it[1] then it[1].BackgroundColor3 = C.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70); it[1].TextTransparency = busy and 0.45 or 0 end
+            if it[1] then
+                it[1].BackgroundColor3 = C.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
+                if it[2] ~= "CardEvent" then it[1].TextTransparency = busy and 0.45 or 0 end
+            end
         end
         applyLang()
     end
@@ -1125,7 +1129,6 @@ do
     end
     task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updBoss() end end)
 
-    -- Chuyển tab tự do kể cả khi đang cướp ATM / tải nhà
     local function swTab(tab)
         curTab, UI.ms.Visible, UI.setFrame.Visible = tab, (tab=="Main"), (tab=="Settings"); updBoss()
         TS:Create(UI.mTab, TweenInfo.new(0.2), {BackgroundColor3 = (tab=="Main") and Color3.fromRGB(30,110,180) or Color3.fromRGB(45,45,58)}):Play()
@@ -1140,11 +1143,7 @@ do
     if UI.noBlackBtn then
         UI.noBlackBtn.MouseButton1Click:Connect(function()
             C.NoBlackGui = not C.NoBlackGui
-            if C.NoBlackGui and C.SetBlackOverlay then
-                C.SetBlackOverlay(false)
-            elseif not C.NoBlackGui and C.IsBusy and C.SetBlackOverlay then
-                C.SetBlackOverlay(true)
-            end
+            if C.NoBlackGui and C.SetBlackOverlay then C.SetBlackOverlay(false) elseif not C.NoBlackGui and C.IsBusy and C.SetBlackOverlay then C.SetBlackOverlay(true) end
             applyLang()
         end)
     end
@@ -1169,9 +1168,9 @@ do
         end
         rLock(); applyLang()
     end)
-    print("Loaded Part 2B-1 (Unlock UI Toggles & Tabs)!")
+    print("Loaded Part 2B-1!")
 end
--- ==================== SCRIPT PART 2B-2 (COMPACT) ====================
+-- ==================== SCRIPT PART 2B-2 (COMPACT + AUTO REBIRTH EXCLUSIVE WITH BUILD) ====================
 do
     local P, RS, C, I, UI = game:GetService("Players"), game:GetService("ReplicatedStorage"), _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
     if not C or not I or not C.RLock then warn("Chua chay 2B-1!") return end
@@ -1181,8 +1180,17 @@ do
 
     local function blk()
         if C.IsBusy then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận! Chỉ dùng được Auto Build / Rebirth hoặc Dừng Khẩn Cấp.", "Busy! Only Auto Build / Rebirth or Emergency Stop allowed."), 2.5, false) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end
             return true
+        end
+    end
+
+    -- Tự động tắt Auto Rebirth khi bật các chức năng khác (trừ Auto Build)
+    function C.StopAutoRebirth()
+        if C.AutoRebirth or C.IsRebirthing then
+            C.AutoRebirth, C.IsRebirthing = false, false
+            rbId += 1
+            rLk()
         end
     end
 
@@ -1195,10 +1203,22 @@ do
     end
 
     UI.godB.MouseButton1Click:Connect(function() UI.tp.Visible = not UI.tp.Visible; if UI.tp.Visible and not C.IsBusy then C.Scan("Patrol") end rLk() end)
-    for _, v in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
-        v[1].MouseButton1Click:Connect(function() if blk() then return end C.EventStates[v[2]] = not C.EventStates[v[2]]; if C.EventStates[v[2]] then UI.tp.Visible = false end rLk(); apLg() end)
+
+    -- Card Event bật/tắt tự do mọi lúc; PvP & MoneyRain kiểm tra bận
+    for _, v in ipairs({{UI.cEvB,"CardEvent",true},{UI.pvpB,"PvP",false},{UI.mRnB,"MoneyRain",false}}) do
+        v[1].MouseButton1Click:Connect(function()
+            if not v[3] and blk() then return end
+            C.EventStates[v[2]] = not C.EventStates[v[2]]
+            if C.EventStates[v[2]] then UI.tp.Visible = false end
+            rLk(); apLg()
+        end)
     end
-    UI.namB.MouseButton1Click:Connect(function() if blk() then return end UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58); apLg() end)
+
+    -- Hiện Tên Nhà bật/tắt tự do mọi lúc
+    UI.namB.MouseButton1Click:Connect(function()
+        UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
+        apLg()
+    end)
 
     UI.bldB.MouseButton1Click:Connect(function()
         if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end
@@ -1250,12 +1270,12 @@ do
         end)
     end
 
-    UI.ldDoor.MouseButton1Click:Connect(function() if not blk() then C.LoadDoorSequence() end end)
+    UI.ldDoor.MouseButton1Click:Connect(function() if not blk() then C.StopAutoRebirth(); C.LoadDoorSequence() end end)
     if UI.stopBtn then
         UI.stopBtn.MouseButton1Click:Connect(function()
             C.AutoAttackDragon, C.AutoKillPvP, C.AutoRebirth, C.IsRebirthing = false, false, false, false; rbId += 1
             C.CancelAll(); rLk()
-            if C.showSystemNotify then C.showSystemNotify(T("Đã dừng toàn bộ tác vụ & mở khóa nhân vật!", "Stopped all tasks & unlocked character!"), 2.5, true) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đã dừng toàn bộ!", "Stopped all!"), 2, true) end
         end)
     end
 
@@ -1267,13 +1287,17 @@ do
     end)
 
     C.OnBusyChanged = function(b, nm)
+        -- Nếu bận tác vụ khác không phải Auto Build / Rebirth -> Tự tắt Auto Rebirth
+        if b and nm ~= "Auto Build" and nm ~= "Auto Rebirth" and nm ~= "Auto Build + Rebirth" then
+            C.StopAutoRebirth()
+        end
         if UI.ttl and UI.ttl.Parent then UI.ttl.Text, UI.ttl.TextColor3 = b and tostring(nm) or T("Cướp ATM", "Steal ATM"), b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0) end
         if UI.bldB and UI.bldB.Parent then UI.bldB.BackgroundColor3 = C.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
         if UI.rebB and UI.rebB.Parent then UI.rebB.BackgroundColor3 = C.AutoRebirth and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,70,30) end
         rLk()
     end
     C.BlockCheck = blk
-    print("Loaded Part 2B-2 (Compact)!")
+    print("Loaded Part 2B-2!")
 end
 -- ==================== SCRIPT PART 2B-3 (FIXED: NEW PLAYER DIMMED + NOTIFY ON CLICK) ====================
 do
@@ -1477,7 +1501,7 @@ do
     end)
 
     print("Loaded FULL Part 2D!")
-end-- ==================== SCRIPT PART 2E (COMPACT: OPENBUTTON.LABEL AFTER 1S) ====================
+end-- ==================== SCRIPT PART 2E (COMPACT + INTERACT CHECK -> 1S -> OPENBUTTON) ====================
 do
     local P, VIM = game:GetService("Players"), game:GetService("VirtualInputManager")
     local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
@@ -1487,37 +1511,92 @@ do
     C.AutoBuyCard = false
     local function T(v, e) return (C.Lang == "EN") and e or v end
 
-    local function triggerOpenCard()
-        pcall(function()
-            local pg = me:FindFirstChild("PlayerGui")
-            local btn = pg and pg:FindFirstChild("Cards") and pg.Cards:FindFirstChild("MainContainer") and pg.Cards.MainContainer:FindFirstChild("OpenButton")
-            local lbl = btn and btn:FindFirstChild("Label")
-            for _, o in ipairs({btn, lbl}) do
-                if o then
-                    if firesignal then pcall(function() firesignal(o.MouseButton1Click); firesignal(o.Activated) end) end
-                    if getconnections then
-                        for _, s in ipairs({"MouseButton1Click", "Activated"}) do
-                            local ok, cs = pcall(function() return getconnections(o[s]) end)
-                            if ok and cs then for _, c in ipairs(cs) do pcall(function() c:Fire() end) end end
+    local function fireObj(o)
+        if not o then return false end
+        local ok = false
+        if firesignal then
+            for _, s in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up"}) do
+                if pcall(function() firesignal(o[s]) end) then ok = true end
+            end
+        end
+        if getconnections then
+            for _, s in ipairs({"MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up"}) do
+                local sOk, cs = pcall(function() return getconnections(o[s]) end)
+                if sOk and cs and #cs > 0 then for _, c in ipairs(cs) do pcall(function() c:Fire() end) end ok = true end
+            end
+        end
+        if o:IsA("GuiObject") and o.Visible and VIM then
+            local pos = o.AbsolutePosition + o.AbsoluteSize / 2
+            VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1); task.wait(0.05)
+            VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+            ok = true
+        end
+        return ok
+    end
+
+    -- 1. Kiểm tra trên ĐT (MobileHUD / ProximityPrompt UI / TouchGui) hoặc PC (E / ProximityPrompt) xem có nút bấm tương tác không
+    local function checkAndPressInteract()
+        local pg = me:FindFirstChild("PlayerGui")
+        local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        local clicked = false
+
+        -- Kiểm tra nút tương tác trên màn hình ĐT (MobileHUD / ProximityPrompts / Interact)
+        if pg then
+            for _, gui in ipairs(pg:GetChildren()) do
+                if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "FullUtilityUI" and gui.Name ~= "HihaActionBlackScreen" then
+                    for _, d in ipairs(gui:GetDescendants()) do
+                        if d:IsA("GuiButton") and d.Visible then
+                            local n = d.Name:lower()
+                            local tx = (d:IsA("TextButton") and d.Text:lower()) or ""
+                            if n:find("interact") or n:find("prompt") or n:find("action") or n:find("use") or n:find("open") or tx == "e" or tx:find("mở") or tx:find("open") or tx:find("buy") or tx:find("mua") then
+                                if fireObj(d) then clicked = true end
+                            end
                         end
                     end
                 end
             end
-            local ui = lbl or btn
-            if ui and ui:IsA("GuiObject") and ui.Visible and VIM then
-                local pos = ui.AbsolutePosition + ui.AbsoluteSize / 2
-                VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1); task.wait(0.05)
-                VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+        end
+
+        -- Kiểm tra ProximityPrompt gần nhân vật (nút E trên PC / nút chạm trên ĐT)
+        if r and fireproximityprompt then
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("ProximityPrompt") and obj.Enabled then
+                    local parentPart = obj.Parent:IsA("BasePart") and obj.Parent or obj.Parent:FindFirstChildWhichIsA("BasePart", true)
+                    if parentPart and (parentPart.Position - r.Position).Magnitude <= (obj.MaxActivationDistance + 8) then
+                        pcall(function() fireproximityprompt(obj) end)
+                        clicked = true
+                    end
+                end
             end
+        end
+
+        -- Dự phòng gửi phím E nếu là PC và chưa thấy nút nào
+        if not clicked and C.Device ~= "Mobile" and VIM then
+            VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game); task.wait(0.05)
+            VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+            clicked = true
+        end
+
+        return clicked
+    end
+
+    -- 2. Bấm nút OpenButton.Label trong PlayerGui.Cards.MainContainer
+    local function triggerOpenButton()
+        pcall(function()
+            local pg = me:FindFirstChild("PlayerGui")
+            local btn = pg and pg:FindFirstChild("Cards") and pg.Cards:FindFirstChild("MainContainer") and pg.Cards.MainContainer:FindFirstChild("OpenButton")
+            local lbl = btn and btn:FindFirstChild("Label")
+            fireObj(btn); fireObj(lbl)
         end)
     end
 
     if UI.joinPvpBtn then
         UI.joinPvpBtn.MouseButton1Click:Connect(function()
             if game.PlaceId ~= MAIN_ID or C.IsBusy then
-                if C.IsBusy and C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ!", "Busy!"), 2.5, false) end
+                if C.IsBusy and C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end
                 return
             end
+            if C.StopAutoRebirth then C.StopAutoRebirth() end
             local gate = workspace:FindFirstChild("Gate")
             local tp = gate and gate:FindFirstChild("Model") and gate.Model:GetChildren()[9]
             if not tp or not tp:IsA("BasePart") then
@@ -1545,11 +1624,13 @@ do
     UI.cardB.MouseButton1Click:Connect(function()
         if db then return end; db = true; task.delay(0.45, function() db = false end)
         if C.IsBusy and not C.AutoBuyCard then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ!", "Busy!"), 2, false) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end
             return
         end
         C.AutoBuyCard = not C.AutoBuyCard
         if not C.AutoBuyCard then I.nextRunId(); C.DisableGhostMode(true); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end return end
+
+        if C.StopAutoRebirth then C.StopAutoRebirth() end
         local id = I.nextRunId(); I.setBusy(true, "Auto Buy Card"); if C.ApplyLanguage then C.ApplyLanguage() end
         task.spawn(function()
             local function ab() return I.getRunId() ~= id or not C.AutoBuyCard end
@@ -1558,17 +1639,29 @@ do
             if not ab() then C.DisableGhostMode(true); task.wait(0.15) end
             local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
             if r and not ab() then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, CARD_CF end
-            task.wait(1.0)
+            task.wait(0.25)
+
+            -- Bước 1: Kiểm tra xem có nút tương tác (trên ĐT / ProximityPrompt / E) để bấm mở bảng thẻ không
             if not ab() then
-                triggerOpenCard()
-                if C.showSystemNotify then C.showSystemNotify(T("Đã bấm mở thẻ (OpenButton)!", "Clicked Open Card Button!"), 2.5, true) end
+                local foundInteract = checkAndPressInteract()
+                if foundInteract then
+                    -- Đợi 1 giây sau khi bấm mở giao diện rồi mới bấm OpenButton.Label
+                    task.wait(1.0)
+                    if not ab() then
+                        triggerOpenButton()
+                        if C.showSystemNotify then C.showSystemNotify(T("Đã mở thẻ!", "Opened Card!"), 2, true) end
+                    end
+                else
+                    if C.showSystemNotify then C.showSystemNotify(T("Không tìm thấy nút tương tác!", "Interact button not found!"), 2, false) end
+                end
             end
+
             if I.getRunId() == id then C.AutoBuyCard = false; I.nextRunId(); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end end
         end)
     end)
 
     if C.ApplyLanguage then C.ApplyLanguage() end
-    print("Loaded Part 2E (Compact)!")
+    print("Loaded Part 2E!")
 end
 -- ==================== SCRIPT PART 2E-1 ====================
 do
