@@ -376,34 +376,46 @@ do
 
     _G.UtilityInternal={glideSpeed=glideSpeed,getGhost=function() return ghost end,getRunId=function() return runId end,nextRunId=function() runId+=1 return runId end}
     print("Loaded Part 1B-1!")
-end-- ==================== SCRIPT PART 1C (FIXED: PARTBUTTONS + RENAME CHECK + PERSIST STATE) ====================
+end-- ==================== SCRIPT PART 1C (COMPACT & FULL FEATURE) ====================
 do
-    local P = game:GetService("Players")
+    local P, Http = game:GetService("Players"), game:GetService("HttpService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
     if not C or not I then return end
     local glide, gId, nId = I.glideSpeed, I.getRunId, I.nextRunId
 
-    -- Bảng lưu vết toàn cục các Part đã đổi tên (đã mua) để khi tắt/bật lại vẫn nhớ
-    C.BuiltParts = C.BuiltParts or {}
+    C.BuiltModels, C.SavedBuildModelName = C.BuiltModels or {}, C.SavedBuildModelName or nil
+    local FILE = "HihaBuild_" .. me.UserId .. ".json"
+
+    local function loadSave()
+        if C.SavedBuildModelName then return C.SavedBuildModelName end
+        if isfile and readfile and isfile(FILE) then
+            local ok, d = pcall(function() return Http:JSONDecode(readfile(FILE)) end)
+            if ok and type(d) == "table" then C.SavedBuildModelName = d.M; return d.M end
+        end
+    end
+    local function writeSave(m)
+        if not m then return end
+        C.SavedBuildModelName = m
+        if writefile then pcall(function() writefile(FILE, Http:JSONEncode({M = m})) end) end
+    end
 
     local function setBusy(st, nm)
         C.IsBusy = st
         if not st and C.SetBlackOverlay then C.SetBlackOverlay(false) end
         if C.OnBusyChanged then C.OnBusyChanged(st, nm) end
     end
-    local function setGhostCF(cf) local g = I.getGhost(); if cf and g and g:FindFirstChild("HumanoidRootPart") then g.HumanoidRootPart.CFrame = cf + Vector3.new(0,2,0) end end
+    local function setGhostCF(cf)
+        local g = I.getGhost()
+        if cf and g and g:FindFirstChild("HumanoidRootPart") then g.HumanoidRootPart.CFrame = cf + Vector3.new(0, 2, 0) end
+    end
 
-    function C.CancelAll(cb) C.AutoBuild = false; nId(); C.DisableGhostMode(false, cb); setBusy(false) end
+    function C.CancelAll(cb)
+        C.AutoBuild, C.AutoRebirth, C.IsRebirthing = false, false, false
+        nId(); C.DisableGhostMode(false, cb); setBusy(false)
+    end
     local function bindDeath(c) local h = c and c:WaitForChild("Humanoid", 5); if h then h.Died:Once(function() C.CancelAll() end) end end
     if me.Character then bindDeath(me.Character) end
     me.CharacterAdded:Connect(function(c) C.CancelAll(); bindDeath(c); task.wait(0.5); C.Scan("Patrol") end)
-
-    local function touchPart(p)
-        local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-        if r and p and p:IsA("BasePart") and firetouchinterest then
-            pcall(function() firetouchinterest(r, p, 0); task.wait(0.05); firetouchinterest(r, p, 1) end)
-        end
-    end
 
     local BLK = {"robux","r$","gamepass","pass","vip","product","devproduct","donate","x2","2x","perm","bundle","pack","starter","admin"}
     local function isRobux(o)
@@ -415,132 +427,104 @@ do
         end
         for k, v in pairs(o:GetAttributes()) do local a = tostring(k):lower()..tostring(v):lower(); if a:find("robux") or a:find("pass") or a:find("product") or a:find("r$") then return true end end
         for _, w in ipairs(BLK) do if tx:find(w, 1, true) then return true end end
-        return false
     end
 
-    -- Tìm thư mục PartButtons trong Buttons của Tycoon
-    local function getPartButtonsFolder()
+    local function getPBFolder()
         local tyc = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
-        local t = tyc and tyc:FindFirstChild(me.Name.."-tycoon")
-        if not t and tyc then
-            local lw = me.Name:lower()
-            for _, ch in ipairs(tyc:GetChildren()) do if ch.Name:lower():find(lw, 1, true) then t = ch break end end
-        end
+        local t = tyc and tyc:FindFirstChild(me.Name .. "-tycoon")
+        if not t and tyc then for _, ch in ipairs(tyc:GetChildren()) do if ch.Name:lower():find(me.Name:lower(), 1, true) then t = ch break end end end
         local btns = t and t:FindFirstChild("Buttons")
         if not btns then return nil end
         if btns:FindFirstChild("PartButtons") then return btns.PartButtons end
-        for _, f in ipairs(btns:GetChildren()) do
-            local fn = f.Name:lower()
-            if not fn:find("gamepass") and not fn:find("pass") and fn:find("partbutton") then return f end
-        end
-        return nil
+        for _, f in ipairs(btns:GetChildren()) do local n = f.Name:lower(); if not n:find("pass") and n:find("partbutton") then return f end end
     end
 
-    -- Kiểm tra xem Part có phải nút "Button" chưa mua (chưa đổi tên) hay không
-    local function isUnboughtButton(p)
-        if not p or not p:IsA("BasePart") or not p.Parent then return false end
-        if C.BuiltParts[p] then return false end
-        local n = p.Name:lower()
-        return (n == "button" or n:find("button", 1, true) ~= nil) and p.Transparency < 1
+    local function getBtn(m)
+        if not m or not m.Parent or isRobux(m) then return nil end
+        if m:IsA("BasePart") then return (m.Name == "Button" and m.Transparency < 1) and m or nil end
+        local b = m:FindFirstChild("Button")
+        if b and b:IsA("BasePart") and b.Transparency < 1 then return b end
+        for _, ch in ipairs(m:GetChildren()) do if ch:IsA("BasePart") and ch.Name == "Button" and ch.Transparency < 1 then return ch end end
     end
 
-    -- Tìm Model và Part "Button" tiếp theo trong PartButtons
-    local function findNextButton()
-        local pbFolder = getPartButtonsFolder()
-        if not pbFolder then return nil end
-        for _, model in ipairs(pbFolder:GetChildren()) do
-            if not isRobux(model) then
-                if model:IsA("Model") then
-                    for _, ch in ipairs(model:GetChildren()) do
-                        if isUnboughtButton(ch) then return ch end
-                    end
-                elseif isUnboughtButton(model) then
-                    return model
-                end
-            end
+    local function findNext()
+        local pb = getPBFolder(); if not pb then return nil, nil end
+        local sv = loadSave()
+        if sv then
+            local sm = pb:FindFirstChild(sv); local sb = getBtn(sm)
+            if sb then return sb, sm.Name end
+            C.SavedBuildModelName = nil
         end
-        return nil
+        for _, m in ipairs(pb:GetChildren()) do
+            if not C.BuiltModels[m.Name] then local b = getBtn(m); if b then writeSave(m.Name); return b, m.Name end end
+        end
+        for _, m in ipairs(pb:GetChildren()) do
+            local b = getBtn(m); if b then C.BuiltModels[m.Name] = nil; writeSave(m.Name); return b, m.Name end
+        end
     end
 
     function C.ToggleAutoBuild(cb)
         C.AutoBuild = not C.AutoBuild
-        if not C.AutoBuild then nId(); C.DisableGhostMode(true, cb); setBusy(false) return end
-        if C.IsBusy then C.AutoBuild = false return end
+        if not C.AutoBuild then
+            if C.SavedBuildModelName then writeSave(C.SavedBuildModelName) end
+            if not C.AutoRebirth and not C.IsRebirthing then nId(); C.DisableGhostMode(true, cb); setBusy(false) end
+            return
+        end
+        if C.IsBusy and not C.AutoRebirth and not C.IsRebirthing then C.AutoBuild = false return end
         local id = nId(); setBusy(true, "Auto Build")
 
         task.spawn(function()
-            local function ab() return gId() ~= id or not C.AutoBuild end
-
-            -- Hàm TP tới ATM lấy tiền
             local function goATM()
-                C.Scan("Patrol")
-                local atm = C.ATM[me.Name]
-                if not atm or ab() then return end
-                C.EnableGhostMode(cb); task.wait(0.12); if ab() then return end
-                glide(atm + Vector3.new(0, 2.5, 0), id); if ab() then return end
+                if C.IsRebirthing or not C.AutoBuild then return end
+                C.Scan("Patrol"); local atm = C.ATM[me.Name]; if not atm then return end
+                C.EnableGhostMode(cb); task.wait(0.12); if not C.AutoBuild or C.IsRebirthing then return end
+                glide(atm + Vector3.new(0, 2.5, 0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
                 C.DisableGhostMode(true, cb); task.wait(0.12)
                 local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if not r or not h or ab() then return end
+                if not r or not h then return end
                 r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, atm + Vector3.new(0, 2.5, 0)
                 local dl = os.clock() + 2.5
-                while os.clock() < dl and not ab() do
-                    if (Vector3.new(r.Position.X,0,r.Position.Z) - Vector3.new(atm.Position.X,0,atm.Position.Z)).Magnitude <= 4 then break end
-                    h:MoveTo(atm.Position); task.wait(0.05)
-                end
-                for _ = 1, 2 do if ab() then return end h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping); task.wait(0.75) end
+                while os.clock() < dl and C.AutoBuild and not C.IsRebirthing and (Vector3.new(r.Position.X,0,r.Position.Z) - Vector3.new(atm.Position.X,0,atm.Position.Z)).Magnitude > 4 do h:MoveTo(atm.Position); task.wait(0.05) end
+                for _ = 1, 2 do if not C.AutoBuild or C.IsRebirthing then return end h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping); task.wait(0.75) end
             end
 
-            -- Hàm TP tới Part Button và chạm
-            local function goAndTouchBtn(tp)
-                if not tp or not tp.Parent or ab() then return end
-                C.EnableGhostMode(cb); task.wait(0.1)
-                if ab() then return end
-                glide(tp.CFrame + Vector3.new(0, 2.5, 0), id)
-                if ab() then return end
+            local function touchBtn(tp)
+                if not tp or not tp.Parent or not C.AutoBuild or C.IsRebirthing then return end
+                C.EnableGhostMode(cb); task.wait(0.1); if not C.AutoBuild or C.IsRebirthing then return end
+                glide(tp.CFrame + Vector3.new(0, 2.5, 0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
                 C.DisableGhostMode(true, cb); task.wait(0.1)
                 local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, tp.CFrame + Vector3.new(0, 2.2, 0) end
-                touchPart(tp)
+                if r then
+                    r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, tp.CFrame + Vector3.new(0, 2.2, 0)
+                    if firetouchinterest then pcall(function() firetouchinterest(r, tp, 0); task.wait(0.05); firetouchinterest(r, tp, 1) end) end
+                end
                 if h then h:MoveTo(tp.Position); h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
                 task.wait(0.35)
             end
 
-            -- Bắt đầu bằng việc TP tới ATM trước
             goATM()
-
-            while not ab() do
-                local tp = findNextButton()
-                if not tp then
-                    task.wait(1)
+            while C.AutoBuild do
+                if C.IsRebirthing then task.wait(0.3)
                 else
-                    local oldName = tp.Name
-
-                    -- TP tới Part Button lần 1
-                    goAndTouchBtn(tp)
-                    if ab() then break end
-
-                    -- Kiểm tra xem đã đổi tên luôn sau lần 1 chưa; nếu chưa thì TP tới lần 2
-                    if tp.Parent and tp.Name == oldName and tp.Transparency < 1 then
-                        goAndTouchBtn(tp)
-                        if ab() then break end
-                    end
-
-                    -- Kiểm tra kết quả sau lần 2: Nếu Part đã đổi tên (hoặc ẩn/xóa) -> Lưu vết và sang cái tiếp theo
-                    if not tp.Parent or tp.Name ~= oldName or tp.Transparency >= 1 then
-                        C.BuiltParts[tp] = true
-                        task.wait(0.15)
+                    local tp, mName = findNext()
+                    if not tp then table.clear(C.BuiltModels); task.wait(1)
                     else
-                        -- Nếu vẫn giữ nguyên tên "Button" (chưa đủ tiền) -> TP lại về ATM lấy tiền
-                        goATM()
+                        writeSave(mName); local oldN = tp.Name
+                        touchBtn(tp); if not C.AutoBuild then break end
+                        if tp.Parent and tp.Name == oldN and tp.Transparency < 1 and not C.IsRebirthing then touchBtn(tp); if not C.AutoBuild then break end end
+                        if not tp.Parent or tp.Name ~= oldN or tp.Transparency >= 1 then
+                            C.BuiltModels[mName], C.SavedBuildModelName = true, nil
+                            local _, nxt = findNext(); if nxt then writeSave(nxt) end
+                            task.wait(0.15)
+                        else goATM() end
                     end
                 end
             end
-
-            if gId() == id then C.DisableGhostMode(true, cb); nId(); setBusy(false) end
+            if not C.AutoRebirth and not C.IsRebirthing then C.DisableGhostMode(true, cb); nId(); setBusy(false) end
         end)
     end
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
-    print("Loaded Part 1C!")
+    print("Loaded Part 1C (Compact)!")
 end
 -- ==================== SCRIPT PART 1D ====================
 do
@@ -1210,7 +1194,7 @@ do
     end)
     print("Loaded Part 2B-1 (Unlock UI Toggles & Tabs)!")
 end
--- ==================== SCRIPT PART 2B-2 (FIXED + FREE SPEED & UI TOGGLE) ====================
+-- ==================== SCRIPT PART 2B-2 (COMPACT) ====================
 do
     local P, RS, C, I, UI = game:GetService("Players"), game:GetService("ReplicatedStorage"), _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
     if not C or not I or not C.RLock then warn("Chua chay 2B-1!") return end
@@ -1220,7 +1204,7 @@ do
 
     local function blk()
         if C.IsBusy then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận! Chỉ dùng được Auto Build / Rebirth hoặc Dừng Khẩn Cấp.", "Busy! Only Auto Build / Rebirth or Emergency Stop allowed."), 2.5, false) end
             return true
         end
     end
@@ -1228,47 +1212,28 @@ do
     local function getRbBtn()
         local tyc = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
         local t = tyc and tyc:FindFirstChild(me.Name .. "-tycoon")
-        if not t and tyc then
-            local low = me.Name:lower()
-            for _, ch in ipairs(tyc:GetChildren()) do if ch.Name:lower():find(low, 1, true) then t = ch break end end
-        end
+        if not t and tyc then for _, ch in ipairs(tyc:GetChildren()) do if ch.Name:lower():find(me.Name:lower(), 1, true) then t = ch break end end end
         local b = t and t:FindFirstChild("Buttons") and t.Buttons:FindFirstChild("RebirthButton") and t.Buttons.RebirthButton:FindFirstChild("Button")
         return (b and b:IsA("BasePart") and b.Transparency < 1) and b or nil
     end
 
-    UI.godB.MouseButton1Click:Connect(function()
-        UI.tp.Visible = not UI.tp.Visible
-        if UI.tp.Visible and not C.IsBusy then C.Scan("Patrol") end
-        rLk()
-    end)
-
+    UI.godB.MouseButton1Click:Connect(function() UI.tp.Visible = not UI.tp.Visible; if UI.tp.Visible and not C.IsBusy then C.Scan("Patrol") end rLk() end)
     for _, v in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
-        v[1].MouseButton1Click:Connect(function()
-            if blk() then return end
-            C.EventStates[v[2]] = not C.EventStates[v[2]]
-            if C.EventStates[v[2]] then UI.tp.Visible = false end
-            rLk(); apLg()
-        end)
+        v[1].MouseButton1Click:Connect(function() if blk() then return end C.EventStates[v[2]] = not C.EventStates[v[2]]; if C.EventStates[v[2]] then UI.tp.Visible = false end rLk(); apLg() end)
     end
-
-    UI.namB.MouseButton1Click:Connect(function()
-        if blk() then return end
-        UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
-        apLg()
-    end)
+    UI.namB.MouseButton1Click:Connect(function() if blk() then return end UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58); apLg() end)
 
     UI.bldB.MouseButton1Click:Connect(function()
-        if C.IsRebirthing then return end
-        if C.IsBusy and not C.AutoBuild then blk() return end
+        if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end
         C.ToggleAutoBuild(); rLk()
     end)
 
     if UI.rebB then
         UI.rebB.MouseButton1Click:Connect(function()
-            if C.IsBusy and not C.AutoBuild and not C.IsRebirthing then blk() return end
+            if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end
             C.AutoRebirth = not C.AutoRebirth; rbId += 1; local id = rbId
             if not C.AutoRebirth then
-                if C.IsRebirthing then C.IsRebirthing = false; I.nextRunId(); C.DisableGhostMode(true); I.setBusy(false) end
+                if C.IsRebirthing then C.IsRebirthing = false; I.nextRunId(); if not C.AutoBuild then C.DisableGhostMode(true); I.setBusy(false) end end
                 rLk(); return
             end
             rLk()
@@ -1276,38 +1241,30 @@ do
                 while C.AutoRebirth and rbId == id and UI.sg.Parent do
                     local btn = getRbBtn()
                     if btn then
-                        C.IsRebirthing = true
-                        if C.AutoBuild then C.AutoBuild = false; I.nextRunId(); C.DisableGhostMode(false) end
-                        local tId = I.nextRunId(); I.setBusy(true, "Auto Rebirth"); rLk()
-
+                        C.IsRebirthing = true; local tId = I.nextRunId(); I.setBusy(true, C.AutoBuild and "Auto Build + Rebirth" or "Auto Rebirth"); rLk()
                         local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                         if r0 and (r0.Position - btn.Position).Magnitude > 12 then
                             C.EnableGhostMode(); task.wait(0.12)
                             if C.AutoRebirth and rbId == id then I.glideSpeed(btn.CFrame + Vector3.new(0, 2.5, 0), tId) end
                             C.DisableGhostMode(true); task.wait(0.1)
                         end
-
                         local lastF = 0
                         while C.AutoRebirth and rbId == id and I.getRunId() == tId do
                             local cur = getRbBtn(); if not cur then break end
-                            local ch = me.Character
-                            local r, h = ch and ch:FindFirstChild("HumanoidRootPart"), ch and ch:FindFirstChildOfClass("Humanoid")
+                            local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
                             if r then
                                 r.AssemblyLinearVelocity = Vector3.zero
                                 if (r.Position - cur.Position).Magnitude > 5 then r.CFrame = cur.CFrame + Vector3.new(0, 2.5, 0) end
                                 if firetouchinterest then pcall(function() firetouchinterest(r, cur, 0); firetouchinterest(r, cur, 1) end) end
                             end
                             if h and h.Health > 0 then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                            if os.clock() - lastF >= 0.5 then
-                                lastF = os.clock()
-                                pcall(function() local ev = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("RebirthConfirm"); if ev then ev:FireServer(true) end end)
-                            end
+                            if os.clock() - lastF >= 0.5 then lastF = os.clock(); pcall(function() local ev = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("RebirthConfirm"); if ev then ev:FireServer(true) end end) end
                             task.wait(0.1)
                         end
-
                         local hEnd = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hEnd then hEnd.Jump = false end
-                        C.IsRebirthing = false
-                        if I.getRunId() == tId then I.nextRunId(); I.setBusy(false) end
+                        if C.BuiltModels then table.clear(C.BuiltModels) end
+                        C.SavedBuildModelName, C.IsRebirthing = nil, false
+                        if I.getRunId() == tId then I.nextRunId(); if not C.AutoBuild then I.setBusy(false) else I.setBusy(true, "Auto Build") end end
                         rLk()
                     end
                     task.wait(0.5)
@@ -1317,7 +1274,6 @@ do
     end
 
     UI.ldDoor.MouseButton1Click:Connect(function() if not blk() then C.LoadDoorSequence() end end)
-
     if UI.stopBtn then
         UI.stopBtn.MouseButton1Click:Connect(function()
             C.AutoAttackDragon, C.AutoKillPvP, C.AutoRebirth, C.IsRebirthing = false, false, false, false; rbId += 1
@@ -1328,27 +1284,19 @@ do
 
     UI.spdX.FocusLost:Connect(function()
         local n = tonumber((UI.spdX.Text:gsub("%s+","")))
-        if n and n > 0 and n <= 100 then
-            C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
-        elseif UI.spdX.Text ~= "" then
-            UI.spdL.Text, UI.spdL.TextColor3 = T("Lỗi Tốc Độ (1-100)", "Error Speed (1-100)"), Color3.fromRGB(255,80,80)
-            task.delay(2, function() UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg() end)
-        end
+        if n and n > 0 and n <= 100 then C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
+        elseif UI.spdX.Text ~= "" then UI.spdL.Text, UI.spdL.TextColor3 = T("Lỗi Tốc Độ (1-100)", "Error Speed (1-100)"), Color3.fromRGB(255,80,80); task.delay(2, function() UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg() end) end
         UI.spdX.Text = ""
     end)
 
     C.OnBusyChanged = function(b, nm)
-        if UI.ttl and UI.ttl.Parent then
-            UI.ttl.Text = b and tostring(nm) or T("Cướp ATM", "Steal ATM")
-            UI.ttl.TextColor3 = b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0)
-        end
+        if UI.ttl and UI.ttl.Parent then UI.ttl.Text, UI.ttl.TextColor3 = b and tostring(nm) or T("Cướp ATM", "Steal ATM"), b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0) end
         if UI.bldB and UI.bldB.Parent then UI.bldB.BackgroundColor3 = C.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
         if UI.rebB and UI.rebB.Parent then UI.rebB.BackgroundColor3 = C.AutoRebirth and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,70,30) end
         rLk()
     end
-
     C.BlockCheck = blk
-    print("Loaded Part 2B-2 (Fixed + Free Speed & UI Toggle)!")
+    print("Loaded Part 2B-2 (Compact)!")
 end
 -- ==================== SCRIPT PART 2B-3 (FIXED: NEW PLAYER DIMMED + NOTIFY ON CLICK) ====================
 do
@@ -1552,9 +1500,9 @@ do
     end)
 
     print("Loaded FULL Part 2D!")
-end-- ==================== SCRIPT PART 2E ====================
+end-- ==================== SCRIPT PART 2E (COMPACT: OPENBUTTON.LABEL AFTER 1S) ====================
 do
-    local P, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
+    local P, VIM = game:GetService("Players"), game:GetService("VirtualInputManager")
     local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
     if not C or not I or not UI or not UI.cardB then warn("Chua chay 2D!") return end
 
@@ -1562,87 +1510,88 @@ do
     C.AutoBuyCard = false
     local function T(v, e) return (C.Lang == "EN") and e or v end
 
+    local function triggerOpenCard()
+        pcall(function()
+            local pg = me:FindFirstChild("PlayerGui")
+            local btn = pg and pg:FindFirstChild("Cards") and pg.Cards:FindFirstChild("MainContainer") and pg.Cards.MainContainer:FindFirstChild("OpenButton")
+            local lbl = btn and btn:FindFirstChild("Label")
+            for _, o in ipairs({btn, lbl}) do
+                if o then
+                    if firesignal then pcall(function() firesignal(o.MouseButton1Click); firesignal(o.Activated) end) end
+                    if getconnections then
+                        for _, s in ipairs({"MouseButton1Click", "Activated"}) do
+                            local ok, cs = pcall(function() return getconnections(o[s]) end)
+                            if ok and cs then for _, c in ipairs(cs) do pcall(function() c:Fire() end) end end
+                        end
+                    end
+                end
+            end
+            local ui = lbl or btn
+            if ui and ui:IsA("GuiObject") and ui.Visible and VIM then
+                local pos = ui.AbsolutePosition + ui.AbsoluteSize / 2
+                VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1); task.wait(0.05)
+                VIM:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+            end
+        end)
+    end
+
     if UI.joinPvpBtn then
         UI.joinPvpBtn.MouseButton1Click:Connect(function()
-            if game.PlaceId ~= MAIN_ID then return end
-            if C.IsBusy then
-                if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
+            if game.PlaceId ~= MAIN_ID or C.IsBusy then
+                if C.IsBusy and C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ!", "Busy!"), 2.5, false) end
                 return
             end
             local gate = workspace:FindFirstChild("Gate")
-            local model = gate and gate:FindFirstChild("Model")
-            local targetPart = model and model:GetChildren()[9]
-            if not targetPart or not targetPart:IsA("BasePart") then
-                if C.showSystemNotify then C.showSystemNotify(T("Không tìm thấy cổng PvP (Gate.Model[9])!", "PvP Gate not found!"), 2.5, false) end
+            local tp = gate and gate:FindFirstChild("Model") and gate.Model:GetChildren()[9]
+            if not tp or not tp:IsA("BasePart") then
+                if C.showSystemNotify then C.showSystemNotify(T("Không tìm thấy cổng PvP!", "PvP Gate not found!"), 2.5, false) end
                 return
             end
-
             if C.QueueScriptOnTeleport then C.QueueScriptOnTeleport() end
-            local id = I.nextRunId()
-            I.setBusy(true, "Join PvP")
-            if C.showSystemNotify then C.showSystemNotify(T("Đang kéo tới cổng PvP... Đã khóa nút khác (trừ Dừng Khẩn Cấp).", "Gliding to PvP Gate... Other buttons locked."), 2.5, true) end
-
+            local id = I.nextRunId(); I.setBusy(true, "Join PvP")
             task.spawn(function()
                 C.EnableGhostMode(); task.wait(0.15)
-                if I.getRunId() == id then
-                    pcall(function() me:RequestStreamAroundAsync(targetPart.Position) end)
-                    I.glideSpeed(targetPart.CFrame + Vector3.new(0, 2.5, 0), id)
-                end
+                if I.getRunId() == id then pcall(function() me:RequestStreamAroundAsync(tp.Position) end); I.glideSpeed(tp.CFrame + Vector3.new(0, 2.5, 0), id) end
                 if I.getRunId() == id then
                     C.DisableGhostMode(true); task.wait(0.2)
                     local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                    if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, targetPart.CFrame + Vector3.new(0, 2.5, 0) end
+                    if r then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, tp.CFrame + Vector3.new(0, 2.5, 0) end
                 end
-                task.wait(0.5)
-                if I.getRunId() == id then I.nextRunId(); I.setBusy(false) end
+                task.wait(0.5); if I.getRunId() == id then I.nextRunId(); I.setBusy(false) end
             end)
         end)
     end
 
     local oCn = C.CancelAll
-    C.CancelAll = function(cb)
-        C.AutoBuyCard = false
-        if oCn then oCn(cb) end
-        if C.ApplyLanguage then C.ApplyLanguage() end
-    end
+    C.CancelAll = function(cb) C.AutoBuyCard = false; if oCn then oCn(cb) end if C.ApplyLanguage then C.ApplyLanguage() end end
 
     UI.cardB.MouseButton1Click:Connect(function()
         if db then return end; db = true; task.delay(0.45, function() db = false end)
         if C.IsBusy and not C.AutoBuyCard then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2, false) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ!", "Busy!"), 2, false) end
             return
         end
         C.AutoBuyCard = not C.AutoBuyCard
-        if not C.AutoBuyCard then
-            I.nextRunId(); C.DisableGhostMode(true); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end
-            return
-        end
+        if not C.AutoBuyCard then I.nextRunId(); C.DisableGhostMode(true); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end return end
         local id = I.nextRunId(); I.setBusy(true, "Auto Buy Card"); if C.ApplyLanguage then C.ApplyLanguage() end
         task.spawn(function()
             local function ab() return I.getRunId() ~= id or not C.AutoBuyCard end
             C.EnableGhostMode(); task.wait(0.15)
             if not ab() then pcall(function() me:RequestStreamAroundAsync(CARD_CF.Position) end); I.glideSpeed(CARD_CF, id) end
             if not ab() then C.DisableGhostMode(true); task.wait(0.15) end
-            local e = os.clock() + 1.8
-            while os.clock() < e and not ab() do
-                local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                if r and (r.Position - CARD_CF.Position).Magnitude > 4 then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, CARD_CF end
-                task.wait(0.05)
-            end
+            local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if r and not ab() then r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, CARD_CF end
+            task.wait(1.0)
             if not ab() then
-                local pick, ev = math.random(1, 5), RS:FindFirstChild("Events")
-                pcall(function()
-                    local t = ev and (ev:FindFirstChild("GachaSpin"..pick) or ev:FindFirstChild("GachaSpin"))
-                    if t and t:IsA("RemoteEvent") then t:FireServer(pick) end
-                end)
-                if C.showSystemNotify then C.showSystemNotify(T("Đã Bóc Lá số : "..pick, "Opened Card No : "..pick), 2.5, true) end
+                triggerOpenCard()
+                if C.showSystemNotify then C.showSystemNotify(T("Đã bấm mở thẻ (OpenButton)!", "Clicked Open Card Button!"), 2.5, true) end
             end
             if I.getRunId() == id then C.AutoBuyCard = false; I.nextRunId(); I.setBusy(false); if C.ApplyLanguage then C.ApplyLanguage() end end
         end)
     end)
 
     if C.ApplyLanguage then C.ApplyLanguage() end
-    print("Loaded Part 2E!")
+    print("Loaded Part 2E (Compact)!")
 end
 -- ==================== SCRIPT PART 2E-1 ====================
 do
