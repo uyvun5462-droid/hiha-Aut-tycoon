@@ -376,43 +376,31 @@ do
 
     _G.UtilityInternal={glideSpeed=glideSpeed,getGhost=function() return ghost end,getRunId=function() return runId end,nextRunId=function() runId+=1 return runId end}
     print("Loaded Part 1B-1!")
-end-- ==================== SCRIPT PART 1C (COMPACT & FULL FEATURE) ====================
+end-- ==================== SCRIPT PART 1C (MINIFIED + 4 PRIORITY) ====================
 do
     local P, Http = game:GetService("Players"), game:GetService("HttpService")
     local me, C, I = P.LocalPlayer, _G.UtilityCore, _G.UtilityInternal
     if not C or not I then return end
     local glide, gId, nId = I.glideSpeed, I.getRunId, I.nextRunId
 
+    local PRIO = {"FirstFloorDropper3_Automatic", "FirstFloorFountain", "FirstFloorDropper1_Manual", "SFMegaLargeUpgrader2"}
     C.BuiltModels, C.SavedBuildModelName = C.BuiltModels or {}, C.SavedBuildModelName or nil
-    local FILE = "HihaBuild_" .. me.UserId .. ".json"
+    local FILE, skip = "HihaBuild_" .. me.UserId .. ".json", {}
 
-    local function loadSave()
+    local function loadSv()
         if C.SavedBuildModelName then return C.SavedBuildModelName end
         if isfile and readfile and isfile(FILE) then
             local ok, d = pcall(function() return Http:JSONDecode(readfile(FILE)) end)
             if ok and type(d) == "table" then C.SavedBuildModelName = d.M; return d.M end
         end
     end
-    local function writeSave(m)
-        if not m then return end
-        C.SavedBuildModelName = m
-        if writefile then pcall(function() writefile(FILE, Http:JSONEncode({M = m})) end) end
+    local function writeSv(m)
+        if m then C.SavedBuildModelName = m; if writefile then pcall(function() writefile(FILE, Http:JSONEncode({M = m})) end) end end
     end
+    local function setBusy(st, nm) C.IsBusy = st; if not st and C.SetBlackOverlay then C.SetBlackOverlay(false) end; if C.OnBusyChanged then C.OnBusyChanged(st, nm) end end
+    local function setGhostCF(cf) local g = I.getGhost(); if cf and g and g:FindFirstChild("HumanoidRootPart") then g.HumanoidRootPart.CFrame = cf + Vector3.new(0,2,0) end end
 
-    local function setBusy(st, nm)
-        C.IsBusy = st
-        if not st and C.SetBlackOverlay then C.SetBlackOverlay(false) end
-        if C.OnBusyChanged then C.OnBusyChanged(st, nm) end
-    end
-    local function setGhostCF(cf)
-        local g = I.getGhost()
-        if cf and g and g:FindFirstChild("HumanoidRootPart") then g.HumanoidRootPart.CFrame = cf + Vector3.new(0, 2, 0) end
-    end
-
-    function C.CancelAll(cb)
-        C.AutoBuild, C.AutoRebirth, C.IsRebirthing = false, false, false
-        nId(); C.DisableGhostMode(false, cb); setBusy(false)
-    end
+    function C.CancelAll(cb) C.AutoBuild, C.AutoRebirth, C.IsRebirthing = false, false, false; table.clear(skip); nId(); C.DisableGhostMode(false, cb); setBusy(false) end
     local function bindDeath(c) local h = c and c:WaitForChild("Humanoid", 5); if h then h.Died:Once(function() C.CancelAll() end) end end
     if me.Character then bindDeath(me.Character) end
     me.CharacterAdded:Connect(function(c) C.CancelAll(); bindDeath(c); task.wait(0.5); C.Scan("Patrol") end)
@@ -429,7 +417,7 @@ do
         for _, w in ipairs(BLK) do if tx:find(w, 1, true) then return true end end
     end
 
-    local function getPBFolder()
+    local function getPB()
         local tyc = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Tycoons")
         local t = tyc and tyc:FindFirstChild(me.Name .. "-tycoon")
         if not t and tyc then for _, ch in ipairs(tyc:GetChildren()) do if ch.Name:lower():find(me.Name:lower(), 1, true) then t = ch break end end end
@@ -439,84 +427,73 @@ do
         for _, f in ipairs(btns:GetChildren()) do local n = f.Name:lower(); if not n:find("pass") and n:find("partbutton") then return f end end
     end
 
-    local function getBtn(m)
-        if not m or not m.Parent or isRobux(m) then return nil end
+    local function getBtn(m, noChk)
+        if not m or not m.Parent or (not noChk and isRobux(m)) then return nil end
         if m:IsA("BasePart") then return (m.Name == "Button" and m.Transparency < 1) and m or nil end
-        local b = m:FindFirstChild("Button")
-        if b and b:IsA("BasePart") and b.Transparency < 1 then return b end
-        for _, ch in ipairs(m:GetChildren()) do if ch:IsA("BasePart") and ch.Name == "Button" and ch.Transparency < 1 then return ch end end
+        local b = m:FindFirstChild("Button"); if b and b:IsA("BasePart") and b.Name == "Button" and b.Transparency < 1 then return b end
+        for _, ch in ipairs(m:GetDescendants()) do if ch:IsA("BasePart") and ch.Name == "Button" and ch.Transparency < 1 then return ch end end
     end
 
     local function findNext()
-        local pb = getPBFolder(); if not pb then return nil, nil end
-        local sv = loadSave()
-        if sv then
-            local sm = pb:FindFirstChild(sv); local sb = getBtn(sm)
-            if sb then return sb, sm.Name end
-            C.SavedBuildModelName = nil
-        end
-        for _, m in ipairs(pb:GetChildren()) do
-            if not C.BuiltModels[m.Name] then local b = getBtn(m); if b then writeSave(m.Name); return b, m.Name end end
-        end
-        for _, m in ipairs(pb:GetChildren()) do
-            local b = getBtn(m); if b then C.BuiltModels[m.Name] = nil; writeSave(m.Name); return b, m.Name end
-        end
+        local pb = getPB(); if not pb then return nil end
+        for _, sp in ipairs(PRIO) do if not skip[sp] then local b = getBtn(pb:FindFirstChild(sp), true); if b then return b, sp, true end end end
+        local sv = loadSv()
+        if sv and not skip[sv] then local b = getBtn(pb:FindFirstChild(sv)); if b then return b, sv, false end; C.SavedBuildModelName = nil end
+        for _, m in ipairs(pb:GetChildren()) do if not C.BuiltModels[m.Name] and not skip[m.Name] then local b = getBtn(m); if b then writeSv(m.Name); return b, m.Name, false end end end
+        if next(skip) then table.clear(skip) return findNext() end
+        for _, m in ipairs(pb:GetChildren()) do local b = getBtn(m); if b then C.BuiltModels[m.Name] = nil; writeSv(m.Name); return b, m.Name, false end end
     end
 
     function C.ToggleAutoBuild(cb)
         C.AutoBuild = not C.AutoBuild
         if not C.AutoBuild then
-            if C.SavedBuildModelName then writeSave(C.SavedBuildModelName) end
-            if not C.AutoRebirth and not C.IsRebirthing then nId(); C.DisableGhostMode(true, cb); setBusy(false) end
-            return
+            if C.SavedBuildModelName then writeSv(C.SavedBuildModelName) end; table.clear(skip)
+            if not C.AutoRebirth and not C.IsRebirthing then nId(); C.DisableGhostMode(true, cb); setBusy(false) end; return
         end
         if C.IsBusy and not C.AutoRebirth and not C.IsRebirthing then C.AutoBuild = false return end
-        local id = nId(); setBusy(true, "Auto Build")
+        nId(); setBusy(true, "Auto Build")
 
         task.spawn(function()
             local function goATM()
                 if C.IsRebirthing or not C.AutoBuild then return end
                 C.Scan("Patrol"); local atm = C.ATM[me.Name]; if not atm then return end
                 C.EnableGhostMode(cb); task.wait(0.12); if not C.AutoBuild or C.IsRebirthing then return end
-                glide(atm + Vector3.new(0, 2.5, 0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
+                glide(atm + Vector3.new(0,2.5,0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
                 C.DisableGhostMode(true, cb); task.wait(0.12)
                 local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
                 if not r or not h then return end
-                r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, atm + Vector3.new(0, 2.5, 0)
+                r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, atm + Vector3.new(0,2.5,0)
                 local dl = os.clock() + 2.5
                 while os.clock() < dl and C.AutoBuild and not C.IsRebirthing and (Vector3.new(r.Position.X,0,r.Position.Z) - Vector3.new(atm.Position.X,0,atm.Position.Z)).Magnitude > 4 do h:MoveTo(atm.Position); task.wait(0.05) end
                 for _ = 1, 2 do if not C.AutoBuild or C.IsRebirthing then return end h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping); task.wait(0.75) end
             end
 
-            local function touchBtn(tp)
+            local function touchBtn(tp, low)
                 if not tp or not tp.Parent or not C.AutoBuild or C.IsRebirthing then return end
                 C.EnableGhostMode(cb); task.wait(0.1); if not C.AutoBuild or C.IsRebirthing then return end
-                glide(tp.CFrame + Vector3.new(0, 2.5, 0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
+                glide(tp.CFrame + Vector3.new(0, low and 1.1 or 2.4, 0), gId()); if not C.AutoBuild or C.IsRebirthing then return end
                 C.DisableGhostMode(true, cb); task.wait(0.1)
                 local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
                 if r then
-                    r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, tp.CFrame + Vector3.new(0, 2.2, 0)
-                    if firetouchinterest then pcall(function() firetouchinterest(r, tp, 0); task.wait(0.05); firetouchinterest(r, tp, 1) end) end
+                    r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, tp.CFrame + Vector3.new(0, low and 0.9 or 2.0, 0)
+                    if firetouchinterest then pcall(function() firetouchinterest(r, tp, 0); task.wait(0.05); firetouchinterest(r, tp, 1); if tp.Parent then for _, s in ipairs(tp.Parent:GetDescendants()) do if s:IsA("BasePart") and s ~= tp then firetouchinterest(r, s, 0); firetouchinterest(r, s, 1) end end end end) end
                 end
-                if h then h:MoveTo(tp.Position); h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
-                task.wait(0.35)
+                if h then h:MoveTo(tp.Position); h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end; task.wait(0.35)
             end
 
             goATM()
             while C.AutoBuild do
                 if C.IsRebirthing then task.wait(0.3)
                 else
-                    local tp, mName = findNext()
-                    if not tp then table.clear(C.BuiltModels); task.wait(1)
+                    local tp, mName, isPrio = findNext()
+                    if not tp then table.clear(C.BuiltModels); table.clear(skip); task.wait(1)
                     else
-                        writeSave(mName); local oldN = tp.Name
-                        touchBtn(tp); if not C.AutoBuild then break end
-                        if tp.Parent and tp.Name == oldN and tp.Transparency < 1 and not C.IsRebirthing then touchBtn(tp); if not C.AutoBuild then break end end
+                        if not isPrio then writeSv(mName) end; local oldN = tp.Name
+                        touchBtn(tp, isPrio); if not C.AutoBuild then break end
+                        if tp.Parent and tp.Name == oldN and tp.Transparency < 1 and not C.IsRebirthing then touchBtn(tp, true); if not C.AutoBuild then break end end
                         if not tp.Parent or tp.Name ~= oldN or tp.Transparency >= 1 then
-                            C.BuiltModels[mName], C.SavedBuildModelName = true, nil
-                            local _, nxt = findNext(); if nxt then writeSave(nxt) end
-                            task.wait(0.15)
-                        else goATM() end
+                            if not isPrio then C.BuiltModels[mName], C.SavedBuildModelName = true, nil; local _, nxt, nxP = findNext(); if nxt and not nxP then writeSv(nxt) end end; task.wait(0.15)
+                        else skip[mName] = true; goATM() end
                     end
                 end
             end
@@ -524,7 +501,7 @@ do
         end)
     end
     I.setBusy, I.setGhostCF = setBusy, setGhostCF
-    print("Loaded Part 1C (Compact)!")
+    print("Loaded Part 1C (Minified)!")
 end
 -- ==================== SCRIPT PART 1D ====================
 do
