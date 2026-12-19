@@ -1031,7 +1031,7 @@ do
 
     print("Loaded Part 2A-3 (Fixed + Auto Rebirth)!")
 end
--- ==================== SCRIPT PART 2B-1 (COMPACT + UNLOCK NAMETAG & CARD EVENT) ====================
+-- ==================== SCRIPT PART 2B-1 (FIXED BOSS SYNC) ====================
 do
     local TS, C, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
     if not C or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
@@ -1040,9 +1040,10 @@ do
     local function T(vi, en) return (C.Lang == "EN") and en or vi end
     local function anyEv() return C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain end
 
+    -- Khung giờ Boss VN: 10:00, 12:00, 18:00, 20:00, 22:00 (kéo dài 15 phút)
     C.IsBossTime = function()
         local t = os.date("!*t", os.time() + 25200)
-        return (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 10)
+        return (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 15)
     end
 
     local function applyLang()
@@ -1066,8 +1067,7 @@ do
             {UI.stTitle, T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED")},
             {UI.spdL, T("Tốc độ của bạn là : ", "Your speed is : ")..C.Speed},
             {UI.emp, T("Không tìm thấy nhà người chơi", "Not Found Player Tycoon")},
-            {UI.bLbl, T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00")},
-            {UI.joinBossBtn, T("Tham Gia Boss!", "Join Boss!")},
+            {UI.joinBossBtn, T("Vào Đánh Boss (Join Game)", "Join Game")},
             {UI.joinPvpBtn, T("Vào Đấu Trường", "Join Game")},
             {UI.ldDoor, T("Tải Nhà (Load Tycoon)", "Load Tycoon")}
         }
@@ -1088,12 +1088,10 @@ do
         local canSt = (not evB) and (C.Device == "PC" or C.HasLoadedTycoon)
         local onlyBuild = C.AutoBuild or C.AutoRebirth or C.IsRebirthing
 
-        -- Luôn sáng và bấm tự do: Cướp ATM (UI), Hiện Tên Nhà, Card Event, Sự Kiện, Người Chơi Đã Dùng
         for _, b in ipairs({UI.godB, UI.stB, UI.evsB, UI.namB, UI.cEvB}) do if b then b.TextTransparency = 0 end end
         if UI.godB then UI.godB.BackgroundColor3 = UI.tp.Visible and Color3.fromRGB(46,160,67) or Color3.fromRGB(110,50,180) end
         if UI.namB then UI.namB.BackgroundColor3 = C.ShowNameTycoon and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58) end
 
-        -- Chỉ sáng cùng nhau khi bật Auto Build / Auto Rebirth
         if UI.bldB then UI.bldB.TextTransparency = ((not evB) or onlyBuild) and 0 or 0.45 end
         if UI.rebB then UI.rebB.TextTransparency = ((not busy) or onlyBuild) and 0 or 0.45 end
         if UI.cardB then UI.cardB.TextTransparency = ((not evB) or C.AutoBuyCard) and 0 or 0.45 end
@@ -1123,9 +1121,11 @@ do
 
     local function updBoss()
         if not UI.bossPvpFrame or not UI.bossPvpFrame.Parent then return end
-        UI.bossPvpFrame.Visible = (curTab == "Boss"); if curTab ~= "Boss" then return end
-        local inT = (game.PlaceId == MAIN_ID) and C.IsBossTime()
-        UI.bLbl.Visible = not inT; if UI.joinBossBtn then UI.joinBossBtn.Visible = inT end
+        UI.bossPvpFrame.Visible = (curTab == "Boss")
+        if curTab == "Boss" and game.PlaceId == MAIN_ID then
+            if UI.bLbl then UI.bLbl.Visible = false end
+            if UI.joinBossBtn then UI.joinBossBtn.Visible = true end
+        end
     end
     task.spawn(function() while task.wait(1) and UI.sg and UI.sg.Parent do updBoss() end end)
 
@@ -1397,11 +1397,11 @@ do
     refreshPlayers(); rLk()
     print("Loaded FULL Part 2B-3 (Fixed New Player Lock & Notify)!")
 end
--- ==================== SCRIPT PART 2C ====================
+-- ==================== SCRIPT PART 2C + 2D (FIXED BOSS TELEPORT & RETURN) ====================
 do
-    local P, TS = game:GetService("Players"), game:GetService("TeleportService")
+    local P, TS, VU = game:GetService("Players"), game:GetService("TeleportService"), game:GetService("VirtualUser")
     local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
-    if not C or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
+    if not C or not I or not UI or not UI.joinBossBtn then warn("Chua chay 2B-2!") return end
 
     local me, MAIN_ID, BOSS_ID = P.LocalPlayer, 17766213648, 107872062384363
     local function T(vi, en) return (C.Lang == "EN") and en or vi end
@@ -1415,21 +1415,20 @@ do
     end
     C.QueueScriptOnTeleport = qTele
 
+    me.Idled:Connect(function() pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end) end)
+
     UI.joinBossBtn.MouseButton1Click:Connect(function()
         if game.PlaceId ~= MAIN_ID then return end
         if C.IsBusy then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận tác vụ! Chỉ có thể bấm Dừng Khẩn Cấp.", "Busy! Only Emergency Stop can be clicked."), 2.5, false) end
+            if C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end
             return
         end
-        if not (C.IsBossTime and C.IsBossTime()) then
-            if C.showSystemNotify then C.showSystemNotify(T("Chưa đến giờ đánh Boss!", "Not Boss time yet!"), 2.5, false) end
-            return
-        end
+        if C.StopAutoRebirth then C.StopAutoRebirth() end
 
         qTele()
         local id = I.nextRunId()
         I.setBusy(true, "Join Boss")
-        if C.showSystemNotify then C.showSystemNotify(T("Đang kéo tới cổng BossGate... Đã khóa nút khác (trừ Dừng Khẩn Cấp).", "Gliding to BossGate... Other buttons locked."), 3, true) end
+        if C.showSystemNotify then C.showSystemNotify(T("Đang kéo tới cổng BossGate...", "Gliding to BossGate..."), 2.5, true) end
 
         task.spawn(function()
             local nl = workspace:FindFirstChild("NewLobby")
@@ -1448,11 +1447,7 @@ do
                     local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
                     if r then
                         r.AssemblyLinearVelocity, r.CFrame = Vector3.zero, panel.CFrame + Vector3.new(0, 2.5, 0)
-                        if firetouchinterest then
-                            pcall(function()
-                                firetouchinterest(r, panel, 0); task.wait(0.1); firetouchinterest(r, panel, 1)
-                            end)
-                        end
+                        if firetouchinterest then pcall(function() firetouchinterest(r, panel, 0); task.wait(0.1); firetouchinterest(r, panel, 1) end) end
                     end
                 end
             else
@@ -1464,20 +1459,7 @@ do
         end)
     end)
 
-    print("Loaded FULL Part 2C!")
-end-- ==================== SCRIPT PART 2D ====================
-do
-    local P, VU, TS = game:GetService("Players"), game:GetService("VirtualUser"), game:GetService("TeleportService")
-    local C, UI = _G.UtilityCore, _G.UtilityUI
-    if not C or not UI or not UI.sg then warn("Chua chay 2C!") return end
-
-    local me, MAIN_ID, BOSS_ID = P.LocalPlayer, 17766213648, 107872062384363
-    local function T(vi, en) return (C.Lang == "EN") and en or vi end
-
-    me.Idled:Connect(function()
-        pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
-    end)
-
+    -- Khi đang ở Place Boss: Nếu Boss bị hạ gục thì tự tắt đánh và quay về Tycoon
     task.spawn(function()
         local wasAlive = false
         while task.wait(2) and UI.sg and UI.sg.Parent do
@@ -1494,14 +1476,15 @@ do
                 if wasAlive and not found then
                     wasAlive, C.AutoAttackDragon = false, false
                     if C.showSystemNotify then C.showSystemNotify(T("Boss đã bị hạ gục! Đang quay về Tycoon...", "Boss defeated! Returning to Tycoon..."), 3, true) end
-                    task.wait(3); TS:Teleport(MAIN_ID, me)
+                    qTele(); task.wait(3); TS:Teleport(MAIN_ID, me)
                 end
             end
         end
     end)
 
-    print("Loaded FULL Part 2D!")
-end-- ==================== SCRIPT PART 2E (COMPACT + INTERACT CHECK -> 1S -> OPENBUTTON) ====================
+    print("Loaded Part 2C + 2D!")
+end
+-- ==================== SCRIPT PART 2E (COMPACT + INTERACT CHECK -> 1S -> OPENBUTTON) ====================
 do
     local P, VIM = game:GetService("Players"), game:GetService("VirtualInputManager")
     local C, I, UI = _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
@@ -1857,7 +1840,7 @@ do
     PVP.updUI()
     print("Loaded Part 2E-2!")
 end
--- ==================== SCRIPT PART 2E-3 ====================
+-- ==================== SCRIPT PART 2E-3 (FIXED 15-MIN AUTO ON/OFF BOSS) ====================
 do
     local P, TS = game:GetService("Players"), game:GetService("TweenService")
     local C, UI = _G.UtilityCore, _G.UtilityUI
@@ -1869,32 +1852,45 @@ do
     local me = P.LocalPlayer
     local function T(vi, en) return (C.Lang == "EN") and en or vi end
 
-    UI.bp.Size = UDim2.new(0, 245, 0, 128)
+    UI.bp.Size = UDim2.new(0, 245, 0, 136)
     local open = true
     UI.togB.Text = "v"
     UI.togB.MouseButton1Click:Connect(function()
         open = not open; UI.togB.Text = open and "v" or "^"
-        TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,245,0,open and 128 or 42)}):Play()
+        TS:Create(UI.bp, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0,245,0,open and 136 or 42)}):Play()
     end)
 
     if UI.mainTitle then UI.mainTitle.Text, UI.mainTitle.TextSize = "Hiha Aut Tycoon (Boss Fight)", 10 end
     UI.mTab.Text = "Main Fight"
 
-    local btn = UI.makeBtn(UI.ms, UDim2.new(1,0,0,38), UDim2.new(), T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF"), Color3.fromRGB(200,50,50), 12, 6)
-    UI.style(btn, 6, Color3.fromRGB(255,100,100), 1)
+    local timeLbl = UI.makeLbl(UI.ms, UDim2.new(1, -6, 0, 52), UDim2.new(), T("Chỉ xuất hiện khoảng thời gian vn:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00", "Only appears at VN time:\n10:00 , 12:00 , 18:00 , 20:00 , 22:00"), Color3.fromRGB(255, 215, 0), Enum.Font.GothamBold, 11)
+    timeLbl.TextWrapped = true
+    timeLbl.LayoutOrder = 1
+
+    local btn = UI.makeBtn(UI.ms, UDim2.new(1, 0, 0, 38), UDim2.new(), T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF"), Color3.fromRGB(200, 50, 50), 12, 6)
+    UI.style(btn, 6, Color3.fromRGB(255, 100, 100), 1)
+    btn.LayoutOrder = 2
+    btn.Visible = false
     UI.autoAttackB, C.AutoAttackDragon = btn, false
 
-    btn.MouseButton1Click:Connect(function()
-        C.AutoAttackDragon = not C.AutoAttackDragon
-        btn.Text = C.AutoAttackDragon and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")
-        btn.BackgroundColor3 = C.AutoAttackDragon and Color3.fromRGB(50,200,50) or Color3.fromRGB(200,50,50)
-        if not C.AutoAttackDragon then
-            if C.showSystemNotify then C.showSystemNotify(T("Đã tắt Auto Attack Dragon!", "Auto Attack Dragon disabled!"), 2, false) end
+    local atkId = 0
+    local function setAutoAttack(state, silent)
+        if C.AutoAttackDragon == state then return end
+        C.AutoAttackDragon = state
+        atkId += 1
+        local id = atkId
+
+        btn.Text = state and T("Auto Attack Dragon: Bật", "Auto Attack Dragon: ON") or T("Auto Attack Dragon: Tắt", "Auto Attack Dragon: OFF")
+        btn.BackgroundColor3 = state and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(200, 50, 50)
+
+        if not state then
+            if not silent and C.showSystemNotify then C.showSystemNotify(T("Đã tắt Auto Attack Dragon!", "Auto Attack Dragon disabled!"), 2, false) end
             return
         end
-        if C.showSystemNotify then C.showSystemNotify(T("Bắt đầu Auto Attack Dragon!", "Started Auto Attack Dragon!"), 2.5, true) end
+
+        if not silent and C.showSystemNotify then C.showSystemNotify(T("Đến giờ Boss! Tự bật đánh Boss (15 phút).", "Boss Time! Auto-enabled Attack Dragon (15 min)."), 2.5, true) end
         task.spawn(function()
-            while C.AutoAttackDragon and UI.sg and UI.sg.Parent do
+            while C.AutoAttackDragon and atkId == id and UI.sg and UI.sg.Parent do
                 local c = me.Character
                 local r, tool = c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Tool")
                 if not tool and me:FindFirstChild("Backpack") then
@@ -1916,9 +1912,31 @@ do
                 task.wait(0.15)
             end
         end)
+    end
+
+    btn.MouseButton1Click:Connect(function()
+        if not (C.IsBossTime and C.IsBossTime()) then return end
+        setAutoAttack(not C.AutoAttackDragon, false)
     end)
 
-    print("Loaded Part 2E-3!")
+    -- Theo dõi giờ VN: Chạm giờ Boss -> Tự bật; Quá 15 phút -> Tự tắt và hiện lại text vàng
+    task.spawn(function()
+        local wasBossTime = false
+        while task.wait(1) and UI.sg and UI.sg.Parent do
+            local inTime = C.IsBossTime and C.IsBossTime()
+            timeLbl.Visible = not inTime
+            btn.Visible = inTime
+
+            if inTime and not wasBossTime then
+                setAutoAttack(true, false)
+            elseif not inTime and wasBossTime then
+                setAutoAttack(false, false)
+            end
+            wasBossTime = inTime
+        end
+    end)
+
+    print("Loaded Part 2E-3 (Fixed 15m Auto On/Off)!")
 end
 -- ==================== SCRIPT PART 2F (COMPACT) ====================
 do
