@@ -1031,16 +1031,15 @@ do
 
     print("Loaded Part 2A-3 (Fixed + Auto Rebirth)!")
 end
--- ==================== SCRIPT PART 2B-1 (FIXED BOSS SYNC) ====================
+-- ==================== SCRIPT PART 2B-1 (WITH CATNAP BOSS EVENT) ====================
 do
     local TS, C, UI = game:GetService("TweenService"), _G.UtilityCore, _G.UtilityUI
     if not C or not UI or not UI.godB then warn("Chua chay 2A-3!") return end
 
     local MAIN_ID, curTab, isOpen, evOpen = 17766213648, "Main", true, false
     local function T(vi, en) return (C.Lang == "EN") and en or vi end
-    local function anyEv() return C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain end
+    local function anyEv() return C.EventStates.CardEvent or C.EventStates.PvP or C.EventStates.MoneyRain or C.EventStates.CatnapBoss end
 
-    -- Khung giờ Boss VN: 10:00, 12:00, 18:00, 20:00, 22:00 (kéo dài 15 phút)
     C.IsBossTime = function()
         local t = os.date("!*t", os.time() + 25200)
         return (t.hour==10 or t.hour==12 or t.hour==18 or t.hour==20 or t.hour==22) and (t.min < 15)
@@ -1063,6 +1062,7 @@ do
             {UI.cEvB, "Card Event: "..(C.EventStates.CardEvent and T("Bật","ON") or T("Tắt","OFF"))},
             {UI.pvpB, "PvP: "..(C.EventStates.PvP and T("Bật","ON") or T("Tắt","OFF"))},
             {UI.mRnB, "Money Rain: "..(C.EventStates.MoneyRain and T("Bật","ON") or T("Tắt","OFF"))},
+            {UI.catB, "Catnap Boss: "..(C.EventStates.CatnapBoss and T("Bật","ON") or T("Tắt","OFF"))},
             {UI.stB, T("Người Chơi Đã Dùng", "All Player Used")},
             {UI.stTitle, T("NGƯỜI CHƠI ĐÃ DÙNG", "ALL PLAYER USED")},
             {UI.spdL, T("Tốc độ của bạn là : ", "Your speed is : ")..C.Speed},
@@ -1100,10 +1100,10 @@ do
         if UI.ldDoor then UI.ldDoor.BackgroundColor3 = busy and Color3.fromRGB(60,60,65) or Color3.fromRGB(40,130,210) end
         if UI.stopBtn then UI.stopBtn.Active, UI.stopBtn.TextTransparency = true, 0 end
         if UI.scr then for _, b in ipairs(UI.scr:GetChildren()) do if b:IsA("TextButton") then b.Active, b.TextTransparency = true, canSt and 0 or 0.45 end end end
-        for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"}}) do
+        for _, it in ipairs({{UI.cEvB,"CardEvent"},{UI.pvpB,"PvP"},{UI.mRnB,"MoneyRain"},{UI.catB,"CatnapBoss"}}) do
             if it[1] then
                 it[1].BackgroundColor3 = C.EventStates[it[2]] and Color3.fromRGB(46,160,67) or Color3.fromRGB(60,60,70)
-                if it[2] ~= "CardEvent" then it[1].TextTransparency = busy and 0.45 or 0 end
+                if it[2] ~= "CardEvent" then it[1].TextTransparency = (busy and not C.EventStates.CatnapBoss) and 0.45 or 0 end
             end
         end
         applyLang()
@@ -1157,41 +1157,44 @@ do
     UI.ico.MouseButton1Click:Connect(function() UI.bp.Visible, UI.ico.Visible = true, false; rLock() end)
     UI.clSt.MouseButton1Click:Connect(function() UI.stF.Visible = false end)
 
+    -- Tăng chiều cao khung evP lên 138 để chứa đủ 4 nút sự kiện
     UI.evsB.MouseButton1Click:Connect(function()
         evOpen = not evOpen; UI.evsB.BackgroundColor3 = evOpen and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,120,30)
         if evOpen then
             UI.tp.Visible, UI.evP.Visible, UI.evP.Size = false, true, UDim2.new(1,0,0,0)
-            TS:Create(UI.evP, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,105)}):Play()
+            TS:Create(UI.evP, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,138)}):Play()
         else
             local tw = TS:Create(UI.evP, TweenInfo.new(0.25, Enum.EasingStyle.Quart), {Size = UDim2.new(1,0,0,0)})
             tw:Play(); tw.Completed:Once(function() UI.evP.Visible = false end)
         end
         rLock(); applyLang()
     end)
-    print("Loaded Part 2B-1!")
+    print("Loaded Part 2B-1 (Catnap Event Ready)!")
 end
--- ==================== SCRIPT PART 2B-2 (COMPACT + AUTO REBIRTH EXCLUSIVE WITH BUILD) ====================
+-- ==================== SCRIPT PART 2B-2 (MINIFIED + CATNAP BOSS) ====================
 do
-    local P, RS, C, I, UI = game:GetService("Players"), game:GetService("ReplicatedStorage"), _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
+    local P, RS, Run, C, I, UI = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), _G.UtilityCore, _G.UtilityInternal, _G.UtilityUI
     if not C or not I or not C.RLock then warn("Chua chay 2B-1!") return end
     local me, T, rLk, apLg = P.LocalPlayer, C.T, C.RLock, C.ApplyLanguage
     C.AutoRebirth, C.IsRebirthing = false, false
-    local rbId = 0
+    local rbId, catConn = 0, nil
 
-    local function blk()
-        if C.IsBusy then
-            if C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end
-            return true
-        end
+    local function blk() if C.IsBusy then if C.showSystemNotify then C.showSystemNotify(T("Đang bận!", "Busy!"), 2, false) end return true end end
+    function C.StopAutoRebirth() if C.AutoRebirth or C.IsRebirthing then C.AutoRebirth, C.IsRebirthing = false, false; rbId += 1; rLk() end end
+
+    local function getCatHB()
+        local w = workspace:FindFirstChild("World")
+        local b = w and w:FindFirstChild("Live") and w.Live:FindFirstChild("Boss Catnap")
+        local hb = b and b:FindFirstChild("CatnapHurtbox")
+        return (hb and hb:IsA("BasePart")) and hb or nil
     end
 
-    -- Tự động tắt Auto Rebirth khi bật các chức năng khác (trừ Auto Build)
-    function C.StopAutoRebirth()
-        if C.AutoRebirth or C.IsRebirthing then
-            C.AutoRebirth, C.IsRebirthing = false, false
-            rbId += 1
-            rLk()
-        end
+    local function stopCat()
+        C.EventStates.CatnapBoss = false
+        if catConn then catConn:Disconnect(); catConn = nil end
+        local r = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+        if r then r.Anchored, r.AssemblyLinearVelocity, r.AssemblyAngularVelocity, r.CFrame = false, Vector3.zero, Vector3.zero, CFrame.new(r.Position + Vector3.new(0,2,0)) end
+        rLk(); apLg()
     end
 
     local function getRbBtn()
@@ -1203,36 +1206,36 @@ do
     end
 
     UI.godB.MouseButton1Click:Connect(function() UI.tp.Visible = not UI.tp.Visible; if UI.tp.Visible and not C.IsBusy then C.Scan("Patrol") end rLk() end)
-
-    -- Card Event bật/tắt tự do mọi lúc; PvP & MoneyRain kiểm tra bận
     for _, v in ipairs({{UI.cEvB,"CardEvent",true},{UI.pvpB,"PvP",false},{UI.mRnB,"MoneyRain",false}}) do
-        v[1].MouseButton1Click:Connect(function()
-            if not v[3] and blk() then return end
-            C.EventStates[v[2]] = not C.EventStates[v[2]]
-            if C.EventStates[v[2]] then UI.tp.Visible = false end
-            rLk(); apLg()
+        v[1].MouseButton1Click:Connect(function() if not v[3] and blk() then return end C.EventStates[v[2]] = not C.EventStates[v[2]]; if C.EventStates[v[2]] then UI.tp.Visible = false end rLk(); apLg() end)
+    end
+
+    if UI.catB then
+        UI.catB.MouseButton1Click:Connect(function()
+            if C.EventStates.CatnapBoss then stopCat(); if C.showSystemNotify then C.showSystemNotify(T("Đã tắt Catnap Boss!", "Catnap Boss OFF!"), 2, false) end return end
+            if blk() then return end
+            if not getCatHB() then if C.showSystemNotify then C.showSystemNotify(T("Không tìm thấy Boss Catnap!", "Boss Catnap not found!"), 2.5, false) end return end
+            C.StopAutoRebirth(); C.EventStates.CatnapBoss, UI.tp.Visible = true, false; rLk(); apLg()
+            if C.showSystemNotify then C.showSystemNotify(T("Đã bật Catnap Boss!", "Catnap Boss ON!"), 2, true) end
+            catConn = Run.Heartbeat:Connect(function()
+                if not C.EventStates.CatnapBoss then stopCat() return end
+                local hb = getCatHB(); if not hb or not hb.Parent then stopCat(); if C.showSystemNotify then C.showSystemNotify(T("Boss Catnap đã biến mất!", "Boss Catnap gone!"), 2, false) end return end
+                local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+                if not r or not h or h.Health <= 0 then stopCat() return end
+                r.AssemblyLinearVelocity, r.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                r.CFrame = CFrame.new(hb.Position.X, hb.Position.Y + (hb.Size.Y / 2) + 2, hb.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
+            end)
         end)
     end
 
-    -- Hiện Tên Nhà bật/tắt tự do mọi lúc
-    UI.namB.MouseButton1Click:Connect(function()
-        UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58)
-        apLg()
-    end)
-
-    UI.bldB.MouseButton1Click:Connect(function()
-        if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end
-        C.ToggleAutoBuild(); rLk()
-    end)
+    UI.namB.MouseButton1Click:Connect(function() UI.namB.BackgroundColor3 = C.ToggleShowNameTycoon() and Color3.fromRGB(46,160,67) or Color3.fromRGB(45,45,58); apLg() end)
+    UI.bldB.MouseButton1Click:Connect(function() if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end C.ToggleAutoBuild(); rLk() end)
 
     if UI.rebB then
         UI.rebB.MouseButton1Click:Connect(function()
             if C.IsBusy and not C.AutoBuild and not C.AutoRebirth and not C.IsRebirthing then blk() return end
             C.AutoRebirth = not C.AutoRebirth; rbId += 1; local id = rbId
-            if not C.AutoRebirth then
-                if C.IsRebirthing then C.IsRebirthing = false; I.nextRunId(); if not C.AutoBuild then C.DisableGhostMode(true); I.setBusy(false) end end
-                rLk(); return
-            end
+            if not C.AutoRebirth then if C.IsRebirthing then C.IsRebirthing = false; I.nextRunId(); if not C.AutoBuild then C.DisableGhostMode(true); I.setBusy(false) end end rLk(); return end
             rLk()
             task.spawn(function()
                 while C.AutoRebirth and rbId == id and UI.sg.Parent do
@@ -1240,29 +1243,19 @@ do
                     if btn then
                         C.IsRebirthing = true; local tId = I.nextRunId(); I.setBusy(true, C.AutoBuild and "Auto Build + Rebirth" or "Auto Rebirth"); rLk()
                         local r0 = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-                        if r0 and (r0.Position - btn.Position).Magnitude > 12 then
-                            C.EnableGhostMode(); task.wait(0.12)
-                            if C.AutoRebirth and rbId == id then I.glideSpeed(btn.CFrame + Vector3.new(0, 2.5, 0), tId) end
-                            C.DisableGhostMode(true); task.wait(0.1)
-                        end
+                        if r0 and (r0.Position - btn.Position).Magnitude > 12 then C.EnableGhostMode(); task.wait(0.12); if C.AutoRebirth and rbId == id then I.glideSpeed(btn.CFrame + Vector3.new(0,2.5,0), tId) end C.DisableGhostMode(true); task.wait(0.1) end
                         local lastF = 0
                         while C.AutoRebirth and rbId == id and I.getRunId() == tId do
                             local cur = getRbBtn(); if not cur then break end
                             local r, h = me.Character and me.Character:FindFirstChild("HumanoidRootPart"), me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-                            if r then
-                                r.AssemblyLinearVelocity = Vector3.zero
-                                if (r.Position - cur.Position).Magnitude > 5 then r.CFrame = cur.CFrame + Vector3.new(0, 2.5, 0) end
-                                if firetouchinterest then pcall(function() firetouchinterest(r, cur, 0); firetouchinterest(r, cur, 1) end) end
-                            end
+                            if r then r.AssemblyLinearVelocity = Vector3.zero; if (r.Position - cur.Position).Magnitude > 5 then r.CFrame = cur.CFrame + Vector3.new(0,2.5,0) end if firetouchinterest then pcall(function() firetouchinterest(r, cur, 0); firetouchinterest(r, cur, 1) end) end end
                             if h and h.Health > 0 then h.Jump = true; h:ChangeState(Enum.HumanoidStateType.Jumping) end
                             if os.clock() - lastF >= 0.5 then lastF = os.clock(); pcall(function() local ev = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("RebirthConfirm"); if ev then ev:FireServer(true) end end) end
                             task.wait(0.1)
                         end
                         local hEnd = me.Character and me.Character:FindFirstChildOfClass("Humanoid"); if hEnd then hEnd.Jump = false end
-                        if C.BuiltModels then table.clear(C.BuiltModels) end
-                        C.SavedBuildModelName, C.IsRebirthing = nil, false
-                        if I.getRunId() == tId then I.nextRunId(); if not C.AutoBuild then I.setBusy(false) else I.setBusy(true, "Auto Build") end end
-                        rLk()
+                        if C.BuiltModels then table.clear(C.BuiltModels) end; C.SavedBuildModelName, C.IsRebirthing = nil, false
+                        if I.getRunId() == tId then I.nextRunId(); if not C.AutoBuild then I.setBusy(false) else I.setBusy(true, "Auto Build") end end; rLk()
                     end
                     task.wait(0.5)
                 end
@@ -1271,14 +1264,7 @@ do
     end
 
     UI.ldDoor.MouseButton1Click:Connect(function() if not blk() then C.StopAutoRebirth(); C.LoadDoorSequence() end end)
-    if UI.stopBtn then
-        UI.stopBtn.MouseButton1Click:Connect(function()
-            C.AutoAttackDragon, C.AutoKillPvP, C.AutoRebirth, C.IsRebirthing = false, false, false, false; rbId += 1
-            C.CancelAll(); rLk()
-            if C.showSystemNotify then C.showSystemNotify(T("Đã dừng toàn bộ!", "Stopped all!"), 2, true) end
-        end)
-    end
-
+    if UI.stopBtn then UI.stopBtn.MouseButton1Click:Connect(function() C.AutoAttackDragon, C.AutoKillPvP, C.AutoRebirth, C.IsRebirthing = false, false, false, false; rbId += 1; stopCat(); C.CancelAll(); rLk(); if C.showSystemNotify then C.showSystemNotify(T("Đã dừng toàn bộ!", "Stopped all!"), 2, true) end end) end
     UI.spdX.FocusLost:Connect(function()
         local n = tonumber((UI.spdX.Text:gsub("%s+","")))
         if n and n > 0 and n <= 100 then C.Speed = n; UI.spdL.TextColor3 = Color3.fromRGB(70,230,110); apLg()
@@ -1287,17 +1273,14 @@ do
     end)
 
     C.OnBusyChanged = function(b, nm)
-        -- Nếu bận tác vụ khác không phải Auto Build / Rebirth -> Tự tắt Auto Rebirth
-        if b and nm ~= "Auto Build" and nm ~= "Auto Rebirth" and nm ~= "Auto Build + Rebirth" then
-            C.StopAutoRebirth()
-        end
+        if b and nm ~= "Auto Build" and nm ~= "Auto Rebirth" and nm ~= "Auto Build + Rebirth" then C.StopAutoRebirth() end
         if UI.ttl and UI.ttl.Parent then UI.ttl.Text, UI.ttl.TextColor3 = b and tostring(nm) or T("Cướp ATM", "Steal ATM"), b and Color3.fromRGB(255,90,90) or Color3.fromRGB(255,215,0) end
         if UI.bldB and UI.bldB.Parent then UI.bldB.BackgroundColor3 = C.AutoBuild and Color3.fromRGB(46,160,67) or Color3.fromRGB(30,110,180) end
         if UI.rebB and UI.rebB.Parent then UI.rebB.BackgroundColor3 = C.AutoRebirth and Color3.fromRGB(46,160,67) or Color3.fromRGB(180,70,30) end
         rLk()
     end
     C.BlockCheck = blk
-    print("Loaded Part 2B-2!")
+    print("Loaded Part 2B-2 (Minified)!")
 end
 -- ==================== SCRIPT PART 2B-3 (FIXED: NEW PLAYER DIMMED + NOTIFY ON CLICK) ====================
 do
