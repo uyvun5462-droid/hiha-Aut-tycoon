@@ -909,7 +909,7 @@ do
     UI.mainTitle, UI.bossPvpFrame, UI.bLbl, UI.joinBossBtn, UI.joinPvpBtn, UI.devGui, UI.pcBtn, UI.mbBtn = mainTitle, bossPvpFrame, bLbl, joinBossBtn, joinPvpBtn, devGui, pcBtn, mbBtn
     print("Loaded Part 2A-2 (Fixed + Admin No Black Gui)!")
 end
--- ==================== SCRIPT PART 2A-3 (FIXED + AUTO REBIRTH) ====================
+-- ==================== SCRIPT PART 2A-3 (FIXED + AUTO REBIRTH + CATNAP BUTTON) ====================
 do
     local Core, UI = _G.UtilityCore, _G.UtilityUI
     if not Core or not UI or not UI.ms then warn("Chua chay 2A-2!") return end
@@ -950,6 +950,7 @@ do
     UI.cEvB = addE(1, "Card Event: Tắt")
     UI.pvpB = addE(2, "PvP: Tắt")
     UI.mRnB = addE(3, "Money Rain: Tắt")
+    UI.catB = addE(4, "Catnap Boss: Tắt")
 
     UI.stB = addM(8, "Người Chơi Đã Dùng", Color3.fromRGB(150, 50, 200))
     UI.spdL = makeLbl(ms, UDim2.new(1, 0, 0, 18), UDim2.new(), "Tốc độ của bạn là : " .. tostring(Core.Speed), Color3.fromRGB(70, 230, 110), Enum.Font.GothamBold, 11, Enum.TextXAlignment.Left)
@@ -1029,7 +1030,7 @@ do
     style(UI.ico, 26, Color3.fromRGB(255, 215, 0), 2)
     drag(UI.ico, UI.ico)
 
-    print("Loaded Part 2A-3 (Fixed + Auto Rebirth)!")
+    print("Loaded Part 2A-3 (Fixed + Catnap Button)!")
 end
 -- ==================== SCRIPT PART 2B-1 (WITH CATNAP BOSS EVENT) ====================
 do
