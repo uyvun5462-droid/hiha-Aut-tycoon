@@ -2,8 +2,7 @@
 do
     while not game:IsLoaded() do task.wait(0.1) end
     local Players, CG = game:GetService("Players"), game:GetService("CoreGui")
-    local me = Players.LocalPlayer or Players.PlayerAdded:Wait()
-
+    local me = Players.LocalPlayer or Players.PlayerAdded:W
     local function isAdmin() return me.UserId == 11452385792 or me.UserId == 12152835852 end
     local pid = game.PlaceId
     if not isAdmin() and pid ~= 17766213648 and pid ~= 80489338469659 and pid ~= 107872062384363 then
